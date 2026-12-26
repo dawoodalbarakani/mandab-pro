@@ -91,3 +91,11 @@ export async function createDatabase() {
     close: () => client.end(),
   };
 }
+
+export { createInventoryService } from './inventory';
+export type {
+  PostStockMovementInput,
+  PostStockMovementResult,
+  StockMovementLineInput,
+  StockMovementType,
+} from './inventory';
