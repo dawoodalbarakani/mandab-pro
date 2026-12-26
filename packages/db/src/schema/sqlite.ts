@@ -145,7 +145,7 @@ export const locations = sqliteTable(
     foreignKey({ columns: [t.hospitalId, t.parentId], foreignColumns: [locations.hospitalId, locations.id] }),
     uniqueIndex('locations_hospital_code_uq').on(t.hospitalId, t.code),
     uniqueIndex('locations_hospital_id_uq').on(t.hospitalId, t.id),
-    check('locations_type_check', sql\`location_type in ('building','floor','room','store','other')\`),
+    check('locations_type_check', sql`location_type in ('building','floor','room','store','other')\`),
   ],
 );
 
@@ -178,8 +178,8 @@ export const assets = sqliteTable(
     uniqueIndex('assets_hospital_asset_tag_uq').on(t.hospitalId, t.assetTag),
     uniqueIndex('assets_hospital_id_uq').on(t.hospitalId, t.id),
     uniqueIndex('assets_qr_lookup_id_uq').on(t.qrLookupId),
-    check('assets_condition_check', sql\`condition in ('new','good','fair','poor','unusable')\`),
-    check('assets_status_check', sql\`status in ('active','in_storage','under_maintenance','retired','disposed')\`),
+    check('assets_condition_check', sql`condition in ('new','good','fair','poor','unusable')\`),
+    check('assets_status_check', sql`status in ('active','in_storage','under_maintenance','retired','disposed')\`),
   ],
 );
 
