@@ -4,6 +4,7 @@ import {
   check,
   foreignKey,
   index,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -24,6 +25,69 @@ export const hospitals = pgTable('hospitals', {
   isActive: boolean('is_active').notNull().default(true),
   createdAt: createdAt(),
 });
+
+
+export const assetCategories = pgTable('asset_categories', {
+  id: id(),
+  hospitalId: uuid('hospital_id').notNull().references(() => hospitals.id, { onDelete: 'restrict' }),
+  code: text('code').notNull(),
+  nameAr: text('name_ar').notNull(),
+  nameEn: text('name_en').notNull(),
+  isActive: boolean('is_active').notNull().default(true),
+}, (t) => [
+  uniqueIndex('asset_categories_hospital_code_uq').on(t.hospitalId, t.code),
+  uniqueIndex('asset_categories_hospital_id_uq').on(t.hospitalId, t.id),
+]);
+
+export const roles = pgTable('roles', {
+  id: id(),
+  code: text('code').notNull().unique(),
+  nameAr: text('name_ar').notNull(),
+  nameEn: text('name_en').notNull(),
+  isSystem: boolean('is_system').notNull().default(true),
+});
+
+export const permissions = pgTable('permissions', {
+  id: id(),
+  code: text('code').notNull().unique(),
+  description: text('description').notNull(),
+});
+
+export const rolePermissions = pgTable('role_permissions', {
+  roleId: uuid('role_id').notNull().references(() => roles.id, { onDelete: 'cascade' }),
+  permissionId: uuid('permission_id').notNull().references(() => permissions.id, { onDelete: 'cascade' }),
+}, (t) => [uniqueIndex('role_permissions_role_permission_uq').on(t.roleId, t.permissionId)]);
+
+export const userRoles = pgTable('user_roles', {
+  id: id(),
+  hospitalId: uuid('hospital_id').notNull().references(() => hospitals.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => profiles.id, { onDelete: 'cascade' }),
+  roleId: uuid('role_id').notNull().references(() => roles.id, { onDelete: 'restrict' }),
+  scopeType: text('scope_type').notNull().default('hospital'),
+  scopeId: uuid('scope_id'),
+  assignedBy: uuid('assigned_by').references(() => profiles.id),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex('user_roles_hospital_scope_uq').on(t.hospitalId, t.userId, t.roleId).where(sql`scope_type = 'hospital'`),
+  uniqueIndex('user_roles_entity_scope_uq').on(t.hospitalId, t.userId, t.roleId, t.scopeType, t.scopeId).where(sql`scope_type <> 'hospital'`),
+  index('user_roles_user_hospital_idx').on(t.userId, t.hospitalId),
+  check('user_roles_scope_check', sql`(scope_type = 'hospital' and scope_id is null) or (scope_type <> 'hospital' and scope_id is not null)`),
+  check('user_roles_scope_type_check', sql`scope_type in ('hospital','department','location')`),
+]);
+
+export const assetEvents = pgTable('asset_events', {
+  id: id(),
+  hospitalId: uuid('hospital_id').notNull(),
+  assetId: uuid('asset_id').notNull(),
+  eventType: text('event_type').notNull(),
+  eventData: jsonb('event_data').notNull().default({}),
+  actorId: uuid('actor_id').references(() => profiles.id),
+  createdAt: createdAt(),
+}, (t) => [
+  foreignKey({ columns: [t.hospitalId, t.assetId], foreignColumns: [assets.hospitalId, assets.id] }),
+  index('asset_events_asset_created_idx').on(t.assetId, t.createdAt),
+  check('asset_events_type_check', sql`event_type in ('created','updated','status_changed','location_changed','condition_changed','custody_requested','custody_acknowledged','custody_returned','custody_cancelled')`),
+]);
 
 export const profiles = pgTable('profiles', {
   id: uuid('id').defaultRandom().primaryKey(),
