@@ -56,12 +56,20 @@ function fail(message: string): never {
 }
 
 export function normalizeStockMovementInput(input: PostStockMovementInput) {
-  if (!input.hospitalId || !input.actorId) fail('Hospital and actor are required.');
+  if (typeof input.hospitalId !== 'string' || !input.hospitalId.trim() ||
+    typeof input.actorId !== 'string' || !input.actorId.trim()) {
+    fail('Hospital and actor are required.');
+  }
   if (!['receipt', 'issue', 'transfer', 'adjustment', 'return'].includes(input.movementType)) {
     fail('Unsupported stock movement type.');
   }
-  if (!KEY_PATTERN.test(input.idempotencyKey)) fail('Invalid idempotency key.');
-  const reason = input.reason?.trim();
+  if (typeof input.idempotencyKey !== 'string' || !KEY_PATTERN.test(input.idempotencyKey)) {
+    fail('Invalid idempotency key.');
+  }
+  if (typeof input.reason !== 'string') fail('Movement reason must be 1–500 characters.');
+  if (input.reference !== undefined && input.reference !== null &&
+    typeof input.reference !== 'string') fail('Movement reference must not exceed 100 characters.');
+  const reason = input.reason.trim();
   if (!reason || reason.length > 500) fail('Movement reason must be 1–500 characters.');
   const reference = input.reference?.trim() || null;
   if (reference && reference.length > 100) fail('Movement reference must not exceed 100 characters.');
@@ -69,8 +77,12 @@ export function normalizeStockMovementInput(input: PostStockMovementInput) {
     fail('A stock movement must contain 1–100 lines.');
   }
 
-  const sourceLocationId = input.sourceLocationId || null;
-  const destinationLocationId = input.destinationLocationId || null;
+  const sourceLocationId = input.sourceLocationId?.trim() || null;
+  const destinationLocationId = input.destinationLocationId?.trim() || null;
+  if ((input.sourceLocationId != null && !sourceLocationId) ||
+    (input.destinationLocationId != null && !destinationLocationId)) {
+    fail('Source and destination location IDs must be non-empty strings.');
+  }
   const validLocations =
     (['receipt', 'return', 'adjustment'].includes(input.movementType) &&
       sourceLocationId === null && destinationLocationId !== null) ||
@@ -82,14 +94,21 @@ export function normalizeStockMovementInput(input: PostStockMovementInput) {
   if (!validLocations) fail('Invalid source/destination for movement type.');
 
   const lines = input.lines.map((line) => {
-    if (!line.itemId) fail('Each line requires an item ID.');
+    if (!line || typeof line !== 'object' ||
+      typeof line.itemId !== 'string' || !line.itemId.trim()) {
+      fail('Each line requires an item ID.');
+    }
+    if (line.batchId != null &&
+      (typeof line.batchId !== 'string' || !line.batchId.trim())) {
+      fail('Batch ID must be a non-empty string when provided.');
+    }
     if (!Number.isSafeInteger(line.quantityMilli) ||
       line.quantityMilli <= 0 || line.quantityMilli > MAX_QUANTITY_MILLI) {
       fail('Line quantity must be positive, safe, and no greater than 999999999.000.');
     }
     return {
-      itemId: line.itemId,
-      batchId: line.batchId || null,
+      itemId: line.itemId.trim(),
+      batchId: line.batchId?.trim() || null,
       quantityMilli: line.quantityMilli,
     };
   }).sort((a, b) =>
@@ -105,8 +124,8 @@ export function normalizeStockMovementInput(input: PostStockMovementInput) {
   }
 
   return {
-    hospitalId: input.hospitalId,
-    actorId: input.actorId,
+    hospitalId: input.hospitalId.trim(),
+    actorId: input.actorId.trim(),
     movementType: input.movementType,
     sourceLocationId,
     destinationLocationId,
