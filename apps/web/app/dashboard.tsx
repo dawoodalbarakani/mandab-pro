@@ -12,7 +12,11 @@ const icons: Record<string, string> = {
   departments: '▦',
   locations: '⌖',
 };
-type SystemStatus = { databaseConfigured: boolean; dialect: 'sqlite' | 'postgresql' | null; configuration: 'missing' | 'configured-unverified' };
+type SystemStatus = {
+  databaseConfigured: boolean;
+  dialect: 'sqlite' | 'postgresql' | null;
+  configuration: 'missing' | 'configured-unverified';
+};
 
 export default function Home() {
   const [locale, setLocale] = useState<Locale>('ar');
@@ -22,10 +26,19 @@ export default function Home() {
   useEffect(() => {
     let active = true;
     fetch('/api/system/status', { cache: 'no-store' })
-      .then((response) => (response.ok ? response.json() : Promise.reject(new Error('status unavailable'))))
-      .then((status: SystemStatus) => { if (active) setSystemStatus(status); })
-      .catch(() => { if (active) setSystemStatus({ databaseConfigured: false, dialect: null, configuration: 'missing' }); });
-    return () => { active = false; };
+      .then((response) =>
+        response.ok ? response.json() : Promise.reject(new Error('status unavailable')),
+      )
+      .then((status: SystemStatus) => {
+        if (active) setSystemStatus(status);
+      })
+      .catch(() => {
+        if (active)
+          setSystemStatus({ databaseConfigured: false, dialect: null, configuration: 'missing' });
+      });
+    return () => {
+      active = false;
+    };
   }, []);
   const t = useMemo(() => (locale === 'ar' ? ar : en), [locale]);
   const dir = getDirection(locale);
@@ -110,7 +123,9 @@ export default function Home() {
             <div className="avatar">MP</div>
             <div>
               <strong>{locale === 'ar' ? 'لم يتم تسجيل الدخول' : 'Not signed in'}</strong>
-              <small>{locale === 'ar' ? 'بانتظار إعداد المصادقة' : 'Authentication setup pending'}</small>
+              <small>
+                {locale === 'ar' ? 'بانتظار إعداد المصادقة' : 'Authentication setup pending'}
+              </small>
             </div>
             <button>•••</button>
           </div>
@@ -284,9 +299,14 @@ export default function Home() {
                 : 'Assets, custody & inventory management'}
             </span>
             <span className="footer-status status-pending">
-              <i /> {systemStatus?.databaseConfigured
-                ? locale === 'ar' ? `إعداد ${systemStatus?.dialect === 'sqlite' ? 'SQLite' : 'PostgreSQL'} موجود — الاتصال غير متحقق` : `${systemStatus?.dialect === 'sqlite' ? 'SQLite' : 'PostgreSQL'} configured — connection unverified`
-                : locale === 'ar' ? 'إعداد قاعدة البيانات مفقود' : 'Database configuration missing'}
+              <i />{' '}
+              {systemStatus?.databaseConfigured
+                ? locale === 'ar'
+                  ? `إعداد ${systemStatus?.dialect === 'sqlite' ? 'SQLite' : 'PostgreSQL'} موجود — الاتصال غير متحقق`
+                  : `${systemStatus?.dialect === 'sqlite' ? 'SQLite' : 'PostgreSQL'} configured — connection unverified`
+                : locale === 'ar'
+                  ? 'إعداد قاعدة البيانات مفقود'
+                  : 'Database configuration missing'}
             </span>
           </footer>
         </div>
