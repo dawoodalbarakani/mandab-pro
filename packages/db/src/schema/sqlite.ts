@@ -1,9 +1,18 @@
 import { randomUUID } from 'node:crypto';
-import { integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { sql } from 'drizzle-orm';
+import {
+  check,
+  foreignKey,
+  index,
+  integer,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/sqlite-core';
 
 const id = () => text('id').primaryKey().$defaultFn(randomUUID);
-const createdAt = () =>
-  integer('created_at', { mode: 'timestamp_ms' })
+const createdAt = (name = 'created_at') =>
+  integer(name, { mode: 'timestamp_ms' })
     .notNull()
     .$defaultFn(() => new Date());
 
@@ -27,95 +36,268 @@ export const departments = sqliteTable(
   'departments',
   {
     id: id(),
-    hospitalId: text('hospital_id')
-      .notNull()
-      .references(() => hospitals.id, { onDelete: 'restrict' }),
+    hospitalId: text('hospital_id').notNull().references(() => hospitals.id, { onDelete: 'restrict' }),
     code: text('code').notNull(),
     name: text('name').notNull(),
     isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
     createdAt: createdAt(),
   },
-  (table) => [
-    uniqueIndex('departments_hospital_code_uq').on(
-      table.hospitalId,
-      table.code,
-    ),
-  ],
+  (t) => [uniqueIndex('departments_hospital_code_uq').on(t.hospitalId, t.code)],
 );
 
 export const locations = sqliteTable(
   'locations',
   {
     id: id(),
-    hospitalId: text('hospital_id')
-      .notNull()
-      .references(() => hospitals.id, { onDelete: 'restrict' }),
-    departmentId: text('department_id').references(() => departments.id, {
-      onDelete: 'restrict',
-    }),
+    hospitalId: text('hospital_id').notNull().references(() => hospitals.id, { onDelete: 'restrict' }),
+    departmentId: text('department_id').references(() => departments.id, { onDelete: 'restrict' }),
     code: text('code').notNull(),
     name: text('name').notNull(),
     isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
     createdAt: createdAt(),
   },
-  (table) => [
-    uniqueIndex('locations_hospital_code_uq').on(
-      table.hospitalId,
-      table.code,
-    ),
-  ],
+  (t) => [uniqueIndex('locations_hospital_code_uq').on(t.hospitalId, t.code)],
 );
 
 export const assets = sqliteTable(
   'assets',
   {
     id: id(),
-    hospitalId: text('hospital_id')
-      .notNull()
-      .references(() => hospitals.id, { onDelete: 'restrict' }),
+    hospitalId: text('hospital_id').notNull().references(() => hospitals.id, { onDelete: 'restrict' }),
     assetTag: text('asset_tag').notNull(),
     description: text('description').notNull(),
     serialNumber: text('serial_number'),
     status: text('status').notNull().default('active'),
-    locationId: text('location_id').references(() => locations.id, {
-      onDelete: 'restrict',
-    }),
+    locationId: text('location_id').references(() => locations.id, { onDelete: 'restrict' }),
+    currentCustodianUserId: text('current_custodian_user_id').references(() => profiles.id, { onDelete: 'restrict' }),
     createdAt: createdAt(),
   },
-  (table) => [
-    uniqueIndex('assets_hospital_asset_tag_uq').on(
-      table.hospitalId,
-      table.assetTag,
-    ),
-  ],
+  (t) => [uniqueIndex('assets_hospital_asset_tag_uq').on(t.hospitalId, t.assetTag)],
 );
 
 export const custodyAssignments = sqliteTable(
   'custody_assignments',
   {
     id: id(),
-    hospitalId: text('hospital_id')
-      .notNull()
-      .references(() => hospitals.id, { onDelete: 'restrict' }),
-    assetId: text('asset_id')
-      .notNull()
-      .references(() => assets.id, { onDelete: 'restrict' }),
-    recipientUserId: text('recipient_user_id')
-      .notNull()
-      .references(() => profiles.id, { onDelete: 'restrict' }),
+    hospitalId: text('hospital_id').notNull().references(() => hospitals.id, { onDelete: 'restrict' }),
+    assetId: text('asset_id').notNull(),
+    recipientUserId: text('recipient_user_id').notNull().references(() => profiles.id, { onDelete: 'restrict' }),
+    recipientDepartmentId: text('recipient_department_id'),
     status: text('status').notNull().default('pending_acknowledgment'),
     reason: text('reason').notNull(),
-    issuedAt: integer('issued_at', { mode: 'timestamp_ms' })
-      .notNull()
-      .$defaultFn(() => new Date()),
+    issuedBy: text('issued_by').notNull().references(() => profiles.id, { onDelete: 'restrict' }),
+    issuedAt: createdAt('issued_at'),
+    acknowledgedBy: text('acknowledged_by').references(() => profiles.id, { onDelete: 'restrict' }),
     acknowledgedAt: integer('acknowledged_at', { mode: 'timestamp_ms' }),
+    returnedBy: text('returned_by').references(() => profiles.id, { onDelete: 'restrict' }),
     returnedAt: integer('returned_at', { mode: 'timestamp_ms' }),
+    returnReason: text('return_reason'),
+    cancelledBy: text('cancelled_by').references(() => profiles.id, { onDelete: 'restrict' }),
+    cancelledAt: integer('cancelled_at', { mode: 'timestamp_ms' }),
+    cancelReason: text('cancel_reason'),
+    createdAt: createdAt(),
+    updatedAt: createdAt('updated_at'),
   },
-  (table) => [
-    uniqueIndex('custody_hospital_asset_id_uq').on(
-      table.hospitalId,
-      table.assetId,
-      table.id,
-    ),
+  (t) => [
+    foreignKey({ columns: [t.hospitalId, t.assetId], foreignColumns: [assets.hospitalId, assets.id] }),
+    foreignKey({ columns: [t.hospitalId, t.recipientDepartmentId], foreignColumns: [departments.hospitalId, departments.id] }),
+    uniqueIndex('custody_one_pending_per_asset').on(t.hospitalId, t.assetId).where(sql`status = 'pending_acknowledgment'`),
+    uniqueIndex('custody_one_active_per_asset').on(t.hospitalId, t.assetId).where(sql`status = 'active'`),
+    index('custody_recipient_status_idx').on(t.hospitalId, t.recipientUserId, t.status, t.createdAt),
+    index('custody_asset_history_idx').on(t.hospitalId, t.assetId, t.createdAt),
+    check('custody_status_check', sql`status in ('pending_acknowledgment','active','superseded','returned','cancelled')`),
+    check('custody_reason_check', sql`length(trim(reason)) between 1 and 500`),
+  ],
+);
+
+export const itemCategories = sqliteTable(
+  'item_categories',
+  {
+    id: id(),
+    hospitalId: text('hospital_id').notNull().references(() => hospitals.id, { onDelete: 'restrict' }),
+    code: text('code').notNull(),
+    nameAr: text('name_ar').notNull(),
+    nameEn: text('name_en').notNull(),
+    isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('item_categories_hospital_code_uq').on(t.hospitalId, t.code)],
+);
+
+export const stockItems = sqliteTable(
+  'stock_items',
+  {
+    id: id(),
+    hospitalId: text('hospital_id').notNull().references(() => hospitals.id, { onDelete: 'restrict' }),
+    sku: text('sku').notNull(),
+    categoryId: text('category_id').notNull(),
+    nameAr: text('name_ar').notNull(),
+    nameEn: text('name_en').notNull(),
+    unitCode: text('unit_code').notNull(),
+    reorderLevelMilli: integer('reorder_level_milli').notNull().default(0),
+    isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
+    createdBy: text('created_by').notNull().references(() => profiles.id, { onDelete: 'restrict' }),
+    updatedBy: text('updated_by').references(() => profiles.id, { onDelete: 'restrict' }),
+    createdAt: createdAt(),
+    updatedAt: createdAt('updated_at'),
+  },
+  (t) => [
+    foreignKey({ columns: [t.hospitalId, t.categoryId], foreignColumns: [itemCategories.hospitalId, itemCategories.id] }),
+    uniqueIndex('stock_items_hospital_sku_uq').on(t.hospitalId, t.sku),
+    index('stock_items_hospital_category_idx').on(t.hospitalId, t.categoryId),
+    check('stock_items_reorder_nonnegative', sql`reorder_level_milli >= 0`),
+  ],
+);
+
+export const warehouses = sqliteTable(
+  'warehouses',
+  {
+    id: id(),
+    hospitalId: text('hospital_id').notNull().references(() => hospitals.id, { onDelete: 'restrict' }),
+    code: text('code').notNull(),
+    nameAr: text('name_ar').notNull(),
+    nameEn: text('name_en').notNull(),
+    baseLocationId: text('base_location_id').notNull(),
+    isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({ columns: [t.hospitalId, t.baseLocationId], foreignColumns: [locations.hospitalId, locations.id] }),
+    uniqueIndex('warehouses_hospital_code_uq').on(t.hospitalId, t.code),
+  ],
+);
+
+export const storageLocations = sqliteTable(
+  'storage_locations',
+  {
+    id: id(),
+    hospitalId: text('hospital_id').notNull(),
+    warehouseId: text('warehouse_id').notNull(),
+    parentId: text('parent_id'),
+    code: text('code').notNull(),
+    nameAr: text('name_ar').notNull(),
+    nameEn: text('name_en').notNull(),
+    locationType: text('location_type').notNull(),
+    isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({ columns: [t.hospitalId, t.warehouseId], foreignColumns: [warehouses.hospitalId, warehouses.id] }),
+    foreignKey({ columns: [t.hospitalId, t.warehouseId, t.parentId], foreignColumns: [storageLocations.hospitalId, storageLocations.warehouseId, storageLocations.id] }),
+    uniqueIndex('storage_locations_hospital_warehouse_code_uq').on(t.hospitalId, t.warehouseId, t.code),
+    uniqueIndex('storage_locations_hospital_warehouse_id_uq').on(t.hospitalId, t.warehouseId, t.id),
+    check('storage_locations_type_check', sql`location_type in ('store','room','shelf','bin','other')`),
+  ],
+);
+
+export const stockBatches = sqliteTable(
+  'stock_batches',
+  {
+    id: id(),
+    hospitalId: text('hospital_id').notNull(),
+    itemId: text('item_id').notNull(),
+    batchNumber: text('batch_number').notNull(),
+    manufacturedOn: text('manufactured_on'),
+    expiresOn: text('expires_on'),
+    isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({ columns: [t.hospitalId, t.itemId], foreignColumns: [stockItems.hospitalId, stockItems.id] }),
+    uniqueIndex('stock_batches_hospital_item_batch_uq').on(t.hospitalId, t.itemId, t.batchNumber),
+    uniqueIndex('stock_batches_hospital_item_id_uq').on(t.hospitalId, t.itemId, t.id),
+    check('stock_batches_date_check', sql`manufactured_on is null or expires_on is null or expires_on >= manufactured_on`),
+  ],
+);
+
+export const stockBalances = sqliteTable(
+  'stock_balances',
+  {
+    id: id(),
+    hospitalId: text('hospital_id').notNull(),
+    itemId: text('item_id').notNull(),
+    storageLocationId: text('storage_location_id').notNull(),
+    batchId: text('batch_id'),
+    quantityMilli: integer('quantity_milli').notNull().default(0),
+    updatedAt: createdAt('updated_at'),
+  },
+  (t) => [
+    foreignKey({ columns: [t.hospitalId, t.itemId], foreignColumns: [stockItems.hospitalId, stockItems.id] }),
+    foreignKey({ columns: [t.hospitalId, t.storageLocationId], foreignColumns: [storageLocations.hospitalId, storageLocations.id] }),
+    foreignKey({ columns: [t.hospitalId, t.itemId, t.batchId], foreignColumns: [stockBatches.hospitalId, stockBatches.itemId, stockBatches.id] }),
+    uniqueIndex('stock_balances_no_batch_uq').on(t.hospitalId, t.itemId, t.storageLocationId).where(sql`batch_id is null`),
+    uniqueIndex('stock_balances_with_batch_uq').on(t.hospitalId, t.itemId, t.storageLocationId, t.batchId).where(sql`batch_id is not null`),
+    index('stock_balances_item_location_idx').on(t.hospitalId, t.itemId, t.storageLocationId),
+    check('stock_balances_nonnegative', sql`quantity_milli >= 0`),
+  ],
+);
+
+export const stockMovements = sqliteTable(
+  'stock_movements',
+  {
+    id: id(),
+    hospitalId: text('hospital_id').notNull().references(() => hospitals.id, { onDelete: 'restrict' }),
+    movementType: text('movement_type').notNull(),
+    sourceLocationId: text('source_location_id'),
+    destinationLocationId: text('destination_location_id'),
+    idempotencyKey: text('idempotency_key').notNull(),
+    requestHash: text('request_hash').notNull(),
+    reference: text('reference'),
+    reason: text('reason').notNull(),
+    status: text('status').notNull().default('posted'),
+    createdBy: text('created_by').notNull().references(() => profiles.id, { onDelete: 'restrict' }),
+    postedAt: createdAt('posted_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('stock_movements_hospital_idempotency_uq').on(t.hospitalId, t.idempotencyKey),
+    uniqueIndex('stock_movements_hospital_id_uq').on(t.hospitalId, t.id),
+    foreignKey({ columns: [t.hospitalId, t.sourceLocationId], foreignColumns: [storageLocations.hospitalId, storageLocations.id] }),
+    foreignKey({ columns: [t.hospitalId, t.destinationLocationId], foreignColumns: [storageLocations.hospitalId, storageLocations.id] }),
+    index('stock_movements_hospital_posted_idx').on(t.hospitalId, t.postedAt),
+    check('stock_movements_type_check', sql`movement_type in ('receipt','issue','transfer','adjustment','return')`),
+    check('stock_movements_status_check', sql`status = 'posted'`),
+  ],
+);
+
+export const stockMovementLines = sqliteTable(
+  'stock_movement_lines',
+  {
+    id: id(),
+    hospitalId: text('hospital_id').notNull(),
+    movementId: text('movement_id').notNull(),
+    lineNumber: integer('line_number').notNull(),
+    itemId: text('item_id').notNull(),
+    batchId: text('batch_id'),
+    quantityMilli: integer('quantity_milli').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({ columns: [t.hospitalId, t.movementId], foreignColumns: [stockMovements.hospitalId, stockMovements.id] }),
+    foreignKey({ columns: [t.hospitalId, t.itemId], foreignColumns: [stockItems.hospitalId, stockItems.id] }),
+    foreignKey({ columns: [t.hospitalId, t.itemId, t.batchId], foreignColumns: [stockBatches.hospitalId, stockBatches.itemId, stockBatches.id] }),
+    uniqueIndex('stock_movement_lines_number_uq').on(t.hospitalId, t.movementId, t.lineNumber),
+    check('stock_movement_lines_quantity_positive', sql`quantity_milli > 0`),
+  ],
+);
+
+export const stockReorderRules = sqliteTable(
+  'stock_reorder_rules',
+  {
+    id: id(),
+    hospitalId: text('hospital_id').notNull(),
+    itemId: text('item_id').notNull(),
+    warehouseId: text('warehouse_id').notNull(),
+    minimumQuantityMilli: integer('minimum_quantity_milli').notNull().default(0),
+    targetQuantityMilli: integer('target_quantity_milli').notNull(),
+    isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
+    createdAt: createdAt(),
+    updatedAt: createdAt('updated_at'),
+  },
+  (t) => [
+    foreignKey({ columns: [t.hospitalId, t.itemId], foreignColumns: [stockItems.hospitalId, stockItems.id] }),
+    foreignKey({ columns: [t.hospitalId, t.warehouseId], foreignColumns: [warehouses.hospitalId, warehouses.id] }),
+    uniqueIndex('stock_reorder_rules_item_warehouse_uq').on(t.hospitalId, t.itemId, t.warehouseId),
+    check('stock_reorder_rules_bounds_check', sql`minimum_quantity_milli >= 0 and target_quantity_milli >= minimum_quantity_milli`),
   ],
 );
