@@ -1,3 +1,5 @@
+import { mkdirSync } from 'node:fs';
+import { dirname, isAbsolute, resolve } from 'node:path';
 import { resolveDatabaseConfig } from './config';
 
 export { resolveDatabaseConfig } from './config';
@@ -7,6 +9,12 @@ export async function createDatabase() {
   const config = resolveDatabaseConfig();
 
   if (config.dialect === 'sqlite') {
+    if (config.url !== ':memory:') {
+      const filePath = isAbsolute(config.url)
+        ? config.url
+        : resolve(process.cwd(), config.url);
+      mkdirSync(dirname(filePath), { recursive: true });
+    }
     const [{ default: SQLite }, { drizzle }, schema] = await Promise.all([
       import('better-sqlite3'),
       import('drizzle-orm/better-sqlite3'),
