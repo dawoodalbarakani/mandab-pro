@@ -12,7 +12,7 @@ const icons: Record<string, string> = {
   departments: '▦',
   locations: '⌖',
 };
-type SystemStatus = { supabaseConfigured: boolean; configuration: 'missing' | 'present-unverified' };
+type SystemStatus = { databaseConfigured: boolean; dialect: 'sqlite' | 'postgresql' | null; configuration: 'missing' | 'configured-unverified' };
 
 export default function Home() {
   const [locale, setLocale] = useState<Locale>('ar');
@@ -24,7 +24,7 @@ export default function Home() {
     fetch('/api/system/status', { cache: 'no-store' })
       .then((response) => (response.ok ? response.json() : Promise.reject(new Error('status unavailable'))))
       .then((status: SystemStatus) => { if (active) setSystemStatus(status); })
-      .catch(() => { if (active) setSystemStatus({ supabaseConfigured: false, configuration: 'missing' }); });
+      .catch(() => { if (active) setSystemStatus({ databaseConfigured: false, dialect: null, configuration: 'missing' }); });
     return () => { active = false; };
   }, []);
   const t = useMemo(() => (locale === 'ar' ? ar : en), [locale]);
@@ -284,9 +284,9 @@ export default function Home() {
                 : 'Assets, custody & inventory management'}
             </span>
             <span className="footer-status status-pending">
-              <i /> {systemStatus?.supabaseConfigured
-                ? locale === 'ar' ? 'إعداد الاتصال موجود — غير متحقق' : 'Configuration present — unverified'
-                : locale === 'ar' ? 'قاعدة البيانات غير مهيأة' : 'Database not configured'}
+              <i /> {systemStatus?.databaseConfigured
+                ? locale === 'ar' ? `إعداد ${systemStatus?.dialect === 'sqlite' ? 'SQLite' : 'PostgreSQL'} موجود — الاتصال غير متحقق` : `${systemStatus?.dialect === 'sqlite' ? 'SQLite' : 'PostgreSQL'} configured — connection unverified`
+                : locale === 'ar' ? 'إعداد قاعدة البيانات مفقود' : 'Database configuration missing'}
             </span>
           </footer>
         </div>
