@@ -283,7 +283,7 @@ export default function Home() {
                 ? 'إدارة الأصول والعُهد والمخزون'
                 : 'Assets, custody & inventory management'}
             </span>
-            <span className="footer-status">
+            <span className="footer-status status-pending">
               <i /> {systemStatus?.supabaseConfigured
                 ? locale === 'ar' ? 'إعداد الاتصال موجود — غير متحقق' : 'Configuration present — unverified'
                 : locale === 'ar' ? 'قاعدة البيانات غير مهيأة' : 'Database not configured'}
