@@ -1,7 +1,8 @@
 # MANDAB Pro — implementation status
 
 **Active branch:** `design/mandab-pro-architecture`
-**Working tree:** contains uncommitted custody and inventory implementation; `main` is untouched.
+**Latest implementation commit:** `9c3eedd` (custody lifecycle and transactional inventory ledger), pushed to the feature branch.
+**Working tree:** clean after the implementation push; `main` is untouched.
 
 ## Implemented
 
