@@ -42,7 +42,7 @@ export const departments = sqliteTable(
     isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex('departments_hospital_code_uq').on(t.hospitalId, t.code)],
+  (t) => [uniqueIndex('departments_hospital_code_uq').on(t.hospitalId, t.code), uniqueIndex('departments_hospital_id_uq').on(t.hospitalId, t.id)],
 );
 
 export const locations = sqliteTable(
@@ -56,7 +56,7 @@ export const locations = sqliteTable(
     isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex('locations_hospital_code_uq').on(t.hospitalId, t.code)],
+  (t) => [uniqueIndex('locations_hospital_code_uq').on(t.hospitalId, t.code), uniqueIndex('locations_hospital_id_uq').on(t.hospitalId, t.id)],
 );
 
 export const assets = sqliteTable(
@@ -144,6 +144,7 @@ export const stockItems = sqliteTable(
   (t) => [
     foreignKey({ columns: [t.hospitalId, t.categoryId], foreignColumns: [itemCategories.hospitalId, itemCategories.id] }),
     uniqueIndex('stock_items_hospital_sku_uq').on(t.hospitalId, t.sku),
+    uniqueIndex('stock_items_hospital_id_uq').on(t.hospitalId, t.id),
     index('stock_items_hospital_category_idx').on(t.hospitalId, t.categoryId),
     check('stock_items_reorder_nonnegative', sql`reorder_level_milli >= 0`),
   ],
@@ -164,6 +165,7 @@ export const warehouses = sqliteTable(
   (t) => [
     foreignKey({ columns: [t.hospitalId, t.baseLocationId], foreignColumns: [locations.hospitalId, locations.id] }),
     uniqueIndex('warehouses_hospital_code_uq').on(t.hospitalId, t.code),
+    uniqueIndex('warehouses_hospital_id_uq').on(t.hospitalId, t.id),
   ],
 );
 
@@ -186,6 +188,7 @@ export const storageLocations = sqliteTable(
     foreignKey({ columns: [t.hospitalId, t.warehouseId, t.parentId], foreignColumns: [storageLocations.hospitalId, storageLocations.warehouseId, storageLocations.id] }),
     uniqueIndex('storage_locations_hospital_warehouse_code_uq').on(t.hospitalId, t.warehouseId, t.code),
     uniqueIndex('storage_locations_hospital_warehouse_id_uq').on(t.hospitalId, t.warehouseId, t.id),
+    uniqueIndex('storage_locations_hospital_id_uq').on(t.hospitalId, t.id),
     check('storage_locations_type_check', sql`location_type in ('store','room','shelf','bin','other')`),
   ],
 );
