@@ -5,7 +5,7 @@
 
 ## Implemented
 
-- Drizzle database package `@mandab/db`: SQLite default in development, PostgreSQL default in production, explicit production SQLite opt-in, server-side runtime adapters, separate dialect schemas/configurations, and database configuration unit tests. A branch-scoped GitHub Actions workflow resolves the workspace lockfile and generates SQLite migrations. The first Drizzle schema increment covers hospitals, profiles, departments, locations, assets, and custody assignments; it is not yet full parity with the legacy PostgreSQL schema.
+- Drizzle database package `@mandab/db`: SQLite default in development, PostgreSQL default in production, explicit production SQLite opt-in, server-side runtime adapters, separate dialect schemas/configurations, and database configuration unit tests. A branch-scoped GitHub Actions workflow resolves the workspace lockfile and generates SQLite migrations. The Drizzle schemas now also cover inventory categories/items, warehouses/storage locations, batches, balances, movements/lines, reorder rules, and physical stock-audit sessions/count lines/dispositions. Quantity storage uses integer milli-units in both dialects with an exact decimal conversion helper and unit tests. Remaining gaps include role/permission membership, event history, authorization enforcement, and atomic service transactions; the schemas are not yet production-parity with the legacy PostgreSQL implementation.
 
 - pnpm/Turborepo TypeScript monorepo: Next.js web, Expo mobile, shared config/domain/i18n/UI packages.
 - Arabic/English locale primitives and RTL/LTR responsive web and mobile shells.
