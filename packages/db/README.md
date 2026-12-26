@@ -22,6 +22,8 @@ Run from this package directory:
 
 The SQLite and PostgreSQL schemas are maintained separately because their native identifier and timestamp types differ. Keep their logical table/column contracts aligned and test both migration tracks.
 
+The first schema increment covers hospital, profile, department, location, asset, and custody-assignment foundations. It is not yet a complete replacement for the existing PostgreSQL/Supabase schema. Do not generate or apply PostgreSQL migrations against an existing MANDAB database until the Drizzle PostgreSQL schema has been reconciled with every existing asset, custody, inventory, audit, permission, index, trigger, and transaction invariant. The PostgreSQL config and runtime adapter are present, but full production schema parity is still a release blocker.
+
 ## Production safety
 
 PostgreSQL is the production default. SQLite production deployments require a durable persistent volume, a single-writer deployment topology, and verified backup/restore procedures. Do not place a production SQLite database on an ephemeral container filesystem or shared network filesystem.
