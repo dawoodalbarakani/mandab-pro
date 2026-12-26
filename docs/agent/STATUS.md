@@ -18,7 +18,7 @@
 
 ## Verification evidence for the current working tree
 
-- The earlier Drizzle SQLite in-memory connection test and configuration/quantity-codec tests exist. The new inventory service has not yet been typechecked or integration-tested. The earlier CI run failed, and its job logs were not retrievable through the connected GitHub interface. No workflow run is associated with the latest commits, and the workspace lockfile is not yet synchronized; tests and schema generation remain unverified.
+- The earlier Drizzle SQLite in-memory connection test and configuration/quantity-codec tests exist. The new inventory service has not yet been typechecked or integration-tested. The CI run triggered for the inventory-service commit failed, and GitHub returned 404 when retrieving its job log; the failing step is therefore unknown. A CI run was triggered for the first inventory-service commit and failed; GitHub returned 404 for its job log, so the failing step is unknown. No passing run is recorded for the latest commits, and the workspace lockfile is not yet synchronized; tests and schema generation remain unverified.
 
 - Domain tests: 28 passing (identifiers, asset validation, custody validation, inventory validation, audit count validation).
 - Domain TypeScript typecheck: passed.
