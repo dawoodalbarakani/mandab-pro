@@ -29,6 +29,6 @@ SQLite in production is an explicit opt-in, not the default. It requires a persi
 
 ## Migration status
 
-The initial Drizzle schema increment currently covers hospitals, profiles, departments, locations, assets, and custody assignments. It does not yet cover all legacy roles/permissions, inventory, stock movements, reorder rules, audit sessions, audit dispositions, constraints, triggers, or transactional stock/custody operations.
+The Drizzle schema now includes hospitals, profiles, departments, locations, assets, custody assignments, inventory categories/items, warehouses/storage locations, batches, balances, movements/lines, reorder rules, and physical audit sessions/count lines/dispositions. Stock quantities are integer milli-units in both dialects and are converted at the boundary using the exact decimal codec. The schema is still not full parity: role/permission membership, event history, authorization enforcement, triggers, and server-side transactional stock/custody/audit operations are not yet ported. The PostgreSQL schema must not be migrated or used against an existing database until that parity is reviewed.
 
 The PostgreSQL runtime adapter and Drizzle config are present, but the PostgreSQL schema must not be migrated or used against an existing database until full parity is reviewed. SQLite migration generation is wired into branch CI. Production deployment remains blocked until both dialects have equivalent business invariants and automated integration tests.
