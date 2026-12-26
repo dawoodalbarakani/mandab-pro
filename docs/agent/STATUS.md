@@ -1,11 +1,10 @@
 # MANDAB Pro — implementation status
 
-**Active branch:** `design/mandab-pro-architecture`
 **Active branch:** `design/mandab-pro-architecture`; `main` is untouched.
 
 ## Implemented
 
-- Drizzle database package `@mandab/db`: SQLite default in development, PostgreSQL default in production, explicit production SQLite opt-in, server-side runtime adapters, separate dialect schemas/configurations, and database configuration unit tests. A branch-scoped GitHub Actions workflow resolves the workspace lockfile and generates SQLite migrations. The Drizzle schemas now cover organization, roles/permissions/role assignments, asset categories/assets/event history/custody, inventory categories/items, warehouses/storage locations, batches, balances, movements/lines, reorder rules, and physical stock-audit sessions/count lines/dispositions. Quantity storage uses integer milli-units in both dialects with an exact decimal conversion helper and unit tests. Remaining gaps include authentication/profile integration, scoped permission enforcement, append-only event protections, and atomic service transactions; the schemas are not yet production-parity with the legacy PostgreSQL implementation.
+- Drizzle database package `@mandab/db`: SQLite default in development, PostgreSQL default in production, explicit production SQLite opt-in, server-side runtime adapters, separate dialect schemas/configurations, and database configuration unit tests. A GitHub Actions workflow is configured to resolve the workspace lockfile and generate SQLite migrations, but the latest GitHub App commits have no associated workflow runs and the committed `pnpm-lock.yaml` still lacks the `@mandab/db` importer. The Drizzle schemas now cover organization, roles/permissions/role assignments, asset categories/assets/event history/custody, inventory categories/items, warehouses/storage locations, batches, balances, movements/lines, reorder rules, and physical stock-audit sessions/count lines/dispositions. Quantity storage uses integer milli-units in both dialects with an exact decimal conversion helper and unit tests. A hospital-level permission lookup helper is now exposed by the database adapter. Remaining gaps include authenticated identity/profile provisioning, department/location-aware permission enforcement, append-only event protections, and atomic service transactions; the schemas are not yet production-parity with the legacy PostgreSQL implementation.
 
 - pnpm/Turborepo TypeScript monorepo: Next.js web, Expo mobile, shared config/domain/i18n/UI packages.
 - Arabic/English locale primitives and RTL/LTR responsive web and mobile shells.
@@ -19,7 +18,7 @@
 
 ## Verification evidence for the current working tree
 
-- Added a Drizzle SQLite in-memory connection test and configuration tests for development SQLite defaults, production PostgreSQL defaults, and explicit production SQLite selection. The new CI run has failed, and its job logs were not retrievable through the connected GitHub interface; these new tests are not yet confirmed passing.
+- Added a Drizzle SQLite in-memory connection test and configuration/quantity-codec tests. The earlier CI run failed, and its job logs were not retrievable through the connected GitHub interface. No workflow run is associated with the latest commits, and the workspace lockfile is not yet synchronized; new tests and schema generation remain unverified.
 
 - Domain tests: 28 passing (identifiers, asset validation, custody validation, inventory validation, audit count validation).
 - Domain TypeScript typecheck: passed.
