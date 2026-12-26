@@ -101,3 +101,5 @@ export type {
   StockMovementLineInput,
   StockMovementType,
 } from './inventory';
+
+export { normalizeStockMovementInput } from './inventory';
