@@ -55,8 +55,11 @@ function fail(message: string): never {
   throw new Error(message);
 }
 
-function normalizeInput(input: PostStockMovementInput) {
+export function normalizeStockMovementInput(input: PostStockMovementInput) {
   if (!input.hospitalId || !input.actorId) fail('Hospital and actor are required.');
+  if (!['receipt', 'issue', 'transfer', 'adjustment', 'return'].includes(input.movementType)) {
+    fail('Unsupported stock movement type.');
+  }
   if (!KEY_PATTERN.test(input.idempotencyKey)) fail('Invalid idempotency key.');
   const reason = input.reason?.trim();
   if (!reason || reason.length > 500) fail('Movement reason must be 1–500 characters.');
@@ -114,7 +117,7 @@ function normalizeInput(input: PostStockMovementInput) {
   };
 }
 
-function requestHash(payload: ReturnType<typeof normalizeInput>): string {
+function requestHash(payload: ReturnType<typeof normalizeStockMovementInput>): string {
   // Match the ledger contract: actor and idempotency key identify the request,
   // but are not part of the business-payload fingerprint.
   const fingerprint = {
@@ -139,7 +142,7 @@ export function createInventoryService(
   async function postStockMovement(
     input: PostStockMovementInput,
   ): Promise<PostStockMovementResult> {
-    const payload = normalizeInput(input);
+    const payload = normalizeStockMovementInput(input);
     const hash = requestHash(payload);
     const {
       hospitals, profiles, userRoles, rolePermissions, permissions,
