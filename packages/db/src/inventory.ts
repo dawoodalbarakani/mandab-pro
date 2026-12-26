@@ -5,6 +5,7 @@ import {
   gte,
   inArray,
   isNull,
+  lte,
   sql,
 } from 'drizzle-orm';
 
@@ -334,6 +335,7 @@ export function createInventoryService(
               line.batchId
                 ? eq(stockBalances.batchId, line.batchId)
                 : isNull(stockBalances.batchId),
+              lte(stockBalances.quantityMilli, Number.MAX_SAFE_INTEGER - line.quantityMilli),
             )).returning({ id: stockBalances.id }).all();
             if (credited.length !== 1) fail('Destination balance could not be updated.');
           }
@@ -512,6 +514,7 @@ export function createInventoryService(
             line.batchId
               ? eq(stockBalances.batchId, line.batchId)
               : isNull(stockBalances.batchId),
+            lte(stockBalances.quantityMilli, Number.MAX_SAFE_INTEGER - line.quantityMilli),
           );
           const credited = await tx.update(stockBalances).set({
             quantityMilli: sql`${stockBalances.quantityMilli} + ${line.quantityMilli}`,
