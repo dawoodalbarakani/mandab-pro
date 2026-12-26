@@ -18,16 +18,17 @@ const createdAt = (name = 'created_at') =>
 
 export const hospitals = pgTable('hospitals', {
   id: id(),
-  name: text('name').notNull(),
   code: text('code').notNull().unique(),
+  nameAr: text('name_ar').notNull(),
+  nameEn: text('name_en').notNull(),
   isActive: boolean('is_active').notNull().default(true),
   createdAt: createdAt(),
 });
 
 export const profiles = pgTable('profiles', {
   id: uuid('id').defaultRandom().primaryKey(),
-  email: text('email').notNull().unique(),
   displayName: text('display_name').notNull(),
+  preferredLocale: text('preferred_locale').notNull().default('ar'),
   isActive: boolean('is_active').notNull().default(true),
   createdAt: createdAt(),
 });
@@ -36,7 +37,8 @@ export const departments = pgTable('departments', {
   id: id(),
   hospitalId: uuid('hospital_id').notNull().references(() => hospitals.id, { onDelete: 'restrict' }),
   code: text('code').notNull(),
-  name: text('name').notNull(),
+  nameAr: text('name_ar').notNull(),
+  nameEn: text('name_en').notNull(),
   isActive: boolean('is_active').notNull().default(true),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex('departments_hospital_code_uq').on(t.hospitalId, t.code), uniqueIndex('departments_hospital_id_uq').on(t.hospitalId, t.id)]);
@@ -44,24 +46,51 @@ export const departments = pgTable('departments', {
 export const locations = pgTable('locations', {
   id: id(),
   hospitalId: uuid('hospital_id').notNull().references(() => hospitals.id, { onDelete: 'restrict' }),
-  departmentId: uuid('department_id').references(() => departments.id, { onDelete: 'restrict' }),
+  departmentId: uuid('department_id'),
+  parentId: uuid('parent_id'),
   code: text('code').notNull(),
-  name: text('name').notNull(),
+  nameAr: text('name_ar').notNull(),
+  nameEn: text('name_en').notNull(),
+  locationType: text('location_type').notNull(),
   isActive: boolean('is_active').notNull().default(true),
   createdAt: createdAt(),
-}, (t) => [uniqueIndex('locations_hospital_code_uq').on(t.hospitalId, t.code), uniqueIndex('locations_hospital_id_uq').on(t.hospitalId, t.id)]);
+}, (t) => [
+  foreignKey({ columns: [t.hospitalId, t.departmentId], foreignColumns: [departments.hospitalId, departments.id] }),
+  foreignKey({ columns: [t.hospitalId, t.parentId], foreignColumns: [locations.hospitalId, locations.id] }),
+  uniqueIndex('locations_hospital_code_uq').on(t.hospitalId, t.code),
+  uniqueIndex('locations_hospital_id_uq').on(t.hospitalId, t.id),
+  check('locations_type_check', sql\`location_type in ('building','floor','room','store','other')\`),
+]);
 
 export const assets = pgTable('assets', {
   id: id(),
   hospitalId: uuid('hospital_id').notNull().references(() => hospitals.id, { onDelete: 'restrict' }),
   assetTag: text('asset_tag').notNull(),
+  categoryId: uuid('category_id').notNull(),
   description: text('description').notNull(),
+  manufacturer: text('manufacturer'),
+  model: text('model'),
   serialNumber: text('serial_number'),
-  status: text('status').notNull().default('active'),
-  locationId: uuid('location_id').references(() => locations.id, { onDelete: 'restrict' }),
+  acquisitionDate: text('acquisition_date'),
+  acquisitionCostCents: bigint('acquisition_cost_cents', { mode: 'number' }),
+  condition: text('condition').notNull(),
+  status: text('status').notNull(),
+  locationId: uuid('location_id').notNull(),
+  qrLookupId: uuid('qr_lookup_id').defaultRandom().notNull(),
+  createdBy: uuid('created_by').notNull().references(() => profiles.id, { onDelete: 'restrict' }),
+  updatedBy: uuid('updated_by').references(() => profiles.id, { onDelete: 'restrict' }),
+  updatedAt: createdAt('updated_at'),
   currentCustodianUserId: uuid('current_custodian_user_id').references(() => profiles.id, { onDelete: 'restrict' }),
   createdAt: createdAt(),
-}, (t) => [uniqueIndex('assets_hospital_asset_tag_uq').on(t.hospitalId, t.assetTag), uniqueIndex('assets_hospital_id_uq').on(t.hospitalId, t.id)]);
+}, (t) => [
+  foreignKey({ columns: [t.hospitalId, t.categoryId], foreignColumns: [assetCategories.hospitalId, assetCategories.id] }),
+  foreignKey({ columns: [t.hospitalId, t.locationId], foreignColumns: [locations.hospitalId, locations.id] }),
+  uniqueIndex('assets_hospital_asset_tag_uq').on(t.hospitalId, t.assetTag),
+  uniqueIndex('assets_hospital_id_uq').on(t.hospitalId, t.id),
+  uniqueIndex('assets_qr_lookup_id_uq').on(t.qrLookupId),
+  check('assets_condition_check', sql\`condition in ('new','good','fair','poor','unusable')\`),
+  check('assets_status_check', sql\`status in ('active','in_storage','under_maintenance','retired','disposed')\`),
+]);
 
 export const custodyAssignments = pgTable('custody_assignments', {
   id: id(),
