@@ -12,10 +12,21 @@ const icons: Record<string, string> = {
   departments: '▦',
   locations: '⌖',
 };
-type SystemStatus = { supabaseConfigured: boolean; configuration: 'missing' | 'present-unverified' };\n\nexport default function Home() {
+type SystemStatus = { supabaseConfigured: boolean; configuration: 'missing' | 'present-unverified' };
+
+export default function Home() {
   const [locale, setLocale] = useState<Locale>('ar');
   const [active, setActive] = useState('overview');
-  const [query, setQuery] = useState('');\n  const [systemStatus, setSystemStatus] = useState<SystemStatus | null>(null);\n  useEffect(() => {\n    let active = true;\n    fetch('/api/system/status', { cache: 'no-store' })\n      .then((response) => (response.ok ? response.json() : Promise.reject(new Error('status unavailable'))))\n      .then((status: SystemStatus) => { if (active) setSystemStatus(status); })\n      .catch(() => { if (active) setSystemStatus({ supabaseConfigured: false, configuration: 'missing' }); });\n    return () => { active = false; };\n  }, []);
+  const [query, setQuery] = useState('');
+  const [systemStatus, setSystemStatus] = useState<SystemStatus | null>(null);
+  useEffect(() => {
+    let active = true;
+    fetch('/api/system/status', { cache: 'no-store' })
+      .then((response) => (response.ok ? response.json() : Promise.reject(new Error('status unavailable'))))
+      .then((status: SystemStatus) => { if (active) setSystemStatus(status); })
+      .catch(() => { if (active) setSystemStatus({ supabaseConfigured: false, configuration: 'missing' }); });
+    return () => { active = false; };
+  }, []);
   const t = useMemo(() => (locale === 'ar' ? ar : en), [locale]);
   const dir = getDirection(locale);
   const nav = [
@@ -273,7 +284,9 @@ type SystemStatus = { supabaseConfigured: boolean; configuration: 'missing' | 'p
                 : 'Assets, custody & inventory management'}
             </span>
             <span className="footer-status">
-              <i /> {systemStatus?.supabaseConfigured\n                ? locale === 'ar' ? 'إعداد الاتصال موجود — غير متحقق' : 'Configuration present — unverified'\n                : locale === 'ar' ? 'قاعدة البيانات غير مهيأة' : 'Database not configured'}
+              <i /> {systemStatus?.supabaseConfigured
+                ? locale === 'ar' ? 'إعداد الاتصال موجود — غير متحقق' : 'Configuration present — unverified'
+                : locale === 'ar' ? 'قاعدة البيانات غير مهيأة' : 'Database not configured'}
             </span>
           </footer>
         </div>
