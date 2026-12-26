@@ -64,6 +64,17 @@ describe('normalizeStockMovementInput', () => {
     })).toThrow('Unsupported stock movement type');
   });
 
+  it('rejects malformed line objects and location identifiers', () => {
+    expect(() => normalizeStockMovementInput({
+      ...base,
+      lines: [null as never],
+    })).toThrow('Each line requires an item ID');
+    expect(() => normalizeStockMovementInput({
+      ...base,
+      destinationLocationId: 42 as never,
+    })).toThrow('location IDs must be strings');
+  });
+
   it('rejects malformed idempotency keys and empty reasons', () => {
     expect(() => normalizeStockMovementInput({
       ...base,
