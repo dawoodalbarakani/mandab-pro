@@ -130,10 +130,12 @@ function requestHash(payload: ReturnType<typeof normalizeInput>): string {
 }
 
 export function createInventoryService(
-  database: RuntimeDatabase,
-  schema: InventorySchema,
+  database: object,
+  schema: object,
   dialect: 'sqlite' | 'postgresql',
 ) {
+  const runtimeDatabase = database as RuntimeDatabase;
+  const tables = schema as InventorySchema;
   async function postStockMovement(
     input: PostStockMovementInput,
   ): Promise<PostStockMovementResult> {
@@ -143,12 +145,12 @@ export function createInventoryService(
       hospitals, profiles, userRoles, rolePermissions, permissions,
       storageLocations, stockItems, stockBatches, stockBalances,
       stockMovements, stockMovementLines,
-    } = schema;
+    } = tables;
 
     if (dialect === 'sqlite') {
       // better-sqlite3 transactions must stay synchronous: returning a Promise
       // from its transaction callback can commit before awaited work completes.
-      const result = database.transaction((tx) => {
+      const result = runtimeDatabase.transaction((tx) => {
         const grants = tx.select({ id: userRoles.id })
           .from(userRoles)
           .innerJoin(profiles, eq(profiles.id, userRoles.userId))
@@ -496,7 +498,7 @@ export function createInventoryService(
       return { movementId, replayed: false };
     };
 
-    const result = await database.transaction(transaction);
+    const result = await runtimeDatabase.transaction(transaction);
     return result as PostStockMovementResult;
   }
 
