@@ -1,3 +1,4 @@
+import { and, eq, isNull } from 'drizzle-orm';
 import { mkdirSync } from 'node:fs';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { resolveDatabaseConfig } from './config';
@@ -24,9 +25,32 @@ export async function createDatabase() {
     client.pragma('foreign_keys = ON');
     client.pragma('journal_mode = WAL');
     const db = drizzle(client, { schema });
+    const hasHospitalPermission = async (
+      hospitalId: string,
+      userId: string,
+      permissionCode: string,
+    ) => {
+      const rows = await db
+        .select({ id: schema.userRoles.id })
+        .from(schema.userRoles)
+        .innerJoin(schema.profiles, eq(schema.profiles.id, schema.userRoles.userId))
+        .innerJoin(schema.rolePermissions, eq(schema.rolePermissions.roleId, schema.userRoles.roleId))
+        .innerJoin(schema.permissions, eq(schema.permissions.id, schema.rolePermissions.permissionId))
+        .where(and(
+          eq(schema.userRoles.hospitalId, hospitalId),
+          eq(schema.userRoles.userId, userId),
+          eq(schema.profiles.isActive, true),
+          eq(schema.userRoles.scopeType, 'hospital'),
+          isNull(schema.userRoles.scopeId),
+          eq(schema.permissions.code, permissionCode),
+        ))
+        .limit(1);
+      return rows.length > 0;
+    };
     return {
       dialect: 'sqlite' as const,
       db,
+      hasHospitalPermission,
       close: () => client.close(),
     };
   }
@@ -38,9 +62,32 @@ export async function createDatabase() {
   ]);
   const client = new Pool({ connectionString: config.url });
   const db = drizzle(client, { schema });
+  const hasHospitalPermission = async (
+    hospitalId: string,
+    userId: string,
+    permissionCode: string,
+  ) => {
+    const rows = await db
+      .select({ id: schema.userRoles.id })
+      .from(schema.userRoles)
+      .innerJoin(schema.profiles, eq(schema.profiles.id, schema.userRoles.userId))
+      .innerJoin(schema.rolePermissions, eq(schema.rolePermissions.roleId, schema.userRoles.roleId))
+      .innerJoin(schema.permissions, eq(schema.permissions.id, schema.rolePermissions.permissionId))
+      .where(and(
+        eq(schema.userRoles.hospitalId, hospitalId),
+        eq(schema.userRoles.userId, userId),
+        eq(schema.profiles.isActive, true),
+        eq(schema.userRoles.scopeType, 'hospital'),
+        isNull(schema.userRoles.scopeId),
+        eq(schema.permissions.code, permissionCode),
+      ))
+      .limit(1);
+    return rows.length > 0;
+  };
   return {
     dialect: 'postgresql' as const,
     db,
+    hasHospitalPermission,
     close: () => client.end(),
   };
 }
