@@ -1,15 +1,20 @@
 import {
+  bigint,
   boolean,
+  check,
+  foreignKey,
+  index,
   pgTable,
   text,
   timestamp,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 
 const id = () => uuid('id').defaultRandom().primaryKey();
-const createdAt = () =>
-  timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
+const createdAt = (name = 'created_at') =>
+  timestamp(name, { withTimezone: true }).notNull().defaultNow();
 
 export const hospitals = pgTable('hospitals', {
   id: id(),
@@ -27,99 +32,220 @@ export const profiles = pgTable('profiles', {
   createdAt: createdAt(),
 });
 
-export const departments = pgTable(
-  'departments',
-  {
-    id: id(),
-    hospitalId: uuid('hospital_id')
-      .notNull()
-      .references(() => hospitals.id, { onDelete: 'restrict' }),
-    code: text('code').notNull(),
-    name: text('name').notNull(),
-    isActive: boolean('is_active').notNull().default(true),
-    createdAt: createdAt(),
-  },
-  (table) => [
-    uniqueIndex('departments_hospital_code_uq').on(
-      table.hospitalId,
-      table.code,
-    ),
-  ],
-);
+export const departments = pgTable('departments', {
+  id: id(),
+  hospitalId: uuid('hospital_id').notNull().references(() => hospitals.id, { onDelete: 'restrict' }),
+  code: text('code').notNull(),
+  name: text('name').notNull(),
+  isActive: boolean('is_active').notNull().default(true),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex('departments_hospital_code_uq').on(t.hospitalId, t.code)]);
 
-export const locations = pgTable(
-  'locations',
-  {
-    id: id(),
-    hospitalId: uuid('hospital_id')
-      .notNull()
-      .references(() => hospitals.id, { onDelete: 'restrict' }),
-    departmentId: uuid('department_id').references(() => departments.id, {
-      onDelete: 'restrict',
-    }),
-    code: text('code').notNull(),
-    name: text('name').notNull(),
-    isActive: boolean('is_active').notNull().default(true),
-    createdAt: createdAt(),
-  },
-  (table) => [
-    uniqueIndex('locations_hospital_code_uq').on(
-      table.hospitalId,
-      table.code,
-    ),
-  ],
-);
+export const locations = pgTable('locations', {
+  id: id(),
+  hospitalId: uuid('hospital_id').notNull().references(() => hospitals.id, { onDelete: 'restrict' }),
+  departmentId: uuid('department_id').references(() => departments.id, { onDelete: 'restrict' }),
+  code: text('code').notNull(),
+  name: text('name').notNull(),
+  isActive: boolean('is_active').notNull().default(true),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex('locations_hospital_code_uq').on(t.hospitalId, t.code)]);
 
-export const assets = pgTable(
-  'assets',
-  {
-    id: id(),
-    hospitalId: uuid('hospital_id')
-      .notNull()
-      .references(() => hospitals.id, { onDelete: 'restrict' }),
-    assetTag: text('asset_tag').notNull(),
-    description: text('description').notNull(),
-    serialNumber: text('serial_number'),
-    status: text('status').notNull().default('active'),
-    locationId: uuid('location_id').references(() => locations.id, {
-      onDelete: 'restrict',
-    }),
-    createdAt: createdAt(),
-  },
-  (table) => [
-    uniqueIndex('assets_hospital_asset_tag_uq').on(
-      table.hospitalId,
-      table.assetTag,
-    ),
-  ],
-);
+export const assets = pgTable('assets', {
+  id: id(),
+  hospitalId: uuid('hospital_id').notNull().references(() => hospitals.id, { onDelete: 'restrict' }),
+  assetTag: text('asset_tag').notNull(),
+  description: text('description').notNull(),
+  serialNumber: text('serial_number'),
+  status: text('status').notNull().default('active'),
+  locationId: uuid('location_id').references(() => locations.id, { onDelete: 'restrict' }),
+  currentCustodianUserId: uuid('current_custodian_user_id').references(() => profiles.id, { onDelete: 'restrict' }),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex('assets_hospital_asset_tag_uq').on(t.hospitalId, t.assetTag)]);
 
-export const custodyAssignments = pgTable(
-  'custody_assignments',
-  {
-    id: id(),
-    hospitalId: uuid('hospital_id')
-      .notNull()
-      .references(() => hospitals.id, { onDelete: 'restrict' }),
-    assetId: uuid('asset_id')
-      .notNull()
-      .references(() => assets.id, { onDelete: 'restrict' }),
-    recipientUserId: uuid('recipient_user_id')
-      .notNull()
-      .references(() => profiles.id, { onDelete: 'restrict' }),
-    status: text('status').notNull().default('pending_acknowledgment'),
-    reason: text('reason').notNull(),
-    issuedAt: timestamp('issued_at', { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-    acknowledgedAt: timestamp('acknowledged_at', { withTimezone: true }),
-    returnedAt: timestamp('returned_at', { withTimezone: true }),
-  },
-  (table) => [
-    uniqueIndex('custody_hospital_asset_id_uq').on(
-      table.hospitalId,
-      table.assetId,
-      table.id,
-    ),
-  ],
-);
+export const custodyAssignments = pgTable('custody_assignments', {
+  id: id(),
+  hospitalId: uuid('hospital_id').notNull().references(() => hospitals.id, { onDelete: 'restrict' }),
+  assetId: uuid('asset_id').notNull(),
+  recipientUserId: uuid('recipient_user_id').notNull().references(() => profiles.id, { onDelete: 'restrict' }),
+  recipientDepartmentId: uuid('recipient_department_id'),
+  status: text('status').notNull().default('pending_acknowledgment'),
+  reason: text('reason').notNull(),
+  issuedBy: uuid('issued_by').notNull().references(() => profiles.id, { onDelete: 'restrict' }),
+  issuedAt: createdAt('issued_at'),
+  acknowledgedBy: uuid('acknowledged_by').references(() => profiles.id, { onDelete: 'restrict' }),
+  acknowledgedAt: timestamp('acknowledged_at', { withTimezone: true }),
+  returnedBy: uuid('returned_by').references(() => profiles.id, { onDelete: 'restrict' }),
+  returnedAt: timestamp('returned_at', { withTimezone: true }),
+  returnReason: text('return_reason'),
+  cancelledBy: uuid('cancelled_by').references(() => profiles.id, { onDelete: 'restrict' }),
+  cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+  cancelReason: text('cancel_reason'),
+  createdAt: createdAt(),
+  updatedAt: createdAt('updated_at'),
+}, (t) => [
+  foreignKey({ columns: [t.hospitalId, t.assetId], foreignColumns: [assets.hospitalId, assets.id] }),
+  foreignKey({ columns: [t.hospitalId, t.recipientDepartmentId], foreignColumns: [departments.hospitalId, departments.id] }),
+  uniqueIndex('custody_one_pending_per_asset').on(t.hospitalId, t.assetId).where(sql`status = 'pending_acknowledgment'`),
+  uniqueIndex('custody_one_active_per_asset').on(t.hospitalId, t.assetId).where(sql`status = 'active'`),
+  index('custody_recipient_status_idx').on(t.hospitalId, t.recipientUserId, t.status, t.createdAt),
+  index('custody_asset_history_idx').on(t.hospitalId, t.assetId, t.createdAt),
+  check('custody_status_check', sql`status in ('pending_acknowledgment','active','superseded','returned','cancelled')`),
+  check('custody_reason_check', sql`length(trim(reason)) between 1 and 500`),
+]);
+
+export const itemCategories = pgTable('item_categories', {
+  id: id(),
+  hospitalId: uuid('hospital_id').notNull().references(() => hospitals.id, { onDelete: 'restrict' }),
+  code: text('code').notNull(),
+  nameAr: text('name_ar').notNull(),
+  nameEn: text('name_en').notNull(),
+  isActive: boolean('is_active').notNull().default(true),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex('item_categories_hospital_code_uq').on(t.hospitalId, t.code)]);
+
+export const stockItems = pgTable('stock_items', {
+  id: id(),
+  hospitalId: uuid('hospital_id').notNull().references(() => hospitals.id, { onDelete: 'restrict' }),
+  sku: text('sku').notNull(),
+  categoryId: uuid('category_id').notNull(),
+  nameAr: text('name_ar').notNull(),
+  nameEn: text('name_en').notNull(),
+  unitCode: text('unit_code').notNull(),
+  reorderLevelMilli: bigint('reorder_level_milli', { mode: 'number' }).notNull().default(0),
+  isActive: boolean('is_active').notNull().default(true),
+  createdBy: uuid('created_by').notNull().references(() => profiles.id, { onDelete: 'restrict' }),
+  updatedBy: uuid('updated_by').references(() => profiles.id, { onDelete: 'restrict' }),
+  createdAt: createdAt(),
+  updatedAt: createdAt('updated_at'),
+}, (t) => [
+  foreignKey({ columns: [t.hospitalId, t.categoryId], foreignColumns: [itemCategories.hospitalId, itemCategories.id] }),
+  uniqueIndex('stock_items_hospital_sku_uq').on(t.hospitalId, t.sku),
+  index('stock_items_hospital_category_idx').on(t.hospitalId, t.categoryId),
+  check('stock_items_reorder_nonnegative', sql`reorder_level_milli >= 0`),
+]);
+
+export const warehouses = pgTable('warehouses', {
+  id: id(),
+  hospitalId: uuid('hospital_id').notNull().references(() => hospitals.id, { onDelete: 'restrict' }),
+  code: text('code').notNull(),
+  nameAr: text('name_ar').notNull(),
+  nameEn: text('name_en').notNull(),
+  baseLocationId: uuid('base_location_id').notNull(),
+  isActive: boolean('is_active').notNull().default(true),
+  createdAt: createdAt(),
+}, (t) => [
+  foreignKey({ columns: [t.hospitalId, t.baseLocationId], foreignColumns: [locations.hospitalId, locations.id] }),
+  uniqueIndex('warehouses_hospital_code_uq').on(t.hospitalId, t.code),
+]);
+
+export const storageLocations = pgTable('storage_locations', {
+  id: id(),
+  hospitalId: uuid('hospital_id').notNull(),
+  warehouseId: uuid('warehouse_id').notNull(),
+  parentId: uuid('parent_id'),
+  code: text('code').notNull(),
+  nameAr: text('name_ar').notNull(),
+  nameEn: text('name_en').notNull(),
+  locationType: text('location_type').notNull(),
+  isActive: boolean('is_active').notNull().default(true),
+  createdAt: createdAt(),
+}, (t) => [
+  foreignKey({ columns: [t.hospitalId, t.warehouseId], foreignColumns: [warehouses.hospitalId, warehouses.id] }),
+  foreignKey({ columns: [t.hospitalId, t.warehouseId, t.parentId], foreignColumns: [storageLocations.hospitalId, storageLocations.warehouseId, storageLocations.id] }),
+  uniqueIndex('storage_locations_hospital_warehouse_code_uq').on(t.hospitalId, t.warehouseId, t.code),
+  uniqueIndex('storage_locations_hospital_warehouse_id_uq').on(t.hospitalId, t.warehouseId, t.id),
+  check('storage_locations_type_check', sql`location_type in ('store','room','shelf','bin','other')`),
+]);
+
+export const stockBatches = pgTable('stock_batches', {
+  id: id(),
+  hospitalId: uuid('hospital_id').notNull(),
+  itemId: uuid('item_id').notNull(),
+  batchNumber: text('batch_number').notNull(),
+  manufacturedOn: text('manufactured_on'),
+  expiresOn: text('expires_on'),
+  isActive: boolean('is_active').notNull().default(true),
+  createdAt: createdAt(),
+}, (t) => [
+  foreignKey({ columns: [t.hospitalId, t.itemId], foreignColumns: [stockItems.hospitalId, stockItems.id] }),
+  uniqueIndex('stock_batches_hospital_item_batch_uq').on(t.hospitalId, t.itemId, t.batchNumber),
+  uniqueIndex('stock_batches_hospital_item_id_uq').on(t.hospitalId, t.itemId, t.id),
+  check('stock_batches_date_check', sql`manufactured_on is null or expires_on is null or expires_on >= manufactured_on`),
+]);
+
+export const stockBalances = pgTable('stock_balances', {
+  id: id(),
+  hospitalId: uuid('hospital_id').notNull(),
+  itemId: uuid('item_id').notNull(),
+  storageLocationId: uuid('storage_location_id').notNull(),
+  batchId: uuid('batch_id'),
+  quantityMilli: bigint('quantity_milli', { mode: 'number' }).notNull().default(0),
+  updatedAt: createdAt('updated_at'),
+}, (t) => [
+  foreignKey({ columns: [t.hospitalId, t.itemId], foreignColumns: [stockItems.hospitalId, stockItems.id] }),
+  foreignKey({ columns: [t.hospitalId, t.storageLocationId], foreignColumns: [storageLocations.hospitalId, storageLocations.id] }),
+  foreignKey({ columns: [t.hospitalId, t.itemId, t.batchId], foreignColumns: [stockBatches.hospitalId, stockBatches.itemId, stockBatches.id] }),
+  uniqueIndex('stock_balances_no_batch_uq').on(t.hospitalId, t.itemId, t.storageLocationId).where(sql`batch_id is null`),
+  uniqueIndex('stock_balances_with_batch_uq').on(t.hospitalId, t.itemId, t.storageLocationId, t.batchId).where(sql`batch_id is not null`),
+  index('stock_balances_item_location_idx').on(t.hospitalId, t.itemId, t.storageLocationId),
+  check('stock_balances_nonnegative', sql`quantity_milli >= 0`),
+]);
+
+export const stockMovements = pgTable('stock_movements', {
+  id: id(),
+  hospitalId: uuid('hospital_id').notNull().references(() => hospitals.id, { onDelete: 'restrict' }),
+  movementType: text('movement_type').notNull(),
+  sourceLocationId: uuid('source_location_id'),
+  destinationLocationId: uuid('destination_location_id'),
+  idempotencyKey: text('idempotency_key').notNull(),
+  requestHash: text('request_hash').notNull(),
+  reference: text('reference'),
+  reason: text('reason').notNull(),
+  status: text('status').notNull().default('posted'),
+  createdBy: uuid('created_by').notNull().references(() => profiles.id, { onDelete: 'restrict' }),
+  postedAt: createdAt('posted_at'),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex('stock_movements_hospital_idempotency_uq').on(t.hospitalId, t.idempotencyKey),
+  uniqueIndex('stock_movements_hospital_id_uq').on(t.hospitalId, t.id),
+  foreignKey({ columns: [t.hospitalId, t.sourceLocationId], foreignColumns: [storageLocations.hospitalId, storageLocations.id] }),
+  foreignKey({ columns: [t.hospitalId, t.destinationLocationId], foreignColumns: [storageLocations.hospitalId, storageLocations.id] }),
+  index('stock_movements_hospital_posted_idx').on(t.hospitalId, t.postedAt),
+  check('stock_movements_type_check', sql`movement_type in ('receipt','issue','transfer','adjustment','return')`),
+  check('stock_movements_status_check', sql`status = 'posted'`),
+]);
+
+export const stockMovementLines = pgTable('stock_movement_lines', {
+  id: id(),
+  hospitalId: uuid('hospital_id').notNull(),
+  movementId: uuid('movement_id').notNull(),
+  lineNumber: bigint('line_number', { mode: 'number' }).notNull(),
+  itemId: uuid('item_id').notNull(),
+  batchId: uuid('batch_id'),
+  quantityMilli: bigint('quantity_milli', { mode: 'number' }).notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  foreignKey({ columns: [t.hospitalId, t.movementId], foreignColumns: [stockMovements.hospitalId, stockMovements.id] }),
+  foreignKey({ columns: [t.hospitalId, t.itemId], foreignColumns: [stockItems.hospitalId, stockItems.id] }),
+  foreignKey({ columns: [t.hospitalId, t.itemId, t.batchId], foreignColumns: [stockBatches.hospitalId, stockBatches.itemId, stockBatches.id] }),
+  uniqueIndex('stock_movement_lines_number_uq').on(t.hospitalId, t.movementId, t.lineNumber),
+  check('stock_movement_lines_quantity_positive', sql`quantity_milli > 0`),
+]);
+
+export const stockReorderRules = pgTable('stock_reorder_rules', {
+  id: id(),
+  hospitalId: uuid('hospital_id').notNull(),
+  itemId: uuid('item_id').notNull(),
+  warehouseId: uuid('warehouse_id').notNull(),
+  minimumQuantityMilli: bigint('minimum_quantity_milli', { mode: 'number' }).notNull().default(0),
+  targetQuantityMilli: bigint('target_quantity_milli', { mode: 'number' }).notNull(),
+  isActive: boolean('is_active').notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: createdAt('updated_at'),
+}, (t) => [
+  foreignKey({ columns: [t.hospitalId, t.itemId], foreignColumns: [stockItems.hospitalId, stockItems.id] }),
+  foreignKey({ columns: [t.hospitalId, t.warehouseId], foreignColumns: [warehouses.hospitalId, warehouses.id] }),
+  uniqueIndex('stock_reorder_rules_item_warehouse_uq').on(t.hospitalId, t.itemId, t.warehouseId),
+  check('stock_reorder_rules_bounds_check', sql`minimum_quantity_milli >= 0 and target_quantity_milli >= minimum_quantity_milli`),
+]);
