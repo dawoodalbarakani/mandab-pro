@@ -9,7 +9,7 @@ Drizzle ORM database package for MANDAB Pro.
 - Set `DATABASE_DIALECT=sqlite` to explicitly select SQLite in production.
 - Set `SQLITE_DATABASE_URL` to override the SQLite file path.
 
-The package exposes `createDatabase()`, which returns a dialect-tagged Drizzle client and a `close()` function. Import it only from server-side code.
+The package exposes `createDatabase()`, which returns a dialect-tagged Drizzle client, `hasHospitalPermission()`, a dialect-backed `inventory.postStockMovement()` service, and a `close()` function. Import it only from server-side code. The inventory service validates the complete movement payload, checks hospital-level `inventory.manage` permission in the write transaction, enforces active locations/items/batches and expiry restrictions, applies idempotency, and atomically updates the ledger and balances. SQLite uses a synchronous `IMMEDIATE` transaction; PostgreSQL uses ordered `FOR UPDATE` row locks. Quantities passed to this service are integer milli-units; convert user-facing decimal strings with `quantityToMilli()`.
 
 ## Migrations
 
