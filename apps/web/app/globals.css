@@ -914,3 +914,8 @@ h1 {
     max-width: 60%;
   }
 }
+
+.footer-status.status-pending i {
+  background: #c28b3f;
+  box-shadow: 0 0 0 3px #f7eedf;
+}
