@@ -39,7 +39,7 @@ export const departments = pgTable('departments', {
   name: text('name').notNull(),
   isActive: boolean('is_active').notNull().default(true),
   createdAt: createdAt(),
-}, (t) => [uniqueIndex('departments_hospital_code_uq').on(t.hospitalId, t.code)]);
+}, (t) => [uniqueIndex('departments_hospital_code_uq').on(t.hospitalId, t.code), uniqueIndex('departments_hospital_id_uq').on(t.hospitalId, t.id)]);
 
 export const locations = pgTable('locations', {
   id: id(),
@@ -49,7 +49,7 @@ export const locations = pgTable('locations', {
   name: text('name').notNull(),
   isActive: boolean('is_active').notNull().default(true),
   createdAt: createdAt(),
-}, (t) => [uniqueIndex('locations_hospital_code_uq').on(t.hospitalId, t.code)]);
+}, (t) => [uniqueIndex('locations_hospital_code_uq').on(t.hospitalId, t.code), uniqueIndex('locations_hospital_id_uq').on(t.hospitalId, t.id)]);
 
 export const assets = pgTable('assets', {
   id: id(),
@@ -61,7 +61,7 @@ export const assets = pgTable('assets', {
   locationId: uuid('location_id').references(() => locations.id, { onDelete: 'restrict' }),
   currentCustodianUserId: uuid('current_custodian_user_id').references(() => profiles.id, { onDelete: 'restrict' }),
   createdAt: createdAt(),
-}, (t) => [uniqueIndex('assets_hospital_asset_tag_uq').on(t.hospitalId, t.assetTag)]);
+}, (t) => [uniqueIndex('assets_hospital_asset_tag_uq').on(t.hospitalId, t.assetTag), uniqueIndex('assets_hospital_id_uq').on(t.hospitalId, t.id)]);
 
 export const custodyAssignments = pgTable('custody_assignments', {
   id: id(),
@@ -102,7 +102,7 @@ export const itemCategories = pgTable('item_categories', {
   nameEn: text('name_en').notNull(),
   isActive: boolean('is_active').notNull().default(true),
   createdAt: createdAt(),
-}, (t) => [uniqueIndex('item_categories_hospital_code_uq').on(t.hospitalId, t.code)]);
+}, (t) => [uniqueIndex('item_categories_hospital_code_uq').on(t.hospitalId, t.code), uniqueIndex('item_categories_hospital_id_uq').on(t.hospitalId, t.id)]);
 
 export const stockItems = pgTable('stock_items', {
   id: id(),
@@ -121,6 +121,7 @@ export const stockItems = pgTable('stock_items', {
 }, (t) => [
   foreignKey({ columns: [t.hospitalId, t.categoryId], foreignColumns: [itemCategories.hospitalId, itemCategories.id] }),
   uniqueIndex('stock_items_hospital_sku_uq').on(t.hospitalId, t.sku),
+  uniqueIndex('stock_items_hospital_id_uq').on(t.hospitalId, t.id),
   index('stock_items_hospital_category_idx').on(t.hospitalId, t.categoryId),
   check('stock_items_reorder_nonnegative', sql`reorder_level_milli >= 0`),
 ]);
@@ -137,6 +138,7 @@ export const warehouses = pgTable('warehouses', {
 }, (t) => [
   foreignKey({ columns: [t.hospitalId, t.baseLocationId], foreignColumns: [locations.hospitalId, locations.id] }),
   uniqueIndex('warehouses_hospital_code_uq').on(t.hospitalId, t.code),
+  uniqueIndex('warehouses_hospital_id_uq').on(t.hospitalId, t.id),
 ]);
 
 export const storageLocations = pgTable('storage_locations', {
@@ -155,6 +157,7 @@ export const storageLocations = pgTable('storage_locations', {
   foreignKey({ columns: [t.hospitalId, t.warehouseId, t.parentId], foreignColumns: [storageLocations.hospitalId, storageLocations.warehouseId, storageLocations.id] }),
   uniqueIndex('storage_locations_hospital_warehouse_code_uq').on(t.hospitalId, t.warehouseId, t.code),
   uniqueIndex('storage_locations_hospital_warehouse_id_uq').on(t.hospitalId, t.warehouseId, t.id),
+  uniqueIndex('storage_locations_hospital_id_uq').on(t.hospitalId, t.id),
   check('storage_locations_type_check', sql`location_type in ('store','room','shelf','bin','other')`),
 ]);
 
