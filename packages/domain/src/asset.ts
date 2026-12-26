@@ -14,4 +14,5 @@ export interface Asset {
   status: AssetStatus;
   locationId: string;
   createdAt: string;
+  currentCustodianUserId?: string | null;
 }

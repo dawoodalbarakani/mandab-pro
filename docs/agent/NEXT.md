@@ -1,17 +1,18 @@
 # MANDAB Pro — next tasks
 
-Execute in this order on `design/mandab-pro-architecture`:
+Continue on `design/mandab-pro-architecture`; do not modify `main`.
 
-1. **Custody lifecycle:** pending handover, recipient acknowledgment, return, cancellation, active-custodian projection, and append-only asset events. Acceptance: only one active custodian per asset; unacknowledged handovers do not replace the prior custodian; recipient can acknowledge only their own pending assignment.
-2. **Inventory foundation:** bilingual items/SKUs, warehouses/storage locations, batches, balances, movement headers/lines, reorder rules. Acceptance: hospital-scoped uniqueness and foreign keys; no negative stock.
-3. **Transactional stock ledger:** atomic receipt/issue/return/transfer/adjustment posting, idempotency key, deterministic row-lock order, rollback on any invalid line, append-only posted movements.
-4. **Physical audit:** count sessions, scanned/manual count lines, discrepancies, review/disposition, approved reconciliation via normal stock movements or asset events.
-5. **Client workflows:** searchable asset register and custody/inventory/audit screens; mobile scan/manual-entry fallback; no success state before server commit.
-6. **Cross-cutting:** private attachment metadata/storage policies, operational audit log, notifications, exports, dashboards.
-7. **Release readiness:** exhaustive RLS allow/deny tests, E2E workflows, backup/restore drill, deployment/data-residency decision, accessibility review.
+1. **Custody client workflows:** searchable assignment list, pending queue, handover form, recipient acknowledgment, return/cancel actions, and mobile handoff. Integrate only through the approved RPCs; render success only after server commit.
+2. **Inventory client workflows:** bilingual item/category catalogue, warehouse/location setup, balances, batch details, reorder thresholds, receipt/issue/transfer forms, and movement history. Use `post_stock_movement`; never write balances from a client.
+3. **Authentication and onboarding:** sign-in, session lifecycle, hospital selection, profile settings, invitation/role assignment UI. Require selected hosted project/redirect domains before production configuration.
+4. **Physical audits:** count sessions, mobile scanned/manual count lines, discrepancy review, disposition, and approved reconciliation via stock movements or asset events.
+5. **QR/barcode:** secure opaque lookup routing, camera scan with manual fallback, label template/print pipeline after printer dimensions and symbology are selected.
+6. **Cross-cutting:** private attachments/storage policies, operational notifications, exports, dashboards, and audit search.
+7. **Release readiness:** exhaustive RLS allow/deny tests, E2E workflows, accessibility, backup/restore drill, deployment and data-residency decisions.
 
 ## Blockers / decisions
 
-- No MANDAB Pro hosted Supabase project has been selected. The connected Supabase account currently exposes no MANDAB Pro project; do not create a billable project or use unrelated projects. Local CI is the database verification path until the user selects hosting region and project ownership.
-- Staff directory and exact approval matrix remain implementation assumptions from the approved design; use minimal profiles initially and keep approval actions permission-gated.
-- Label dimensions, printer hardware, and barcode symbology remain to be confirmed before production printing.
+- No MANDAB Pro hosted Supabase project has been selected. Do not create paid resources or use unrelated projects.
+- Staff directory source and exact approval matrix remain assumptions; keep approval operations permission-gated.
+- Label dimensions, printer hardware, and barcode symbology need confirmation before production printing.
+- Department/location-scoped authorization remains safe-deny until entity-aware scope predicates are implemented and tested.

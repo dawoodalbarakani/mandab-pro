@@ -1,5 +1,5 @@
 begin;
-select plan(11);
+select plan(17);
 select has_table('public','asset_categories','asset categories table exists');
 select has_table('public','assets','assets table exists');
 select has_table('public','asset_events','asset events table exists');
@@ -11,5 +11,11 @@ select ok(exists (select 1 from pg_trigger where tgname='assets_record_event' an
 select ok(exists (select 1 from pg_trigger where tgname='assets_enforce_identity' and not tgisinternal),'asset identity and QR lookup ID are immutable');
 select ok(not has_table_privilege('anon','public.assets','SELECT'),'anonymous role cannot access asset records');
 select ok(not has_table_privilege('authenticated','public.asset_events','INSERT'),'clients cannot directly insert audit events');
+select ok(not has_table_privilege('authenticated','public.assets','INSERT'),'asset insert is column-scoped, not table-wide');
+select ok(has_column_privilege('authenticated','public.assets','asset_tag','INSERT'),'asset manager can insert allowed asset fields');
+select ok(not has_column_privilege('authenticated','public.assets','current_custodian_user_id','INSERT'),'client cannot set current custodian during asset creation');
+select ok(has_column_privilege('authenticated','public.assets','asset_tag','UPDATE'),'asset manager can update allowed asset fields');
+select ok(not has_column_privilege('authenticated','public.assets','current_custodian_user_id','UPDATE'),'client cannot directly change current custodian');
+select ok(not has_column_privilege('authenticated','public.assets','hospital_id','UPDATE'),'asset hospital ownership is immutable to clients');
 select * from finish();
 rollback;

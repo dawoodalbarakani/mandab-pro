@@ -90,6 +90,7 @@ returns boolean language sql stable security definer set search_path = '' as $$
     join public.permissions p on p.id = rp.permission_id
     join public.profiles pr on pr.id = ur.user_id and pr.is_active
     where ur.user_id = (select auth.uid()) and ur.hospital_id = p_hospital_id
+      and ur.scope_type = 'hospital' and ur.scope_id is null
       and p.code = p_permission_code
   );
 $$;
