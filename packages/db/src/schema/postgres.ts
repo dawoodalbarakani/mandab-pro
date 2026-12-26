@@ -121,7 +121,7 @@ export const locations = pgTable('locations', {
   createdAt: createdAt(),
 }, (t) => [
   foreignKey({ columns: [t.hospitalId, t.departmentId], foreignColumns: [departments.hospitalId, departments.id] }),
-  foreignKey({ columns: [t.hospitalId, t.parentId], foreignColumns: [locations.hospitalId, locations.id] }),
+  foreignKey(() => ({ columns: [t.hospitalId, t.parentId], foreignColumns: [locations.hospitalId, locations.id] })),
   uniqueIndex('locations_hospital_code_uq').on(t.hospitalId, t.code),
   uniqueIndex('locations_hospital_id_uq').on(t.hospitalId, t.id),
   check('locations_type_check', sql`location_type in ('building','floor','room','store','other')`),
@@ -253,7 +253,7 @@ export const storageLocations = pgTable('storage_locations', {
   createdAt: createdAt(),
 }, (t) => [
   foreignKey({ columns: [t.hospitalId, t.warehouseId], foreignColumns: [warehouses.hospitalId, warehouses.id] }),
-  foreignKey({ columns: [t.hospitalId, t.warehouseId, t.parentId], foreignColumns: [storageLocations.hospitalId, storageLocations.warehouseId, storageLocations.id] }),
+  foreignKey(() => ({ columns: [t.hospitalId, t.warehouseId, t.parentId], foreignColumns: [storageLocations.hospitalId, storageLocations.warehouseId, storageLocations.id] })),
   uniqueIndex('storage_locations_hospital_warehouse_code_uq').on(t.hospitalId, t.warehouseId, t.code),
   uniqueIndex('storage_locations_hospital_warehouse_id_uq').on(t.hospitalId, t.warehouseId, t.id),
   uniqueIndex('storage_locations_hospital_id_uq').on(t.hospitalId, t.id),
