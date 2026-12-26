@@ -31,4 +31,4 @@ Custody and inventory client screens/RPC integration, full authentication and in
 
 ## Deployment boundary
 
-No MANDAB Pro hosted Supabase project is selected or linked. Do not create a billable project or mutate another project. Current database verification is local only.
+No production database is configured. PostgreSQL is the production default but requires `DATABASE_URL`; SQLite production requires an explicit dialect selection and durable persistent storage. The legacy Supabase/PostgreSQL migrations remain in the repository and are not yet fully reconciled with the new Drizzle schemas. Do not deploy or run production migrations until schema parity, authorization, backup/restore, and data residency are verified.
