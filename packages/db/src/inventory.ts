@@ -42,11 +42,15 @@ export interface PostStockMovementResult {
 
 type RuntimeDatabase = {
   transaction: (
+    // Drizzle's transaction builder is dialect-specific; this adapter is intentionally isolated behind this boundary.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     callback: (tx: Record<string, any>) => unknown,
     config?: { behavior?: 'deferred' | 'immediate' | 'exclusive' },
   ) => unknown;
 };
 
+// The schema is inferred separately for SQLite and PostgreSQL; table properties are consumed by Drizzle's typed query API.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type InventorySchema = Record<string, any>;
 
 const MAX_QUANTITY_MILLI = 999_999_999_000;
@@ -345,6 +349,8 @@ export function createInventoryService(
       return result;
     }
 
+    // Drizzle exposes distinct transaction types for each driver; keep the dialect bridge local to this adapter.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const transaction = async (tx: Record<string, any>) => {
       // Authorization is checked in the same transaction as the ledger writes.
       const grants = await tx
