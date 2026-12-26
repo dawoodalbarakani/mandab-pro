@@ -22,3 +22,9 @@ Thumbs.db
 # Editors
 .vscode/
 .idea/
+
+# Local development SQLite databases
+data/*.sqlite
+data/*.sqlite-wal
+data/*.sqlite-shm
+

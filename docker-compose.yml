@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: mandab-pro-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mandab_pro
+      POSTGRES_USER: mandab
+      POSTGRES_PASSWORD: change_me_local_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - mandab_pg_data:/var/lib/postgresql/data
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mandab -d mandab_pro"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  mandab_pg_data:
