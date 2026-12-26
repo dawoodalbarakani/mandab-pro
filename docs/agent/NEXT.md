@@ -4,7 +4,7 @@ Continue on `design/mandab-pro-architecture`; do not modify `main`.
 
 ## Immediate sequence
 
-1. **Authentication and Supabase client foundation:** add the supported Supabase browser/server client packages and lockfile changes through GitHub CI; implement sign-in, secure session lifecycle, active hospital selection, and safe unconfigured-state handling. Do not invent hosted credentials.
+1. **Authentication and Supabase client foundation:** a safe server-side readiness endpoint and honest unconfigured UI state now exist. Next add the supported Supabase SSR/browser client packages and lockfile through a reproducible GitHub Actions dependency-update workflow; then implement sign-in, secure session lifecycle, active hospital selection, and safe unconfigured-state handling. The readiness endpoint only reports whether URL/key configuration is present; it does not verify connectivity. Do not invent hosted credentials.
 2. **Custody client workflows:** searchable assignment list, pending queue, handover form, recipient acknowledgment, return/cancel actions, and mobile handoff. Integrate only through the approved RPCs; render success only after server commit.
 3. **Inventory client workflows:** bilingual item/category catalogue, warehouse/location setup, balances, batch details, reorder thresholds, receipt/issue/transfer forms, and movement history. Use `post_stock_movement`; never write balances from a client.
 4. **Audit client workflows:** mobile count/scanner view, discrepancy review, disposition approvals, and asset physical-count sessions; stock audit RPCs are implemented and need a client workflow.
