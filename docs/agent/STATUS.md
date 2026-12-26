@@ -9,7 +9,7 @@
 
 - pnpm/Turborepo TypeScript monorepo: Next.js web, Expo mobile, shared config/domain/i18n/UI packages.
 - Arabic/English locale primitives and RTL/LTR responsive web and mobile shells.
-- Supabase foundation: hospitals, profiles, departments, locations, roles, permissions, user-role assignments, least-privilege grants, and Auth profile provisioning.
+- Legacy PostgreSQL/Supabase foundation: hospitals, profiles, departments, locations, roles, permissions, user-role assignments, least-privilege grants, Auth profile provisioning, and PostgreSQL-only transactional RPCs. These migrations remain as a reference/legacy implementation while Drizzle parity is developed.
 - Asset registry schema, immutable asset identity/QR lookup token, hospital-scoped RLS, and append-only asset events.
 - Custody lifecycle: pending handover, recipient acknowledgment, previous custodian preservation, supersession, return, cancellation, current-custodian projection, and append-only events.
 - Inventory catalogue: bilingual categories/SKUs, warehouses, hierarchical storage locations, optional batches/expiry, balances, and per-location reorder rules.
@@ -18,6 +18,8 @@
 - CI workflow includes lint, typecheck, unit tests, web and mobile exports, local Supabase reset, and pgTAP.
 
 ## Verification evidence for the current working tree
+
+- Added a Drizzle SQLite in-memory connection test and configuration tests for development SQLite defaults, production PostgreSQL defaults, and explicit production SQLite selection. The new CI run has failed, and its job logs were not retrievable through the connected GitHub interface; these new tests are not yet confirmed passing.
 
 - Domain tests: 28 passing (identifiers, asset validation, custody validation, inventory validation, audit count validation).
 - Domain TypeScript typecheck: passed.
