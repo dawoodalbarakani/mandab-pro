@@ -2,6 +2,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import { mkdirSync } from 'node:fs';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { resolveDatabaseConfig } from './config';
+import { createInventoryService } from './inventory';
 
 export { resolveDatabaseConfig } from './config';
 export type { DatabaseConfig, DatabaseDialect } from './config';
@@ -51,6 +52,7 @@ export async function createDatabase() {
       dialect: 'sqlite' as const,
       db,
       hasHospitalPermission,
+      inventory: createInventoryService(db, schema, 'sqlite'),
       close: () => client.close(),
     };
   }
@@ -88,11 +90,11 @@ export async function createDatabase() {
     dialect: 'postgresql' as const,
     db,
     hasHospitalPermission,
+    inventory: createInventoryService(db, schema, 'postgresql'),
     close: () => client.end(),
   };
 }
 
-export { createInventoryService } from './inventory';
 export type {
   PostStockMovementInput,
   PostStockMovementResult,
