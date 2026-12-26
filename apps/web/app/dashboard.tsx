@@ -109,8 +109,8 @@ export default function Home() {
           <div className="profile">
             <div className="avatar">MP</div>
             <div>
-              <strong>{locale === 'ar' ? 'مسؤول النظام' : 'System administrator'}</strong>
-              <small>admin@mandab.local</small>
+              <strong>{locale === 'ar' ? 'لم يتم تسجيل الدخول' : 'Not signed in'}</strong>
+              <small>{locale === 'ar' ? 'بانتظار إعداد المصادقة' : 'Authentication setup pending'}</small>
             </div>
             <button>•••</button>
           </div>
