@@ -161,3 +161,107 @@ export function PrintableLabelModal({
     </div>
   );
 }
+
+export interface BulkLabelItem {
+  code: string;
+  titleEn: string;
+  titleAr: string;
+  metaLine: string;
+}
+
+export function BulkLabelSheetModal({
+  open,
+  onClose,
+  items,
+}: {
+  open: boolean;
+  onClose: () => void;
+  items: BulkLabelItem[];
+}) {
+  const { lang, t } = useMandab();
+  if (!open || items.length === 0) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[1px] flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label={lang === "ar" ? "طباعة ملصقات مجمعة" : "Bulk Label Sheet"}
+    >
+      <div className="bg-white border border-slate-200 rounded-xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-xl overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200">
+          <div>
+            <h3 className="text-base font-semibold text-slate-900">
+              {lang === "ar" ? "ورقة ملصقات QR والباركود المجمعة" : "Bulk QR & Barcode Label Sheet"}
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5 font-mono tabular-nums">
+              {items.length}{" "}
+              {lang === "ar" ? "ملصق جاهز للطباعة (A4)" : "labels ready for A4 print"}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+            aria-label={t.common.close}
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-5 bg-slate-50">
+          <div
+            id="printable-bulk-labels"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 bg-white p-4 border border-slate-200 rounded-lg"
+          >
+            {items.map((item) => (
+              <div
+                key={item.code}
+                className="label-card bg-white border border-slate-300 rounded-md p-3 text-center flex flex-col justify-between"
+              >
+                <div className="flex items-center justify-between text-[10px] font-semibold text-slate-700 border-b border-slate-200 pb-1.5 mb-2">
+                  <span className="tracking-wide">MANDAB PRO</span>
+                  <span className="font-mono text-teal-800">{item.code}</span>
+                </div>
+                <div className="flex justify-center mb-2">
+                  <QrCodeGraphic value={item.code} size={78} />
+                </div>
+                <div className="mb-2 space-y-0.5">
+                  <p className="text-xs font-semibold text-slate-900 leading-tight line-clamp-1">
+                    {item.titleEn}
+                  </p>
+                  <p className="text-[11px] font-medium text-slate-600 leading-tight line-clamp-1" dir="rtl">
+                    {item.titleAr}
+                  </p>
+                  <p className="text-[10px] text-slate-500 truncate">{item.metaLine}</p>
+                </div>
+                <div className="border-t border-slate-200 pt-2">
+                  <LinearBarcode value={item.code} height={26} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex items-center justify-end gap-2 px-5 py-3.5 border-t border-slate-200 bg-white">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+          >
+            {t.common.close}
+          </button>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-lg transition-colors cursor-pointer"
+          >
+            <Printer className="w-4 h-4" />
+            {lang === "ar" ? "طباعة الورقة" : "Print Sheet"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+

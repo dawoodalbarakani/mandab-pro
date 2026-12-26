@@ -23,6 +23,10 @@ export const ALL_PERMISSIONS: { id: Permission; label: LocalizedText }[] = [
   { id: "audit:approve", label: { en: "Approve reconciliations", ar: "اعتماد تقارير التسوية" } },
   { id: "admin:manage", label: { en: "Manage departments & warehouses", ar: "إدارة الأقسام والمستودعات" } },
   { id: "export:csv", label: { en: "Export CSV reports", ar: "تصدير التقارير CSV" } },
+  { id: "maintenance:manage", label: { en: "Manage maintenance orders", ar: "إدارة أوامر الصيانة" } },
+  { id: "requisition:create", label: { en: "Request supplies", ar: "طلب مستلزمات" } },
+  { id: "requisition:approve", label: { en: "Approve & fulfill requisitions", ar: "اعتماد وصرف طلبات المستلزمات" } },
+  { id: "po:manage", label: { en: "Manage purchase orders & receiving", ar: "إدارة أوامر الشراء والاستلام" } },
 ];
 
 export const ROLES: RoleDefinition[] = [
@@ -49,6 +53,10 @@ export const ROLES: RoleDefinition[] = [
       "audit:approve",
       "admin:manage",
       "export:csv",
+      "maintenance:manage",
+      "requisition:create",
+      "requisition:approve",
+      "po:manage",
     ],
   },
   {
@@ -76,6 +84,8 @@ export const ROLES: RoleDefinition[] = [
       "custody:assign",
       "custody:acknowledge",
       "custody:return",
+      "maintenance:manage",
+      "requisition:create",
       "export:csv",
     ],
   },
@@ -91,6 +101,9 @@ export const ROLES: RoleDefinition[] = [
       "inventory:create",
       "inventory:move",
       "inventory:adjust",
+      "requisition:create",
+      "requisition:approve",
+      "po:manage",
       "export:csv",
     ],
   },
@@ -102,7 +115,7 @@ export const ROLES: RoleDefinition[] = [
       ar: "تأكيد استلام العهد المسندة وإجراءات إرجاع الأصول.",
     },
     sampleUser: { en: "Sara Al-Zahrani", ar: "سارة الزهراني" },
-    permissions: ["custody:acknowledge", "custody:return"],
+    permissions: ["custody:acknowledge", "custody:return", "requisition:create"],
   },
   {
     id: "biomedical_staff",
@@ -112,7 +125,7 @@ export const ROLES: RoleDefinition[] = [
       ar: "تحديث حالة الأجهزة الطبية والصيانة وصرف قطع الغيار.",
     },
     sampleUser: { en: "Eng. Omar Al-Ghamdi", ar: "م. عمر الغامدي" },
-    permissions: ["asset:edit", "custody:acknowledge", "inventory:move"],
+    permissions: ["asset:edit", "custody:acknowledge", "inventory:move", "maintenance:manage", "requisition:create"],
   },
   {
     id: "auditor",

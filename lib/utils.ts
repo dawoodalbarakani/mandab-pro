@@ -17,6 +17,7 @@ export function formatDate(iso: string | undefined, lang: Language): string {
     year: "numeric",
     month: "short",
     day: "2-digit",
+    timeZone: "Asia/Riyadh",
   }).format(date);
 }
 
@@ -30,6 +31,7 @@ export function formatDateTime(iso: string | undefined, lang: Language): string 
     day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
+    timeZone: "Asia/Riyadh",
   }).format(date);
 }
 
@@ -45,11 +47,14 @@ export function formatNumber(n: number, lang: Language): string {
   return new Intl.NumberFormat(lang === "ar" ? "ar-SA-u-nu-latn" : "en-US").format(n);
 }
 
-export function getDaysUntil(isoDate: string | undefined): number | null {
+export function getDaysUntil(
+  isoDate: string | undefined,
+  referenceDate?: string | Date
+): number | null {
   if (!isoDate) return null;
   const target = new Date(isoDate);
   if (Number.isNaN(target.getTime())) return null;
-  const now = new Date();
+  const now = referenceDate ? new Date(referenceDate) : new Date();
   const diffMs = target.getTime() - now.getTime();
   return Math.ceil(diffMs / (1000 * 60 * 60 * 24));
 }

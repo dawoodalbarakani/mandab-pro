@@ -20,14 +20,27 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Crisp printable QR / barcode label rules */
+/* Crisp printable QR / barcode label & receipt rules */
 @media print {
   body * {
     visibility: hidden;
   }
   #printable-label,
-  #printable-label * {
+  #printable-label *,
+  #printable-bulk-labels,
+  #printable-bulk-labels *,
+  #printable-batch-qr-labels,
+  #printable-batch-qr-labels *,
+  #printable-custody-receipt,
+  #printable-custody-receipt *,
+  #printable-audit-report,
+  #printable-audit-report *,
+  #printable-asset-report,
+  #printable-asset-report * {
     visibility: visible;
+  }
+  .no-print {
+    display: none !important;
   }
   #printable-label {
     position: fixed;
@@ -39,6 +52,39 @@ body {
     box-shadow: none !important;
     background: #ffffff !important;
     padding: 20px !important;
+  }
+  #printable-bulk-labels,
+  #printable-batch-qr-labels {
+    position: static !important;
+    width: 100% !important;
+    background: #ffffff !important;
+    padding: 12px !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+  #printable-bulk-labels .label-card,
+  #printable-batch-qr-labels .batch-label-card {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    border: 1px solid #0f172a !important;
+    background: #ffffff !important;
+  }
+  #printable-custody-receipt,
+  #printable-audit-report,
+  #printable-asset-report {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    max-width: 820px;
+    margin: 0 auto;
+    height: fit-content;
+    background: #ffffff !important;
+    border: 1px solid #0f172a !important;
+    box-shadow: none !important;
+    padding: 24px !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }
 
