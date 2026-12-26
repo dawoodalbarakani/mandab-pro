@@ -1,8 +1,7 @@
 # MANDAB Pro — implementation status
 
 **Active branch:** `design/mandab-pro-architecture`
-**Latest implementation commit:** `9c3eedd` (custody lifecycle and transactional inventory ledger), pushed to the feature branch.
-**Working tree:** clean after the implementation push; `main` is untouched.
+**Active branch:** `design/mandab-pro-architecture`; `main` is untouched.
 
 ## Implemented
 
@@ -13,21 +12,22 @@
 - Custody lifecycle: pending handover, recipient acknowledgment, previous custodian preservation, supersession, return, cancellation, current-custodian projection, and append-only events.
 - Inventory catalogue: bilingual categories/SKUs, warehouses, hierarchical storage locations, optional batches/expiry, balances, and per-location reorder rules.
 - Transactional stock ledger: receipt, issue, transfer, return, and positive adjustment posting through one permission-checked RPC; idempotency, payload mismatch rejection, deterministic row locking, atomic rollback, and non-negative balances.
+- Stock physical audit: warehouse/location snapshots, counted quantities, submission gate, accept/investigate/reconcile dispositions, and approved quantity/location reconciliation through normal stock movements.
 - CI workflow includes lint, typecheck, unit tests, web and mobile exports, local Supabase reset, and pgTAP.
 
 ## Verification evidence for the current working tree
 
-- Domain tests: 23 passing (identifiers, asset validation, custody validation, inventory validation).
+- Domain tests: 28 passing (identifiers, asset validation, custody validation, inventory validation, audit count validation).
 - Domain TypeScript typecheck: passed.
 - Supabase migrations: `supabase migration up` applied the inventory ledger and reorder rules migrations to the isolated local database.
-- Supabase pgTAP: 106 assertions passing across foundation, asset registry, custody lifecycle, and inventory ledger.
+- Supabase pgTAP: 131 assertions passing across foundation, asset registry, custody lifecycle, inventory ledger, and stock physical audit.
 - Inventory pgTAP covers receipts, issues, transfers, idempotent retries, mismatched key reuse, insufficient-stock rollback, invalid precision/zero quantities, duplicate lines, permission denial, and cross-hospital RLS.
 
 `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build`: passed. Android export is included in the build; iOS export also passed. `supabase db lint --schema public --fail-on error`: no schema errors. `supabase db advisors --type all --level warn`: no issues found.
 
 ## Not yet implemented
 
-Custody and inventory client screens/RPC integration, full authentication and invitations, physical audit sessions/reconciliation, QR/barcode scanning and label printing, reports/exports, notifications, operational audit dashboards, and production deployment/backup drills.
+Custody and inventory client screens/RPC integration, full authentication and invitations, asset physical-count sessions, QR/barcode scanning and label printing, reports/exports, notifications, operational audit dashboards, and production deployment/backup drills.
 
 ## Deployment boundary
 
