@@ -18,16 +18,17 @@ const createdAt = (name = 'created_at') =>
 
 export const hospitals = sqliteTable('hospitals', {
   id: id(),
-  name: text('name').notNull(),
   code: text('code').notNull().unique(),
+  nameAr: text('name_ar').notNull(),
+  nameEn: text('name_en').notNull(),
   isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
   createdAt: createdAt(),
 });
 
 export const profiles = sqliteTable('profiles', {
   id: id(),
-  email: text('email').notNull().unique(),
   displayName: text('display_name').notNull(),
+  preferredLocale: text('preferred_locale').notNull().default('ar'),
   isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
   createdAt: createdAt(),
 });
@@ -38,7 +39,8 @@ export const departments = sqliteTable(
     id: id(),
     hospitalId: text('hospital_id').notNull().references(() => hospitals.id, { onDelete: 'restrict' }),
     code: text('code').notNull(),
-    name: text('name').notNull(),
+    nameAr: text('name_ar').notNull(),
+    nameEn: text('name_en').notNull(),
     isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
     createdAt: createdAt(),
   },
@@ -50,13 +52,22 @@ export const locations = sqliteTable(
   {
     id: id(),
     hospitalId: text('hospital_id').notNull().references(() => hospitals.id, { onDelete: 'restrict' }),
-    departmentId: text('department_id').references(() => departments.id, { onDelete: 'restrict' }),
+    departmentId: text('department_id'),
+    parentId: text('parent_id'),
     code: text('code').notNull(),
-    name: text('name').notNull(),
+    nameAr: text('name_ar').notNull(),
+    nameEn: text('name_en').notNull(),
+    locationType: text('location_type').notNull(),
     isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex('locations_hospital_code_uq').on(t.hospitalId, t.code), uniqueIndex('locations_hospital_id_uq').on(t.hospitalId, t.id)],
+  (t) => [
+    foreignKey({ columns: [t.hospitalId, t.departmentId], foreignColumns: [departments.hospitalId, departments.id] }),
+    foreignKey({ columns: [t.hospitalId, t.parentId], foreignColumns: [locations.hospitalId, locations.id] }),
+    uniqueIndex('locations_hospital_code_uq').on(t.hospitalId, t.code),
+    uniqueIndex('locations_hospital_id_uq').on(t.hospitalId, t.id),
+    check('locations_type_check', sql\`location_type in ('building','floor','room','store','other')\`),
+  ],
 );
 
 export const assets = sqliteTable(
@@ -65,14 +76,32 @@ export const assets = sqliteTable(
     id: id(),
     hospitalId: text('hospital_id').notNull().references(() => hospitals.id, { onDelete: 'restrict' }),
     assetTag: text('asset_tag').notNull(),
+    categoryId: text('category_id').notNull(),
     description: text('description').notNull(),
+    manufacturer: text('manufacturer'),
+    model: text('model'),
     serialNumber: text('serial_number'),
-    status: text('status').notNull().default('active'),
-    locationId: text('location_id').references(() => locations.id, { onDelete: 'restrict' }),
+    acquisitionDate: text('acquisition_date'),
+    acquisitionCostCents: integer('acquisition_cost_cents'),
+    condition: text('condition').notNull(),
+    status: text('status').notNull(),
+    locationId: text('location_id').notNull(),
+    qrLookupId: text('qr_lookup_id').notNull().$defaultFn(randomUUID),
+    createdBy: text('created_by').notNull().references(() => profiles.id, { onDelete: 'restrict' }),
+    updatedBy: text('updated_by').references(() => profiles.id, { onDelete: 'restrict' }),
+    updatedAt: createdAt('updated_at'),
     currentCustodianUserId: text('current_custodian_user_id').references(() => profiles.id, { onDelete: 'restrict' }),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex('assets_hospital_asset_tag_uq').on(t.hospitalId, t.assetTag), uniqueIndex('assets_hospital_id_uq').on(t.hospitalId, t.id)],
+  (t) => [
+    foreignKey({ columns: [t.hospitalId, t.categoryId], foreignColumns: [assetCategories.hospitalId, assetCategories.id] }),
+    foreignKey({ columns: [t.hospitalId, t.locationId], foreignColumns: [locations.hospitalId, locations.id] }),
+    uniqueIndex('assets_hospital_asset_tag_uq').on(t.hospitalId, t.assetTag),
+    uniqueIndex('assets_hospital_id_uq').on(t.hospitalId, t.id),
+    uniqueIndex('assets_qr_lookup_id_uq').on(t.qrLookupId),
+    check('assets_condition_check', sql\`condition in ('new','good','fair','poor','unusable')\`),
+    check('assets_status_check', sql\`status in ('active','in_storage','under_maintenance','retired','disposed')\`),
+  ],
 );
 
 export const custodyAssignments = sqliteTable(
