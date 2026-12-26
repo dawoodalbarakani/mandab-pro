@@ -304,3 +304,92 @@ export const stockReorderRules = sqliteTable(
     check('stock_reorder_rules_bounds_check', sql`minimum_quantity_milli >= 0 and target_quantity_milli >= minimum_quantity_milli`),
   ],
 );
+
+
+export const auditSessions = sqliteTable(
+  'audit_sessions',
+  {
+    id: id(),
+    hospitalId: text('hospital_id').notNull(),
+    warehouseId: text('warehouse_id').notNull(),
+    storageLocationId: text('storage_location_id'),
+    title: text('title').notNull(),
+    status: text('status').notNull().default('open'),
+    createdBy: text('created_by').notNull().references(() => profiles.id, { onDelete: 'restrict' }),
+    createdAt: createdAt(),
+    openedAt: createdAt('opened_at'),
+    submittedBy: text('submitted_by').references(() => profiles.id, { onDelete: 'restrict' }),
+    submittedAt: integer('submitted_at', { mode: 'timestamp_ms' }),
+    completedBy: text('completed_by').references(() => profiles.id, { onDelete: 'restrict' }),
+    completedAt: integer('completed_at', { mode: 'timestamp_ms' }),
+  },
+  (t) => [
+    foreignKey({ columns: [t.hospitalId, t.warehouseId], foreignColumns: [warehouses.hospitalId, warehouses.id] }),
+    foreignKey({ columns: [t.hospitalId, t.warehouseId, t.storageLocationId], foreignColumns: [storageLocations.hospitalId, storageLocations.warehouseId, storageLocations.id] }),
+    uniqueIndex('audit_sessions_hospital_id_uq').on(t.hospitalId, t.id),
+    index('audit_sessions_warehouse_status_idx').on(t.hospitalId, t.warehouseId, t.status, t.createdAt),
+    check('audit_sessions_status_check', sql`status in ('open','submitted','completed','cancelled')`),
+    check('audit_sessions_title_check', sql`length(trim(title)) between 1 and 160`),
+    check('audit_sessions_submitted_check', sql`(status in ('submitted','completed')) = (submitted_at is not null)`),
+    check('audit_sessions_completed_check', sql`(status = 'completed') = (completed_at is not null)`),
+  ],
+);
+
+export const auditCountLines = sqliteTable(
+  'audit_count_lines',
+  {
+    id: id(),
+    hospitalId: text('hospital_id').notNull(),
+    sessionId: text('session_id').notNull(),
+    itemId: text('item_id').notNull(),
+    batchId: text('batch_id'),
+    expectedLocationId: text('expected_location_id').notNull(),
+    expectedQuantityMilli: integer('expected_quantity_milli').notNull(),
+    countedQuantityMilli: integer('counted_quantity_milli'),
+    observedLocationId: text('observed_location_id'),
+    scannedIdentifier: text('scanned_identifier'),
+    notes: text('notes'),
+    countedBy: text('counted_by').references(() => profiles.id, { onDelete: 'restrict' }),
+    countedAt: integer('counted_at', { mode: 'timestamp_ms' }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({ columns: [t.hospitalId, t.sessionId], foreignColumns: [auditSessions.hospitalId, auditSessions.id] }),
+    foreignKey({ columns: [t.hospitalId, t.itemId], foreignColumns: [stockItems.hospitalId, stockItems.id] }),
+    foreignKey({ columns: [t.hospitalId, t.itemId, t.batchId], foreignColumns: [stockBatches.hospitalId, stockBatches.itemId, stockBatches.id] }),
+    foreignKey({ columns: [t.hospitalId, t.expectedLocationId], foreignColumns: [storageLocations.hospitalId, storageLocations.id] }),
+    foreignKey({ columns: [t.hospitalId, t.observedLocationId], foreignColumns: [storageLocations.hospitalId, storageLocations.id] }),
+    uniqueIndex('audit_count_lines_hospital_id_uq').on(t.hospitalId, t.id),
+    uniqueIndex('audit_count_lines_session_item_batch_uq').on(t.hospitalId, t.sessionId, t.itemId, t.batchId),
+    index('audit_count_lines_session_idx').on(t.hospitalId, t.sessionId, t.itemId),
+    check('audit_count_lines_quantity_check', sql`expected_quantity_milli >= 0 and (counted_quantity_milli is null or counted_quantity_milli >= 0)`),
+    check('audit_count_lines_counted_by_check', sql`(counted_quantity_milli is null and counted_by is null and counted_at is null) or (counted_quantity_milli is not null and counted_by is not null and counted_at is not null)`),
+    check('audit_count_lines_notes_check', sql`notes is null or length(notes) <= 500`),
+  ],
+);
+
+export const auditDispositions = sqliteTable(
+  'audit_dispositions',
+  {
+    id: id(),
+    hospitalId: text('hospital_id').notNull(),
+    sessionId: text('session_id').notNull(),
+    lineId: text('line_id').notNull(),
+    decision: text('decision').notNull(),
+    reason: text('reason').notNull(),
+    approvedBy: text('approved_by').notNull().references(() => profiles.id, { onDelete: 'restrict' }),
+    approvedAt: createdAt('approved_at'),
+    quantityMovementId: text('quantity_movement_id'),
+    locationMovementId: text('location_movement_id'),
+  },
+  (t) => [
+    foreignKey({ columns: [t.hospitalId, t.sessionId], foreignColumns: [auditSessions.hospitalId, auditSessions.id] }),
+    foreignKey({ columns: [t.hospitalId, t.lineId], foreignColumns: [auditCountLines.hospitalId, auditCountLines.id] }),
+    foreignKey({ columns: [t.hospitalId, t.quantityMovementId], foreignColumns: [stockMovements.hospitalId, stockMovements.id] }),
+    foreignKey({ columns: [t.hospitalId, t.locationMovementId], foreignColumns: [stockMovements.hospitalId, stockMovements.id] }),
+    uniqueIndex('audit_dispositions_hospital_line_uq').on(t.hospitalId, t.lineId),
+    index('audit_dispositions_session_idx').on(t.hospitalId, t.sessionId, t.approvedAt),
+    check('audit_dispositions_decision_check', sql`decision in ('accept','reconcile','investigate')`),
+    check('audit_dispositions_reason_check', sql`length(trim(reason)) between 1 and 500`),
+  ],
+);
