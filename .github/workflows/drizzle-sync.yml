@@ -8,6 +8,7 @@ on:
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
       - 'packages/db/**'
+      - 'apps/web/package.json'
 
 permissions:
   contents: write
