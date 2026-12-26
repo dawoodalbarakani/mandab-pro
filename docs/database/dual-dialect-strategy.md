@@ -16,7 +16,7 @@ The web application accesses databases only from server-side code through `@mand
 3. SQLite timestamps are integer milliseconds and PostgreSQL timestamps are `timestamptz`. Repositories must normalize both to JavaScript `Date` values.
 4. Inventory quantities must not depend on binary floating-point arithmetic. The portable ledger representation should use integer milli-units (scale 1,000) in both dialects, or a rigorously tested decimal codec. PostgreSQL `numeric(14,3)` can remain only if the repository codec and SQLite representation preserve exact three-decimal arithmetic.
 5. Keep tenant identifiers on every tenant-owned row. Enforce tenant consistency with composite foreign keys/unique constraints where possible, and always scope repository queries by the authenticated hospital.
-6. Never let clients write stock balances or posted ledger rows. Stock posting remains one server-side transaction with idempotency and non-negative balance enforcement.
+6. Never let clients write stock balances or posted ledger rows. Stock posting is exposed as `database.inventory.postStockMovement()` and remains one server-side transaction with idempotency and non-negative balance enforcement. Do not expose it directly to browser/mobile clients.
 7. PostgreSQL row locking uses row-level locks; SQLite requires a serialized write transaction (for stock posting use an immediate write transaction). Implement and test the equivalent invariant per dialect rather than assuming SQL syntax is portable.
 
 ## Authorization
