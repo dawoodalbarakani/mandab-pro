@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./config": "./src/config.ts"
+    "./config": "./src/config.ts",
+    "./quantity": "./src/quantity.ts"
   },
   "scripts": {
     "db:generate:sqlite": "drizzle-kit generate --config=drizzle.sqlite.config.ts",
