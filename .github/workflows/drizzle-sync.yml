@@ -29,7 +29,7 @@ jobs:
       - name: Install workspace and resolve lockfile
         run: pnpm install --no-frozen-lockfile --ignore-scripts
       - name: Format generated database sources
-        run: pnpm exec prettier --write 'packages/db/**/*.{ts,json,md}'
+        run: pnpm exec prettier --write 'packages/db/**/*.{ts,json,md}' apps/web/app/dashboard.tsx apps/web/app/api/system/status/route.ts apps/web/next.config.ts
       - name: Generate SQLite migrations
         run: pnpm --filter @mandab/db db:generate:sqlite
       - name: Commit generated lockfile and SQLite migrations
