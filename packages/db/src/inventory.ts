@@ -77,6 +77,10 @@ export function normalizeStockMovementInput(input: PostStockMovementInput) {
     fail('A stock movement must contain 1–100 lines.');
   }
 
+  if ((input.sourceLocationId != null && typeof input.sourceLocationId !== 'string') ||
+    (input.destinationLocationId != null && typeof input.destinationLocationId !== 'string')) {
+    fail('Source and destination location IDs must be strings.');
+  }
   const sourceLocationId = input.sourceLocationId?.trim() || null;
   const destinationLocationId = input.destinationLocationId?.trim() || null;
   if ((input.sourceLocationId != null && !sourceLocationId) ||
