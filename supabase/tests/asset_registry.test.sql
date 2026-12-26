@@ -1,0 +1,13 @@
+begin;
+select plan(9);
+select has_table('public','asset_categories','asset categories table exists');
+select has_table('public','assets','assets table exists');
+select has_table('public','asset_events','asset events table exists');
+select ok((select relrowsecurity from pg_class where oid='public.asset_categories'::regclass),'asset category RLS enabled');
+select ok((select relrowsecurity from pg_class where oid='public.assets'::regclass),'asset RLS enabled');
+select ok((select relrowsecurity from pg_class where oid='public.asset_events'::regclass),'asset event RLS enabled');
+select ok(not exists (select 1 from pg_policies where schemaname='public' and tablename='asset_events' and cmd in ('INSERT','UPDATE','DELETE','ALL')),'asset events cannot be directly changed by clients');
+select ok(exists (select 1 from pg_trigger where tgname='assets_record_event' and not tgisinternal),'asset changes create immutable event history');
+select ok(exists (select 1 from pg_trigger where tgname='assets_enforce_identity' and not tgisinternal),'asset identity and QR lookup ID are immutable');
+select * from finish();
+rollback;

@@ -1,0 +1,25 @@
+{
+  "name": "mandab-pro",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.14.0",
+  "scripts": {
+    "dev:web": "pnpm --filter @mandab/web dev",
+    "dev:mobile": "pnpm --filter @mandab/mobile start",
+    "lint": "prettier --check \"apps/**/*.{ts,tsx,css,json}\" \"packages/**/*.{ts,tsx,json}\" \"*.json\" \"*.mjs\" pnpm-workspace.yaml && eslint apps/web/app apps/mobile/app packages",
+    "format": "prettier --write \"apps/**/*.{ts,tsx,css,json}\" \"packages/**/*.{ts,tsx,json}\" \"*.json\" \"*.mjs\" pnpm-workspace.yaml",
+    "typecheck": "turbo typecheck",
+    "test": "turbo test",
+    "build": "turbo build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "eslint": "^9.39.1",
+    "eslint-config-next": "^15.5.9",
+    "prettier": "^3.6.2",
+    "turbo": "^2.6.3",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4",
+    "@eslint/eslintrc": "^3.3.1"
+  }
+}

@@ -3,11 +3,13 @@ node_modules/
 .pnpm-store/
 
 # Build outputs
+.turbo/
 dist/
 build/
 .next/
 .expo/
 coverage/
+*.tsbuildinfo
 
 # Environment and secrets
 .env
@@ -22,3 +24,10 @@ Thumbs.db
 # Editors
 .vscode/
 .idea/
+
+# Supabase local state
+supabase/.temp/
+
+# Supabase local state
+supabase/.temp/
+supabase/.branches/

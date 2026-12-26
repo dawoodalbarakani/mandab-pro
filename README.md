@@ -1,36 +1,65 @@
 # MANDAB Pro
 
-Bilingual hospital asset, custody, and inventory management platform for large general hospitals.
+**Hospital asset, custody, and inventory management.** Arabic-first, bilingual (Arabic/English), with web and iOS/Android clients.
 
-**Languages:** Arabic (RTL) and English (LTR)  
-**Clients:** Responsive web application and companion iOS/Android app  
-**Identifiers:** QR Code and barcode labels with camera-based lookup
+## Foundation status
 
-## Scope
+This repository contains the first implementation milestone: a pnpm monorepo, shared TypeScript domain and localization packages, a responsive Next.js workspace shell, an Expo mobile shell, and Supabase migrations for hospital identity/RLS and the first asset registry slice. Custody workflows, stock transactions, physical audit execution, QR label printing, reporting, notifications, and production deployment remain subsequent milestones.
 
-- Medical and non-medical asset register
-- Custody assignment, handover, and return
-- Consumables and supplies inventory
-- Warehouses, departments, rooms, and locations
-- Stock receipts, issues, transfers, and adjustments
-- Physical inventory and asset audits
-- Search, dashboards, role-based access, and audit history
+## Stack
 
-## Project status
-
-This repository is initialized with the product brief and requirements. Application implementation, database migrations, automated tests, and deployment configuration have not yet been added.
+- Web: Next.js App Router, React, TypeScript
+- Mobile: Expo / React Native, TypeScript
+- Backend: Supabase PostgreSQL, Auth, Storage, RLS
+- Workspace: pnpm, Turborepo, Vitest, ESLint, Prettier
 
 ## Requirements
 
-See [docs/requirements.md](docs/requirements.md) for the initial product requirements and delivery phases.
+- Node.js 22+
+- pnpm 12.14.0 (`corepack enable`)
+- Docker + Supabase CLI for local database work
 
-## Security baseline
+## Quick start
 
-- Keep the repository private while implementation is in progress.
-- Never commit credentials, patient data, staff personal data, or real hospital inventory exports.
-- Use environment variables for secrets and provide sanitized example configuration only.
-- Enforce role-based access and record important changes in an immutable audit trail before production use.
+```bash
+pnpm install
+cp .env.example .env.local
+pnpm dev:web
+```
 
-## License
+For the mobile shell:
 
-No license has been selected yet.
+```bash
+pnpm dev:mobile
+```
+
+## Quality checks
+
+```bash
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+```
+
+## Supabase local development
+
+```bash
+supabase start
+supabase db reset
+supabase test db
+```
+
+The initial seed contains reference roles and permissions only. Do not seed real hospital, employee, patient, asset, or inventory data in development fixtures.
+
+## Security
+
+- Never expose a Supabase service-role key to a browser or mobile client.
+- Client configuration accepts only the public URL and anon/publishable key.
+- Every hospital-owned record is scoped by `hospital_id` and protected by RLS.
+- QR labels must contain only opaque lookup identifiers.
+- See [RLS matrix](docs/security/rls-matrix.md) and [asset registration workflow](docs/workflows/asset-registration.md).
+
+## Repository conventions
+
+Work on `design/mandab-pro-architecture`; do not commit directly to `main`. Keep migrations additive and test-first. Arabic is the default locale and must render RTL; English must render LTR.

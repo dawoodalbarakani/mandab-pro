@@ -1,0 +1,2 @@
+-- Reference roles and permissions are inserted by migrations.
+-- No real hospital, employee, asset, or inventory records are seeded.

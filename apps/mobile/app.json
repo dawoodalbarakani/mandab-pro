@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "MANDAB Pro",
+    "slug": "mandab-pro",
+    "scheme": "mandabpro",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "plugins": ["expo-router"],
+    "experiments": { "typedRoutes": true },
+    "ios": { "supportsTablet": true, "bundleIdentifier": "com.mandab.pro" },
+    "android": { "package": "com.mandab.pro", "edgeToEdgeEnabled": true }
+  }
+}
