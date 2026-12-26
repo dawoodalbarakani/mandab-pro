@@ -5,8 +5,8 @@ Continue on `design/mandab-pro-architecture`; do not modify `main`.
 ## Immediate sequence
 
 1. **Database and authentication foundation:** `@mandab/db` now provides a Drizzle runtime adapter with SQLite as the development default and PostgreSQL as the production default; production can explicitly select SQLite. The initial dual-dialect schema covers hospitals, profiles, departments, locations, assets, and custody assignments. GitHub Actions resolves the workspace lockfile and generates SQLite migrations. Next reconcile the full existing PostgreSQL schema (inventory, audit, roles/permissions, indexes, constraints, and transaction invariants) into both dialects before applying PostgreSQL migrations; then add database-backed repositories, sign-in, secure sessions, and active-hospital selection. The database status endpoint reports configuration only, not connectivity or migration readiness.
-2. **Custody client workflows:** searchable assignment list, pending queue, handover form, recipient acknowledgment, return/cancel actions, and mobile handoff. Integrate only through the approved RPCs; render success only after server commit.
-3. **Inventory client workflows:** bilingual item/category catalogue, warehouse/location setup, balances, batch details, reorder thresholds, receipt/issue/transfer forms, and movement history. Use `post_stock_movement`; never write balances from a client.
+2. **Custody service and client workflows:** port handover, acknowledgment, supersession, return, cancellation, and append-only event rules into server-side Drizzle transactions for both dialects. Enforce authenticated hospital scope in every repository operation; render success only after commit.
+3. **Inventory service and client workflows:** port catalogue, warehouses, locations, batches, reorder rules, stock ledger, and audit tables into both Drizzle schemas. Preserve exact three-decimal quantities, idempotency, deterministic locking, atomic movements, expiry rules, and non-negative balances; never write balances from a client.
 4. **Audit client workflows:** mobile count/scanner view, discrepancy review, disposition approvals, and asset physical-count sessions; stock audit RPCs are implemented and need a client workflow.
 5. **QR/barcode:** secure opaque lookup routing, camera scan with manual fallback, label template/print pipeline after printer dimensions and symbology are selected.
 6. **Cross-cutting:** private attachments/storage policies, operational notifications, exports, dashboards, and audit search.
@@ -14,7 +14,7 @@ Continue on `design/mandab-pro-architecture`; do not modify `main`.
 
 ## Blockers / decisions
 
-- No MANDAB Pro hosted Supabase project has been selected. Do not create paid resources or use unrelated projects.
+- No production PostgreSQL database has been selected or configured. PostgreSQL remains the production default and requires `DATABASE_URL`; do not create paid resources or reuse unrelated databases. Production SQLite is an explicit opt-in and requires durable single-writer storage.
 - The Coolify preflight is recorded in `docs/deployment/eam-coolify-preflight.md`. The authenticated local Coolify instance currently has no dedicated MANDAB Pro project/application and no listed resource on `eam.momken.com`.
 - Before first deployment, obtain explicit confirmation of staging vs production, dedicated project/application creation, source branch, and domain attachment. Do not deploy to an unrelated resource.
 - Staff directory source and exact approval matrix remain assumptions; keep approval operations permission-gated.
