@@ -54,18 +54,12 @@
       "indexes": {
         "asset_categories_hospital_code_uq": {
           "name": "asset_categories_hospital_code_uq",
-          "columns": [
-            "hospital_id",
-            "code"
-          ],
+          "columns": ["hospital_id", "code"],
           "isUnique": true
         },
         "asset_categories_hospital_id_uq": {
           "name": "asset_categories_hospital_id_uq",
-          "columns": [
-            "hospital_id",
-            "id"
-          ],
+          "columns": ["hospital_id", "id"],
           "isUnique": true
         }
       },
@@ -74,12 +68,8 @@
           "name": "asset_categories_hospital_id_hospitals_id_fk",
           "tableFrom": "asset_categories",
           "tableTo": "hospitals",
-          "columnsFrom": [
-            "hospital_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["hospital_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -145,10 +135,7 @@
       "indexes": {
         "asset_events_asset_created_idx": {
           "name": "asset_events_asset_created_idx",
-          "columns": [
-            "asset_id",
-            "created_at"
-          ],
+          "columns": ["asset_id", "created_at"],
           "isUnique": false
         }
       },
@@ -157,12 +144,8 @@
           "name": "asset_events_actor_id_profiles_id_fk",
           "tableFrom": "asset_events",
           "tableTo": "profiles",
-          "columnsFrom": [
-            "actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -170,14 +153,8 @@
           "name": "asset_events_hospital_id_asset_id_assets_hospital_id_id_fk",
           "tableFrom": "asset_events",
           "tableTo": "assets",
-          "columnsFrom": [
-            "hospital_id",
-            "asset_id"
-          ],
-          "columnsTo": [
-            "hospital_id",
-            "id"
-          ],
+          "columnsFrom": ["hospital_id", "asset_id"],
+          "columnsTo": ["hospital_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -331,25 +308,17 @@
       "indexes": {
         "assets_hospital_asset_tag_uq": {
           "name": "assets_hospital_asset_tag_uq",
-          "columns": [
-            "hospital_id",
-            "asset_tag"
-          ],
+          "columns": ["hospital_id", "asset_tag"],
           "isUnique": true
         },
         "assets_hospital_id_uq": {
           "name": "assets_hospital_id_uq",
-          "columns": [
-            "hospital_id",
-            "id"
-          ],
+          "columns": ["hospital_id", "id"],
           "isUnique": true
         },
         "assets_qr_lookup_id_uq": {
           "name": "assets_qr_lookup_id_uq",
-          "columns": [
-            "qr_lookup_id"
-          ],
+          "columns": ["qr_lookup_id"],
           "isUnique": true
         }
       },
@@ -358,12 +327,8 @@
           "name": "assets_hospital_id_hospitals_id_fk",
           "tableFrom": "assets",
           "tableTo": "hospitals",
-          "columnsFrom": [
-            "hospital_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["hospital_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -371,12 +336,8 @@
           "name": "assets_created_by_profiles_id_fk",
           "tableFrom": "assets",
           "tableTo": "profiles",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -384,12 +345,8 @@
           "name": "assets_updated_by_profiles_id_fk",
           "tableFrom": "assets",
           "tableTo": "profiles",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -397,12 +354,8 @@
           "name": "assets_current_custodian_user_id_profiles_id_fk",
           "tableFrom": "assets",
           "tableTo": "profiles",
-          "columnsFrom": [
-            "current_custodian_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["current_custodian_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -410,14 +363,8 @@
           "name": "assets_hospital_id_category_id_asset_categories_hospital_id_id_fk",
           "tableFrom": "assets",
           "tableTo": "asset_categories",
-          "columnsFrom": [
-            "hospital_id",
-            "category_id"
-          ],
-          "columnsTo": [
-            "hospital_id",
-            "id"
-          ],
+          "columnsFrom": ["hospital_id", "category_id"],
+          "columnsTo": ["hospital_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -425,14 +372,8 @@
           "name": "assets_hospital_id_location_id_locations_hospital_id_id_fk",
           "tableFrom": "assets",
           "tableTo": "locations",
-          "columnsFrom": [
-            "hospital_id",
-            "location_id"
-          ],
-          "columnsTo": [
-            "hospital_id",
-            "id"
-          ],
+          "columnsFrom": ["hospital_id", "location_id"],
+          "columnsTo": ["hospital_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -555,40 +496,24 @@
       "indexes": {
         "audit_count_lines_hospital_id_uq": {
           "name": "audit_count_lines_hospital_id_uq",
-          "columns": [
-            "hospital_id",
-            "id"
-          ],
+          "columns": ["hospital_id", "id"],
           "isUnique": true
         },
         "audit_count_lines_session_item_no_batch_uq": {
           "name": "audit_count_lines_session_item_no_batch_uq",
-          "columns": [
-            "hospital_id",
-            "session_id",
-            "item_id"
-          ],
+          "columns": ["hospital_id", "session_id", "item_id"],
           "isUnique": true,
           "where": "batch_id is null"
         },
         "audit_count_lines_session_item_batch_uq": {
           "name": "audit_count_lines_session_item_batch_uq",
-          "columns": [
-            "hospital_id",
-            "session_id",
-            "item_id",
-            "batch_id"
-          ],
+          "columns": ["hospital_id", "session_id", "item_id", "batch_id"],
           "isUnique": true,
           "where": "batch_id is not null"
         },
         "audit_count_lines_session_idx": {
           "name": "audit_count_lines_session_idx",
-          "columns": [
-            "hospital_id",
-            "session_id",
-            "item_id"
-          ],
+          "columns": ["hospital_id", "session_id", "item_id"],
           "isUnique": false
         }
       },
@@ -597,12 +522,8 @@
           "name": "audit_count_lines_counted_by_profiles_id_fk",
           "tableFrom": "audit_count_lines",
           "tableTo": "profiles",
-          "columnsFrom": [
-            "counted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["counted_by"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -610,14 +531,8 @@
           "name": "audit_count_lines_hospital_id_session_id_audit_sessions_hospital_id_id_fk",
           "tableFrom": "audit_count_lines",
           "tableTo": "audit_sessions",
-          "columnsFrom": [
-            "hospital_id",
-            "session_id"
-          ],
-          "columnsTo": [
-            "hospital_id",
-            "id"
-          ],
+          "columnsFrom": ["hospital_id", "session_id"],
+          "columnsTo": ["hospital_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -625,14 +540,8 @@
           "name": "audit_count_lines_hospital_id_item_id_stock_items_hospital_id_id_fk",
           "tableFrom": "audit_count_lines",
           "tableTo": "stock_items",
-          "columnsFrom": [
-            "hospital_id",
-            "item_id"
-          ],
-          "columnsTo": [
-            "hospital_id",
-            "id"
-          ],
+          "columnsFrom": ["hospital_id", "item_id"],
+          "columnsTo": ["hospital_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -640,16 +549,8 @@
           "name": "audit_count_lines_hospital_id_item_id_batch_id_stock_batches_hospital_id_item_id_id_fk",
           "tableFrom": "audit_count_lines",
           "tableTo": "stock_batches",
-          "columnsFrom": [
-            "hospital_id",
-            "item_id",
-            "batch_id"
-          ],
-          "columnsTo": [
-            "hospital_id",
-            "item_id",
-            "id"
-          ],
+          "columnsFrom": ["hospital_id", "item_id", "batch_id"],
+          "columnsTo": ["hospital_id", "item_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -657,14 +558,8 @@
           "name": "audit_count_lines_hospital_id_expected_location_id_storage_locations_hospital_id_id_fk",
           "tableFrom": "audit_count_lines",
           "tableTo": "storage_locations",
-          "columnsFrom": [
-            "hospital_id",
-            "expected_location_id"
-          ],
-          "columnsTo": [
-            "hospital_id",
-            "id"
-          ],
+          "columnsFrom": ["hospital_id", "expected_location_id"],
+          "columnsTo": ["hospital_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -672,14 +567,8 @@
           "name": "audit_count_lines_hospital_id_observed_location_id_storage_locations_hospital_id_id_fk",
           "tableFrom": "audit_count_lines",
           "tableTo": "storage_locations",
-          "columnsFrom": [
-            "hospital_id",
-            "observed_location_id"
-          ],
-          "columnsTo": [
-            "hospital_id",
-            "id"
-          ],
+          "columnsFrom": ["hospital_id", "observed_location_id"],
+          "columnsTo": ["hospital_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -778,19 +667,12 @@
       "indexes": {
         "audit_dispositions_hospital_line_uq": {
           "name": "audit_dispositions_hospital_line_uq",
-          "columns": [
-            "hospital_id",
-            "line_id"
-          ],
+          "columns": ["hospital_id", "line_id"],
           "isUnique": true
         },
         "audit_dispositions_session_idx": {
           "name": "audit_dispositions_session_idx",
-          "columns": [
-            "hospital_id",
-            "session_id",
-            "approved_at"
-          ],
+          "columns": ["hospital_id", "session_id", "approved_at"],
           "isUnique": false
         }
       },
@@ -799,12 +681,8 @@
           "name": "audit_dispositions_approved_by_profiles_id_fk",
           "tableFrom": "audit_dispositions",
           "tableTo": "profiles",
-          "columnsFrom": [
-            "approved_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["approved_by"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -812,14 +690,8 @@
           "name": "audit_dispositions_hospital_id_session_id_audit_sessions_hospital_id_id_fk",
           "tableFrom": "audit_dispositions",
           "tableTo": "audit_sessions",
-          "columnsFrom": [
-            "hospital_id",
-            "session_id"
-          ],
-          "columnsTo": [
-            "hospital_id",
-            "id"
-          ],
+          "columnsFrom": ["hospital_id", "session_id"],
+          "columnsTo": ["hospital_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -827,14 +699,8 @@
           "name": "audit_dispositions_hospital_id_line_id_audit_count_lines_hospital_id_id_fk",
           "tableFrom": "audit_dispositions",
           "tableTo": "audit_count_lines",
-          "columnsFrom": [
-            "hospital_id",
-            "line_id"
-          ],
-          "columnsTo": [
-            "hospital_id",
-            "id"
-          ],
+          "columnsFrom": ["hospital_id", "line_id"],
+          "columnsTo": ["hospital_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -842,14 +708,8 @@
           "name": "audit_dispositions_hospital_id_quantity_movement_id_stock_movements_hospital_id_id_fk",
           "tableFrom": "audit_dispositions",
           "tableTo": "stock_movements",
-          "columnsFrom": [
-            "hospital_id",
-            "quantity_movement_id"
-          ],
-          "columnsTo": [
-            "hospital_id",
-            "id"
-          ],
+          "columnsFrom": ["hospital_id", "quantity_movement_id"],
+          "columnsTo": ["hospital_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -857,14 +717,8 @@
           "name": "audit_dispositions_hospital_id_location_movement_id_stock_movements_hospital_id_id_fk",
           "tableFrom": "audit_dispositions",
           "tableTo": "stock_movements",
-          "columnsFrom": [
-            "hospital_id",
-            "location_movement_id"
-          ],
-          "columnsTo": [
-            "hospital_id",
-            "id"
-          ],
+          "columnsFrom": ["hospital_id", "location_movement_id"],
+          "columnsTo": ["hospital_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -981,20 +835,12 @@
       "indexes": {
         "audit_sessions_hospital_id_uq": {
           "name": "audit_sessions_hospital_id_uq",
-          "columns": [
-            "hospital_id",
-            "id"
-          ],
+          "columns": ["hospital_id", "id"],
           "isUnique": true
         },
         "audit_sessions_warehouse_status_idx": {
           "name": "audit_sessions_warehouse_status_idx",
-          "columns": [
-            "hospital_id",
-            "warehouse_id",
-            "status",
-            "created_at"
-          ],
+          "columns": ["hospital_id", "warehouse_id", "status", "created_at"],
           "isUnique": false
         }
       },
@@ -1003,12 +849,8 @@
           "name": "audit_sessions_created_by_profiles_id_fk",
           "tableFrom": "audit_sessions",
           "tableTo": "profiles",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1016,12 +858,8 @@
           "name": "audit_sessions_submitted_by_profiles_id_fk",
           "tableFrom": "audit_sessions",
           "tableTo": "profiles",
-          "columnsFrom": [
-            "submitted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["submitted_by"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1029,12 +867,8 @@
           "name": "audit_sessions_completed_by_profiles_id_fk",
           "tableFrom": "audit_sessions",
           "tableTo": "profiles",
-          "columnsFrom": [
-            "completed_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["completed_by"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1042,14 +876,8 @@
           "name": "audit_sessions_hospital_id_warehouse_id_warehouses_hospital_id_id_fk",
           "tableFrom": "audit_sessions",
           "tableTo": "warehouses",
-          "columnsFrom": [
-            "hospital_id",
-            "warehouse_id"
-          ],
-          "columnsTo": [
-            "hospital_id",
-            "id"
-          ],
+          "columnsFrom": ["hospital_id", "warehouse_id"],
+          "columnsTo": ["hospital_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1057,16 +885,8 @@
           "name": "audit_sessions_hospital_id_warehouse_id_storage_location_id_storage_locations_hospital_id_warehouse_id_id_fk",
           "tableFrom": "audit_sessions",
           "tableTo": "storage_locations",
-          "columnsFrom": [
-            "hospital_id",
-            "warehouse_id",
-            "storage_location_id"
-          ],
-          "columnsTo": [
-            "hospital_id",
-            "warehouse_id",
-            "id"
-          ],
+          "columnsFrom": ["hospital_id", "warehouse_id", "storage_location_id"],
+          "columnsTo": ["hospital_id", "warehouse_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1233,39 +1053,24 @@
       "indexes": {
         "custody_one_pending_per_asset": {
           "name": "custody_one_pending_per_asset",
-          "columns": [
-            "hospital_id",
-            "asset_id"
-          ],
+          "columns": ["hospital_id", "asset_id"],
           "isUnique": true,
           "where": "status = 'pending_acknowledgment'"
         },
         "custody_one_active_per_asset": {
           "name": "custody_one_active_per_asset",
-          "columns": [
-            "hospital_id",
-            "asset_id"
-          ],
+          "columns": ["hospital_id", "asset_id"],
           "isUnique": true,
           "where": "status = 'active'"
         },
         "custody_recipient_status_idx": {
           "name": "custody_recipient_status_idx",
-          "columns": [
-            "hospital_id",
-            "recipient_user_id",
-            "status",
-            "created_at"
-          ],
+          "columns": ["hospital_id", "recipient_user_id", "status", "created_at"],
           "isUnique": false
         },
         "custody_asset_history_idx": {
           "name": "custody_asset_history_idx",
-          "columns": [
-            "hospital_id",
-            "asset_id",
-            "created_at"
-          ],
+          "columns": ["hospital_id", "asset_id", "created_at"],
           "isUnique": false
         }
       },
@@ -1274,12 +1079,8 @@
           "name": "custody_assignments_hospital_id_hospitals_id_fk",
           "tableFrom": "custody_assignments",
           "tableTo": "hospitals",
-          "columnsFrom": [
-            "hospital_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["hospital_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1287,12 +1088,8 @@
           "name": "custody_assignments_recipient_user_id_profiles_id_fk",
           "tableFrom": "custody_assignments",
           "tableTo": "profiles",
-          "columnsFrom": [
-            "recipient_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["recipient_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1300,12 +1097,8 @@
           "name": "custody_assignments_issued_by_profiles_id_fk",
           "tableFrom": "custody_assignments",
           "tableTo": "profiles",
-          "columnsFrom": [
-            "issued_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["issued_by"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1313,12 +1106,8 @@
           "name": "custody_assignments_acknowledged_by_profiles_id_fk",
           "tableFrom": "custody_assignments",
           "tableTo": "profiles",
-          "columnsFrom": [
-            "acknowledged_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["acknowledged_by"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1326,12 +1115,8 @@
           "name": "custody_assignments_returned_by_profiles_id_fk",
           "tableFrom": "custody_assignments",
           "tableTo": "profiles",
-          "columnsFrom": [
-            "returned_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["returned_by"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1339,12 +1124,8 @@
           "name": "custody_assignments_cancelled_by_profiles_id_fk",
           "tableFrom": "custody_assignments",
           "tableTo": "profiles",
-          "columnsFrom": [
-            "cancelled_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["cancelled_by"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1352,14 +1133,8 @@
           "name": "custody_assignments_hospital_id_asset_id_assets_hospital_id_id_fk",
           "tableFrom": "custody_assignments",
           "tableTo": "assets",
-          "columnsFrom": [
-            "hospital_id",
-            "asset_id"
-          ],
-          "columnsTo": [
-            "hospital_id",
-            "id"
-          ],
+          "columnsFrom": ["hospital_id", "asset_id"],
+          "columnsTo": ["hospital_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1367,14 +1142,8 @@
           "name": "custody_assignments_hospital_id_recipient_department_id_departments_hospital_id_id_fk",
           "tableFrom": "custody_assignments",
           "tableTo": "departments",
-          "columnsFrom": [
-            "hospital_id",
-            "recipient_department_id"
-          ],
-          "columnsTo": [
-            "hospital_id",
-            "id"
-          ],
+          "columnsFrom": ["hospital_id", "recipient_department_id"],
+          "columnsTo": ["hospital_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1469,18 +1238,12 @@
       "indexes": {
         "departments_hospital_code_uq": {
           "name": "departments_hospital_code_uq",
-          "columns": [
-            "hospital_id",
-            "code"
-          ],
+          "columns": ["hospital_id", "code"],
           "isUnique": true
         },
         "departments_hospital_id_uq": {
           "name": "departments_hospital_id_uq",
-          "columns": [
-            "hospital_id",
-            "id"
-          ],
+          "columns": ["hospital_id", "id"],
           "isUnique": true
         }
       },
@@ -1489,12 +1252,8 @@
           "name": "departments_hospital_id_hospitals_id_fk",
           "tableFrom": "departments",
           "tableTo": "hospitals",
-          "columnsFrom": [
-            "hospital_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["hospital_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1553,9 +1312,7 @@
       "indexes": {
         "hospitals_code_unique": {
           "name": "hospitals_code_unique",
-          "columns": [
-            "code"
-          ],
+          "columns": ["code"],
           "isUnique": true
         }
       },
@@ -1621,18 +1378,12 @@
       "indexes": {
         "item_categories_hospital_code_uq": {
           "name": "item_categories_hospital_code_uq",
-          "columns": [
-            "hospital_id",
-            "code"
-          ],
+          "columns": ["hospital_id", "code"],
           "isUnique": true
         },
         "item_categories_hospital_id_uq": {
           "name": "item_categories_hospital_id_uq",
-          "columns": [
-            "hospital_id",
-            "id"
-          ],
+          "columns": ["hospital_id", "id"],
           "isUnique": true
         }
       },
@@ -1641,12 +1392,8 @@
           "name": "item_categories_hospital_id_hospitals_id_fk",
           "tableFrom": "item_categories",
           "tableTo": "hospitals",
-          "columnsFrom": [
-            "hospital_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["hospital_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1733,18 +1480,12 @@
       "indexes": {
         "locations_hospital_code_uq": {
           "name": "locations_hospital_code_uq",
-          "columns": [
-            "hospital_id",
-            "code"
-          ],
+          "columns": ["hospital_id", "code"],
           "isUnique": true
         },
         "locations_hospital_id_uq": {
           "name": "locations_hospital_id_uq",
-          "columns": [
-            "hospital_id",
-            "id"
-          ],
+          "columns": ["hospital_id", "id"],
           "isUnique": true
         }
       },
@@ -1753,12 +1494,8 @@
           "name": "locations_hospital_id_hospitals_id_fk",
           "tableFrom": "locations",
           "tableTo": "hospitals",
-          "columnsFrom": [
-            "hospital_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["hospital_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1766,14 +1503,8 @@
           "name": "locations_hospital_id_department_id_departments_hospital_id_id_fk",
           "tableFrom": "locations",
           "tableTo": "departments",
-          "columnsFrom": [
-            "hospital_id",
-            "department_id"
-          ],
-          "columnsTo": [
-            "hospital_id",
-            "id"
-          ],
+          "columnsFrom": ["hospital_id", "department_id"],
+          "columnsTo": ["hospital_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1781,14 +1512,8 @@
           "name": "locations_hospital_id_parent_id_locations_hospital_id_id_fk",
           "tableFrom": "locations",
           "tableTo": "locations",
-          "columnsFrom": [
-            "hospital_id",
-            "parent_id"
-          ],
-          "columnsTo": [
-            "hospital_id",
-            "id"
-          ],
+          "columnsFrom": ["hospital_id", "parent_id"],
+          "columnsTo": ["hospital_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1830,9 +1555,7 @@
       "indexes": {
         "permissions_code_unique": {
           "name": "permissions_code_unique",
-          "columns": [
-            "code"
-          ],
+          "columns": ["code"],
           "isUnique": true
         }
       },
@@ -1909,10 +1632,7 @@
       "indexes": {
         "role_permissions_role_permission_uq": {
           "name": "role_permissions_role_permission_uq",
-          "columns": [
-            "role_id",
-            "permission_id"
-          ],
+          "columns": ["role_id", "permission_id"],
           "isUnique": true
         }
       },
@@ -1921,12 +1641,8 @@
           "name": "role_permissions_role_id_roles_id_fk",
           "tableFrom": "role_permissions",
           "tableTo": "roles",
-          "columnsFrom": [
-            "role_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["role_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1934,12 +1650,8 @@
           "name": "role_permissions_permission_id_permissions_id_fk",
           "tableFrom": "role_permissions",
           "tableTo": "permissions",
-          "columnsFrom": [
-            "permission_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["permission_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1991,9 +1703,7 @@
       "indexes": {
         "roles_code_unique": {
           "name": "roles_code_unique",
-          "columns": [
-            "code"
-          ],
+          "columns": ["code"],
           "isUnique": true
         }
       },
@@ -2059,32 +1769,19 @@
       "indexes": {
         "stock_balances_no_batch_uq": {
           "name": "stock_balances_no_batch_uq",
-          "columns": [
-            "hospital_id",
-            "item_id",
-            "storage_location_id"
-          ],
+          "columns": ["hospital_id", "item_id", "storage_location_id"],
           "isUnique": true,
           "where": "batch_id is null"
         },
         "stock_balances_with_batch_uq": {
           "name": "stock_balances_with_batch_uq",
-          "columns": [
-            "hospital_id",
-            "item_id",
-            "storage_location_id",
-            "batch_id"
-          ],
+          "columns": ["hospital_id", "item_id", "storage_location_id", "batch_id"],
           "isUnique": true,
           "where": "batch_id is not null"
         },
         "stock_balances_item_location_idx": {
           "name": "stock_balances_item_location_idx",
-          "columns": [
-            "hospital_id",
-            "item_id",
-            "storage_location_id"
-          ],
+          "columns": ["hospital_id", "item_id", "storage_location_id"],
           "isUnique": false
         }
       },
@@ -2093,14 +1790,8 @@
           "name": "stock_balances_hospital_id_item_id_stock_items_hospital_id_id_fk",
           "tableFrom": "stock_balances",
           "tableTo": "stock_items",
-          "columnsFrom": [
-            "hospital_id",
-            "item_id"
-          ],
-          "columnsTo": [
-            "hospital_id",
-            "id"
-          ],
+          "columnsFrom": ["hospital_id", "item_id"],
+          "columnsTo": ["hospital_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2108,14 +1799,8 @@
           "name": "stock_balances_hospital_id_storage_location_id_storage_locations_hospital_id_id_fk",
           "tableFrom": "stock_balances",
           "tableTo": "storage_locations",
-          "columnsFrom": [
-            "hospital_id",
-            "storage_location_id"
-          ],
-          "columnsTo": [
-            "hospital_id",
-            "id"
-          ],
+          "columnsFrom": ["hospital_id", "storage_location_id"],
+          "columnsTo": ["hospital_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2123,16 +1808,8 @@
           "name": "stock_balances_hospital_id_item_id_batch_id_stock_batches_hospital_id_item_id_id_fk",
           "tableFrom": "stock_balances",
           "tableTo": "stock_batches",
-          "columnsFrom": [
-            "hospital_id",
-            "item_id",
-            "batch_id"
-          ],
-          "columnsTo": [
-            "hospital_id",
-            "item_id",
-            "id"
-          ],
+          "columnsFrom": ["hospital_id", "item_id", "batch_id"],
+          "columnsTo": ["hospital_id", "item_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2210,20 +1887,12 @@
       "indexes": {
         "stock_batches_hospital_item_batch_uq": {
           "name": "stock_batches_hospital_item_batch_uq",
-          "columns": [
-            "hospital_id",
-            "item_id",
-            "batch_number"
-          ],
+          "columns": ["hospital_id", "item_id", "batch_number"],
           "isUnique": true
         },
         "stock_batches_hospital_item_id_uq": {
           "name": "stock_batches_hospital_item_id_uq",
-          "columns": [
-            "hospital_id",
-            "item_id",
-            "id"
-          ],
+          "columns": ["hospital_id", "item_id", "id"],
           "isUnique": true
         }
       },
@@ -2232,14 +1901,8 @@
           "name": "stock_batches_hospital_id_item_id_stock_items_hospital_id_id_fk",
           "tableFrom": "stock_batches",
           "tableTo": "stock_items",
-          "columnsFrom": [
-            "hospital_id",
-            "item_id"
-          ],
-          "columnsTo": [
-            "hospital_id",
-            "id"
-          ],
+          "columnsFrom": ["hospital_id", "item_id"],
+          "columnsTo": ["hospital_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2353,26 +2016,17 @@
       "indexes": {
         "stock_items_hospital_sku_uq": {
           "name": "stock_items_hospital_sku_uq",
-          "columns": [
-            "hospital_id",
-            "sku"
-          ],
+          "columns": ["hospital_id", "sku"],
           "isUnique": true
         },
         "stock_items_hospital_id_uq": {
           "name": "stock_items_hospital_id_uq",
-          "columns": [
-            "hospital_id",
-            "id"
-          ],
+          "columns": ["hospital_id", "id"],
           "isUnique": true
         },
         "stock_items_hospital_category_idx": {
           "name": "stock_items_hospital_category_idx",
-          "columns": [
-            "hospital_id",
-            "category_id"
-          ],
+          "columns": ["hospital_id", "category_id"],
           "isUnique": false
         }
       },
@@ -2381,12 +2035,8 @@
           "name": "stock_items_hospital_id_hospitals_id_fk",
           "tableFrom": "stock_items",
           "tableTo": "hospitals",
-          "columnsFrom": [
-            "hospital_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["hospital_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2394,12 +2044,8 @@
           "name": "stock_items_created_by_profiles_id_fk",
           "tableFrom": "stock_items",
           "tableTo": "profiles",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2407,12 +2053,8 @@
           "name": "stock_items_updated_by_profiles_id_fk",
           "tableFrom": "stock_items",
           "tableTo": "profiles",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2420,14 +2062,8 @@
           "name": "stock_items_hospital_id_category_id_item_categories_hospital_id_id_fk",
           "tableFrom": "stock_items",
           "tableTo": "item_categories",
-          "columnsFrom": [
-            "hospital_id",
-            "category_id"
-          ],
-          "columnsTo": [
-            "hospital_id",
-            "id"
-          ],
+          "columnsFrom": ["hospital_id", "category_id"],
+          "columnsTo": ["hospital_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2504,31 +2140,18 @@
       "indexes": {
         "stock_movement_lines_number_uq": {
           "name": "stock_movement_lines_number_uq",
-          "columns": [
-            "hospital_id",
-            "movement_id",
-            "line_number"
-          ],
+          "columns": ["hospital_id", "movement_id", "line_number"],
           "isUnique": true
         },
         "stock_movement_lines_no_batch_uq": {
           "name": "stock_movement_lines_no_batch_uq",
-          "columns": [
-            "hospital_id",
-            "movement_id",
-            "item_id"
-          ],
+          "columns": ["hospital_id", "movement_id", "item_id"],
           "isUnique": true,
           "where": "batch_id is null"
         },
         "stock_movement_lines_with_batch_uq": {
           "name": "stock_movement_lines_with_batch_uq",
-          "columns": [
-            "hospital_id",
-            "movement_id",
-            "item_id",
-            "batch_id"
-          ],
+          "columns": ["hospital_id", "movement_id", "item_id", "batch_id"],
           "isUnique": true,
           "where": "batch_id is not null"
         }
@@ -2538,14 +2161,8 @@
           "name": "stock_movement_lines_hospital_id_movement_id_stock_movements_hospital_id_id_fk",
           "tableFrom": "stock_movement_lines",
           "tableTo": "stock_movements",
-          "columnsFrom": [
-            "hospital_id",
-            "movement_id"
-          ],
-          "columnsTo": [
-            "hospital_id",
-            "id"
-          ],
+          "columnsFrom": ["hospital_id", "movement_id"],
+          "columnsTo": ["hospital_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2553,14 +2170,8 @@
           "name": "stock_movement_lines_hospital_id_item_id_stock_items_hospital_id_id_fk",
           "tableFrom": "stock_movement_lines",
           "tableTo": "stock_items",
-          "columnsFrom": [
-            "hospital_id",
-            "item_id"
-          ],
-          "columnsTo": [
-            "hospital_id",
-            "id"
-          ],
+          "columnsFrom": ["hospital_id", "item_id"],
+          "columnsTo": ["hospital_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2568,16 +2179,8 @@
           "name": "stock_movement_lines_hospital_id_item_id_batch_id_stock_batches_hospital_id_item_id_id_fk",
           "tableFrom": "stock_movement_lines",
           "tableTo": "stock_batches",
-          "columnsFrom": [
-            "hospital_id",
-            "item_id",
-            "batch_id"
-          ],
-          "columnsTo": [
-            "hospital_id",
-            "item_id",
-            "id"
-          ],
+          "columnsFrom": ["hospital_id", "item_id", "batch_id"],
+          "columnsTo": ["hospital_id", "item_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2690,26 +2293,17 @@
       "indexes": {
         "stock_movements_hospital_idempotency_uq": {
           "name": "stock_movements_hospital_idempotency_uq",
-          "columns": [
-            "hospital_id",
-            "idempotency_key"
-          ],
+          "columns": ["hospital_id", "idempotency_key"],
           "isUnique": true
         },
         "stock_movements_hospital_id_uq": {
           "name": "stock_movements_hospital_id_uq",
-          "columns": [
-            "hospital_id",
-            "id"
-          ],
+          "columns": ["hospital_id", "id"],
           "isUnique": true
         },
         "stock_movements_hospital_posted_idx": {
           "name": "stock_movements_hospital_posted_idx",
-          "columns": [
-            "hospital_id",
-            "posted_at"
-          ],
+          "columns": ["hospital_id", "posted_at"],
           "isUnique": false
         }
       },
@@ -2718,12 +2312,8 @@
           "name": "stock_movements_hospital_id_hospitals_id_fk",
           "tableFrom": "stock_movements",
           "tableTo": "hospitals",
-          "columnsFrom": [
-            "hospital_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["hospital_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2731,12 +2321,8 @@
           "name": "stock_movements_created_by_profiles_id_fk",
           "tableFrom": "stock_movements",
           "tableTo": "profiles",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2744,14 +2330,8 @@
           "name": "stock_movements_hospital_id_source_location_id_storage_locations_hospital_id_id_fk",
           "tableFrom": "stock_movements",
           "tableTo": "storage_locations",
-          "columnsFrom": [
-            "hospital_id",
-            "source_location_id"
-          ],
-          "columnsTo": [
-            "hospital_id",
-            "id"
-          ],
+          "columnsFrom": ["hospital_id", "source_location_id"],
+          "columnsTo": ["hospital_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2759,14 +2339,8 @@
           "name": "stock_movements_hospital_id_destination_location_id_storage_locations_hospital_id_id_fk",
           "tableFrom": "stock_movements",
           "tableTo": "storage_locations",
-          "columnsFrom": [
-            "hospital_id",
-            "destination_location_id"
-          ],
-          "columnsTo": [
-            "hospital_id",
-            "id"
-          ],
+          "columnsFrom": ["hospital_id", "destination_location_id"],
+          "columnsTo": ["hospital_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2860,11 +2434,7 @@
       "indexes": {
         "stock_reorder_rules_item_warehouse_uq": {
           "name": "stock_reorder_rules_item_warehouse_uq",
-          "columns": [
-            "hospital_id",
-            "item_id",
-            "warehouse_id"
-          ],
+          "columns": ["hospital_id", "item_id", "warehouse_id"],
           "isUnique": true
         }
       },
@@ -2873,14 +2443,8 @@
           "name": "stock_reorder_rules_hospital_id_item_id_stock_items_hospital_id_id_fk",
           "tableFrom": "stock_reorder_rules",
           "tableTo": "stock_items",
-          "columnsFrom": [
-            "hospital_id",
-            "item_id"
-          ],
-          "columnsTo": [
-            "hospital_id",
-            "id"
-          ],
+          "columnsFrom": ["hospital_id", "item_id"],
+          "columnsTo": ["hospital_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2888,14 +2452,8 @@
           "name": "stock_reorder_rules_hospital_id_warehouse_id_warehouses_hospital_id_id_fk",
           "tableFrom": "stock_reorder_rules",
           "tableTo": "warehouses",
-          "columnsFrom": [
-            "hospital_id",
-            "warehouse_id"
-          ],
-          "columnsTo": [
-            "hospital_id",
-            "id"
-          ],
+          "columnsFrom": ["hospital_id", "warehouse_id"],
+          "columnsTo": ["hospital_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2987,28 +2545,17 @@
       "indexes": {
         "storage_locations_hospital_warehouse_code_uq": {
           "name": "storage_locations_hospital_warehouse_code_uq",
-          "columns": [
-            "hospital_id",
-            "warehouse_id",
-            "code"
-          ],
+          "columns": ["hospital_id", "warehouse_id", "code"],
           "isUnique": true
         },
         "storage_locations_hospital_warehouse_id_uq": {
           "name": "storage_locations_hospital_warehouse_id_uq",
-          "columns": [
-            "hospital_id",
-            "warehouse_id",
-            "id"
-          ],
+          "columns": ["hospital_id", "warehouse_id", "id"],
           "isUnique": true
         },
         "storage_locations_hospital_id_uq": {
           "name": "storage_locations_hospital_id_uq",
-          "columns": [
-            "hospital_id",
-            "id"
-          ],
+          "columns": ["hospital_id", "id"],
           "isUnique": true
         }
       },
@@ -3017,14 +2564,8 @@
           "name": "storage_locations_hospital_id_warehouse_id_warehouses_hospital_id_id_fk",
           "tableFrom": "storage_locations",
           "tableTo": "warehouses",
-          "columnsFrom": [
-            "hospital_id",
-            "warehouse_id"
-          ],
-          "columnsTo": [
-            "hospital_id",
-            "id"
-          ],
+          "columnsFrom": ["hospital_id", "warehouse_id"],
+          "columnsTo": ["hospital_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3032,16 +2573,8 @@
           "name": "storage_locations_hospital_id_warehouse_id_parent_id_storage_locations_hospital_id_warehouse_id_id_fk",
           "tableFrom": "storage_locations",
           "tableTo": "storage_locations",
-          "columnsFrom": [
-            "hospital_id",
-            "warehouse_id",
-            "parent_id"
-          ],
-          "columnsTo": [
-            "hospital_id",
-            "warehouse_id",
-            "id"
-          ],
+          "columnsFrom": ["hospital_id", "warehouse_id", "parent_id"],
+          "columnsTo": ["hospital_id", "warehouse_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3119,32 +2652,19 @@
       "indexes": {
         "user_roles_hospital_scope_uq": {
           "name": "user_roles_hospital_scope_uq",
-          "columns": [
-            "hospital_id",
-            "user_id",
-            "role_id"
-          ],
+          "columns": ["hospital_id", "user_id", "role_id"],
           "isUnique": true,
           "where": "scope_type = 'hospital'"
         },
         "user_roles_entity_scope_uq": {
           "name": "user_roles_entity_scope_uq",
-          "columns": [
-            "hospital_id",
-            "user_id",
-            "role_id",
-            "scope_type",
-            "scope_id"
-          ],
+          "columns": ["hospital_id", "user_id", "role_id", "scope_type", "scope_id"],
           "isUnique": true,
           "where": "scope_type <> 'hospital'"
         },
         "user_roles_user_hospital_idx": {
           "name": "user_roles_user_hospital_idx",
-          "columns": [
-            "user_id",
-            "hospital_id"
-          ],
+          "columns": ["user_id", "hospital_id"],
           "isUnique": false
         }
       },
@@ -3153,12 +2673,8 @@
           "name": "user_roles_hospital_id_hospitals_id_fk",
           "tableFrom": "user_roles",
           "tableTo": "hospitals",
-          "columnsFrom": [
-            "hospital_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["hospital_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3166,12 +2682,8 @@
           "name": "user_roles_user_id_profiles_id_fk",
           "tableFrom": "user_roles",
           "tableTo": "profiles",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3179,12 +2691,8 @@
           "name": "user_roles_role_id_roles_id_fk",
           "tableFrom": "user_roles",
           "tableTo": "roles",
-          "columnsFrom": [
-            "role_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["role_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -3192,12 +2700,8 @@
           "name": "user_roles_assigned_by_profiles_id_fk",
           "tableFrom": "user_roles",
           "tableTo": "profiles",
-          "columnsFrom": [
-            "assigned_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["assigned_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3279,18 +2783,12 @@
       "indexes": {
         "warehouses_hospital_code_uq": {
           "name": "warehouses_hospital_code_uq",
-          "columns": [
-            "hospital_id",
-            "code"
-          ],
+          "columns": ["hospital_id", "code"],
           "isUnique": true
         },
         "warehouses_hospital_id_uq": {
           "name": "warehouses_hospital_id_uq",
-          "columns": [
-            "hospital_id",
-            "id"
-          ],
+          "columns": ["hospital_id", "id"],
           "isUnique": true
         }
       },
@@ -3299,12 +2797,8 @@
           "name": "warehouses_hospital_id_hospitals_id_fk",
           "tableFrom": "warehouses",
           "tableTo": "hospitals",
-          "columnsFrom": [
-            "hospital_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["hospital_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -3312,14 +2806,8 @@
           "name": "warehouses_hospital_id_base_location_id_locations_hospital_id_id_fk",
           "tableFrom": "warehouses",
           "tableTo": "locations",
-          "columnsFrom": [
-            "hospital_id",
-            "base_location_id"
-          ],
-          "columnsTo": [
-            "hospital_id",
-            "id"
-          ],
+          "columnsFrom": ["hospital_id", "base_location_id"],
+          "columnsTo": ["hospital_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
