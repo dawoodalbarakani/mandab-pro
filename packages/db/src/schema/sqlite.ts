@@ -215,6 +215,9 @@ export const custodyAssignments = sqliteTable(
     index('custody_asset_history_idx').on(t.hospitalId, t.assetId, t.createdAt),
     check('custody_status_check', sql`status in ('pending_acknowledgment','active','superseded','returned','cancelled')`),
     check('custody_reason_check', sql`length(trim(reason)) between 1 and 500`),
+    check('custody_acknowledgment_state_check', sql`(status in ('pending_acknowledgment','cancelled') and acknowledged_by is null and acknowledged_at is null) or (status in ('active','superseded','returned') and acknowledged_by is not null and acknowledged_at is not null)`),
+    check('custody_return_state_check', sql`(status = 'returned') = (returned_at is not null and return_reason is not null)`),
+    check('custody_cancel_state_check', sql`(status = 'cancelled') = (cancelled_at is not null and cancel_reason is not null)`),
   ],
 );
 
@@ -368,6 +371,7 @@ export const stockMovements = sqliteTable(
     index('stock_movements_hospital_posted_idx').on(t.hospitalId, t.postedAt),
     check('stock_movements_type_check', sql`movement_type in ('receipt','issue','transfer','adjustment','return')`),
     check('stock_movements_status_check', sql`status = 'posted'`),
+    check('stock_movements_locations_check', sql`(movement_type in ('receipt','return','adjustment') and source_location_id is null and destination_location_id is not null) or (movement_type = 'issue' and source_location_id is not null and destination_location_id is null) or (movement_type = 'transfer' and source_location_id is not null and destination_location_id is not null and source_location_id <> destination_location_id)`),
   ],
 );
 
