@@ -72,7 +72,7 @@ export const assets = sqliteTable(
     currentCustodianUserId: text('current_custodian_user_id').references(() => profiles.id, { onDelete: 'restrict' }),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex('assets_hospital_asset_tag_uq').on(t.hospitalId, t.assetTag)],
+  (t) => [uniqueIndex('assets_hospital_asset_tag_uq').on(t.hospitalId, t.assetTag), uniqueIndex('assets_hospital_id_uq').on(t.hospitalId, t.id)],
 );
 
 export const custodyAssignments = sqliteTable(
@@ -121,7 +121,7 @@ export const itemCategories = sqliteTable(
     isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex('item_categories_hospital_code_uq').on(t.hospitalId, t.code)],
+  (t) => [uniqueIndex('item_categories_hospital_code_uq').on(t.hospitalId, t.code), uniqueIndex('item_categories_hospital_id_uq').on(t.hospitalId, t.id)],
 );
 
 export const stockItems = sqliteTable(
