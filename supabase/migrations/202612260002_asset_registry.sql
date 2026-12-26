@@ -100,6 +100,13 @@ for each row execute function private.record_asset_event();
 alter table public.asset_categories enable row level security;
 alter table public.assets enable row level security;
 alter table public.asset_events enable row level security;
+
+revoke all on table public.asset_categories, public.assets, public.asset_events
+  from public, anon, authenticated;
+grant select, insert, update, delete on public.asset_categories to authenticated;
+grant select, insert, update on public.assets to authenticated;
+grant select on public.asset_events to authenticated;
+
 create policy "asset_categories_read" on public.asset_categories for select to authenticated using (private.has_hospital_permission(hospital_id,'assets.read'));
 create policy "asset_categories_manage" on public.asset_categories for all to authenticated using (private.has_hospital_permission(hospital_id,'assets.manage')) with check (private.has_hospital_permission(hospital_id,'assets.manage'));
 create policy "assets_read" on public.assets for select to authenticated using (private.has_hospital_permission(hospital_id,'assets.read'));

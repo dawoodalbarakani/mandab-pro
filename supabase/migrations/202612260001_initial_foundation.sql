@@ -93,8 +93,39 @@ returns boolean language sql stable security definer set search_path = '' as $$
       and p.code = p_permission_code
   );
 $$;
+revoke all on schema private from public, anon;
 grant usage on schema private to authenticated;
+revoke all on function private.has_hospital_permission(uuid, text) from public, anon, authenticated;
 grant execute on function private.has_hospital_permission(uuid, text) to authenticated;
+alter default privileges for role postgres in schema private revoke execute on functions from public, anon, authenticated;
+
+create or replace function private.handle_new_user()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare
+  v_locale text;
+  v_display_name text;
+begin
+  v_locale := case
+    when new.raw_user_meta_data ->> 'preferred_locale' in ('ar', 'en')
+      then new.raw_user_meta_data ->> 'preferred_locale'
+    else 'ar'
+  end;
+  v_display_name := coalesce(
+    nullif(trim(new.raw_user_meta_data ->> 'display_name'), ''),
+    nullif(split_part(coalesce(new.email, ''), '@', 1), ''),
+    'Hospital User'
+  );
+  insert into public.profiles(id, display_name, preferred_locale)
+  values (new.id, v_display_name, v_locale)
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+revoke all on function private.handle_new_user() from public, anon, authenticated;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function private.handle_new_user();
+
 
 alter table public.hospitals enable row level security;
 alter table public.profiles enable row level security;
@@ -105,9 +136,19 @@ alter table public.permissions enable row level security;
 alter table public.role_permissions enable row level security;
 alter table public.user_roles enable row level security;
 
-create policy "profiles_select_self" on public.profiles for select to authenticated using (id = (select auth.uid()));
-revoke update on public.profiles from authenticated;
+-- Supabase projects may grant broad default table privileges to client roles.
+-- Revoke first, then grant only the operations used by the policies below.
+alter default privileges for role postgres in schema public
+  revoke all on tables from public, anon, authenticated;
+revoke all on all tables in schema public from public, anon, authenticated;
+grant select on public.hospitals, public.profiles, public.roles, public.permissions,
+  public.role_permissions, public.user_roles to authenticated;
 grant update(display_name, preferred_locale) on public.profiles to authenticated;
+grant select, insert, update, delete on public.departments, public.locations to authenticated;
+grant insert, update, delete on public.user_roles to authenticated;
+
+
+create policy "profiles_select_self" on public.profiles for select to authenticated using (id = (select auth.uid()));
 create policy "profiles_update_self" on public.profiles for update to authenticated using (id = (select auth.uid())) with check (id = (select auth.uid()));
 create policy "hospitals_select_member" on public.hospitals for select to authenticated using (exists (select 1 from public.user_roles ur join public.profiles pr on pr.id = ur.user_id and pr.is_active where ur.hospital_id = hospitals.id and ur.user_id = (select auth.uid())));
 create policy "departments_select_scoped" on public.departments for select to authenticated using (private.has_hospital_permission(hospital_id, 'organization.read'));
