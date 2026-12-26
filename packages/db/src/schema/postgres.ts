@@ -186,8 +186,10 @@ export const custodyAssignments = pgTable('custody_assignments', {
   check('custody_status_check', sql`status in ('pending_acknowledgment','active','superseded','returned','cancelled')`),
   check('custody_reason_check', sql`length(trim(reason)) between 1 and 500`),
   check('custody_acknowledgment_state_check', sql`(status in ('pending_acknowledgment','cancelled') and acknowledged_by is null and acknowledged_at is null) or (status in ('active','superseded','returned') and acknowledged_by is not null and acknowledged_at is not null)`),
-  check('custody_return_state_check', sql`(status = 'returned') = (returned_at is not null and return_reason is not null)`),
-  check('custody_cancel_state_check', sql`(status = 'cancelled') = (cancelled_at is not null and cancel_reason is not null)`),
+  check('custody_returned_at_check', sql`(status = 'returned') = (returned_at is not null)`),
+    check('custody_return_reason_check', sql`(status = 'returned') = (return_reason is not null)`),
+  check('custody_cancelled_at_check', sql`(status = 'cancelled') = (cancelled_at is not null)`),
+    check('custody_cancel_reason_check', sql`(status = 'cancelled') = (cancel_reason is not null)`),
 ]);
 
 export const itemCategories = pgTable('item_categories', {
