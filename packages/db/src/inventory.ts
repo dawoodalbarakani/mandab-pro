@@ -115,7 +115,18 @@ function normalizeInput(input: PostStockMovementInput) {
 }
 
 function requestHash(payload: ReturnType<typeof normalizeInput>): string {
-  return createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+  // Match the ledger contract: actor and idempotency key identify the request,
+  // but are not part of the business-payload fingerprint.
+  const fingerprint = {
+    hospitalId: payload.hospitalId,
+    movementType: payload.movementType,
+    sourceLocationId: payload.sourceLocationId,
+    destinationLocationId: payload.destinationLocationId,
+    reference: payload.reference,
+    reason: payload.reason,
+    lines: payload.lines,
+  };
+  return createHash('sha256').update(JSON.stringify(fingerprint)).digest('hex');
 }
 
 export function createInventoryService(
