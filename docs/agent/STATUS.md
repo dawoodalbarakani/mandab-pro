@@ -18,7 +18,7 @@
 
 ## Verification evidence for the current working tree
 
-- The Drizzle SQLite in-memory connection test, configuration/quantity-codec tests, and new inventory input-validation tests are committed. The inventory service has not yet been typechecked or database-integration-tested. CI runs #107 and #113 failed; GitHub returned 404 for their job logs and no job steps, so the failing step is unknown. The workflow bootstrap order has been corrected, but no passing post-fix CI run is recorded. The workspace lockfile still lacks the `@mandab/db` importer; tests and schema generation remain unverified.
+- The Drizzle SQLite in-memory connection test, configuration/quantity-codec tests, and new inventory input-validation tests are committed. The inventory service has not yet been typechecked or database-integration-tested. CI runs #107, #113, and #116 failed. Run #116 was retried after the pnpm/setup-node order correction and still failed. GitHub returned an empty step list and 404 for downloadable job logs, so the failing step and root cause remain unknown. No passing post-fix CI run is recorded. The committed `pnpm-lock.yaml` still lacks the `@mandab/db` importer; lockfile resolution, tests, and schema generation remain unverified.
 
 - Domain tests: 28 passing (identifiers, asset validation, custody validation, inventory validation, audit count validation).
 - Domain TypeScript typecheck: passed.
