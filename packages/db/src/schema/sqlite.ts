@@ -25,6 +25,85 @@ export const hospitals = sqliteTable('hospitals', {
   createdAt: createdAt(),
 });
 
+
+export const assetCategories = sqliteTable(
+  'asset_categories',
+  {
+    id: id(),
+    hospitalId: text('hospital_id').notNull().references(() => hospitals.id, { onDelete: 'restrict' }),
+    code: text('code').notNull(),
+    nameAr: text('name_ar').notNull(),
+    nameEn: text('name_en').notNull(),
+    isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
+  },
+  (t) => [
+    uniqueIndex('asset_categories_hospital_code_uq').on(t.hospitalId, t.code),
+    uniqueIndex('asset_categories_hospital_id_uq').on(t.hospitalId, t.id),
+  ],
+);
+
+export const roles = sqliteTable('roles', {
+  id: id(),
+  code: text('code').notNull().unique(),
+  nameAr: text('name_ar').notNull(),
+  nameEn: text('name_en').notNull(),
+  isSystem: integer('is_system', { mode: 'boolean' }).notNull().default(true),
+});
+
+export const permissions = sqliteTable('permissions', {
+  id: id(),
+  code: text('code').notNull().unique(),
+  description: text('description').notNull(),
+});
+
+export const rolePermissions = sqliteTable(
+  'role_permissions',
+  {
+    roleId: text('role_id').notNull().references(() => roles.id, { onDelete: 'cascade' }),
+    permissionId: text('permission_id').notNull().references(() => permissions.id, { onDelete: 'cascade' }),
+  },
+  (t) => [uniqueIndex('role_permissions_role_permission_uq').on(t.roleId, t.permissionId)],
+);
+
+export const userRoles = sqliteTable(
+  'user_roles',
+  {
+    id: id(),
+    hospitalId: text('hospital_id').notNull().references(() => hospitals.id, { onDelete: 'cascade' }),
+    userId: text('user_id').notNull().references(() => profiles.id, { onDelete: 'cascade' }),
+    roleId: text('role_id').notNull().references(() => roles.id, { onDelete: 'restrict' }),
+    scopeType: text('scope_type').notNull().default('hospital'),
+    scopeId: text('scope_id'),
+    assignedBy: text('assigned_by').references(() => profiles.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('user_roles_hospital_scope_uq').on(t.hospitalId, t.userId, t.roleId).where(sql`scope_type = 'hospital'`),
+    uniqueIndex('user_roles_entity_scope_uq').on(t.hospitalId, t.userId, t.roleId, t.scopeType, t.scopeId).where(sql`scope_type <> 'hospital'`),
+    index('user_roles_user_hospital_idx').on(t.userId, t.hospitalId),
+    check('user_roles_scope_check', sql`(scope_type = 'hospital' and scope_id is null) or (scope_type <> 'hospital' and scope_id is not null)`),
+    check('user_roles_scope_type_check', sql`scope_type in ('hospital','department','location')`),
+  ],
+);
+
+export const assetEvents = sqliteTable(
+  'asset_events',
+  {
+    id: id(),
+    hospitalId: text('hospital_id').notNull(),
+    assetId: text('asset_id').notNull(),
+    eventType: text('event_type').notNull(),
+    eventData: text('event_data').notNull().default('{}'),
+    actorId: text('actor_id').references(() => profiles.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({ columns: [t.hospitalId, t.assetId], foreignColumns: [assets.hospitalId, assets.id] }),
+    index('asset_events_asset_created_idx').on(t.assetId, t.createdAt),
+    check('asset_events_type_check', sql`event_type in ('created','updated','status_changed','location_changed','condition_changed','custody_requested','custody_acknowledged','custody_returned','custody_cancelled')`),
+  ],
+);
+
 export const profiles = sqliteTable('profiles', {
   id: id(),
   displayName: text('display_name').notNull(),
