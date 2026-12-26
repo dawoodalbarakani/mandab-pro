@@ -38,12 +38,7 @@ export function resolveDatabaseConfig(
     return { dialect, url };
   }
 
-  const url =
-    env.SQLITE_DATABASE_URL?.trim() ||
-    (env.DATABASE_URL?.trim().startsWith('file:')
-      ? env.DATABASE_URL.trim()
-      : undefined) ||
-    './.data/mandab-dev.sqlite';
+  const url = env.SQLITE_DATABASE_URL?.trim() || './.data/mandab-dev.sqlite';
 
   if (/^postgres(?:ql)?:\/\//i.test(url)) {
     throw new Error(
