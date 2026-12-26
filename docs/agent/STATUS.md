@@ -18,7 +18,7 @@
 
 ## Verification evidence for the current working tree
 
-- The Drizzle SQLite in-memory connection test, configuration/quantity-codec tests, and new inventory input-validation tests are committed. The inventory service has not yet been typechecked or database-integration-tested. CI runs #107 and #113 failed; GitHub returned 404 for their job logs and no job steps, so the failing step is unknown. No passing CI run is recorded for the latest commits, and the workspace lockfile still lacks the `@mandab/db` importer; tests and schema generation remain unverified.
+- The Drizzle SQLite in-memory connection test, configuration/quantity-codec tests, and new inventory input-validation tests are committed. The inventory service has not yet been typechecked or database-integration-tested. CI runs #107 and #113 failed; GitHub returned 404 for their job logs and no job steps, so the failing step is unknown. The workflow bootstrap order has been corrected, but no passing post-fix CI run is recorded. The workspace lockfile still lacks the `@mandab/db` importer; tests and schema generation remain unverified.
 
 - Domain tests: 28 passing (identifiers, asset validation, custody validation, inventory validation, audit count validation).
 - Domain TypeScript typecheck: passed.
