@@ -235,8 +235,6 @@ export const stockMovementLines = pgTable('stock_movement_lines', {
   uniqueIndex('stock_movement_lines_number_uq').on(t.hospitalId, t.movementId, t.lineNumber),
   uniqueIndex('stock_movement_lines_no_batch_uq').on(t.hospitalId, t.movementId, t.itemId).where(sql`batch_id is null`),
   uniqueIndex('stock_movement_lines_with_batch_uq').on(t.hospitalId, t.movementId, t.itemId, t.batchId).where(sql`batch_id is not null`),
-    uniqueIndex('stock_movement_lines_no_batch_uq').on(t.hospitalId, t.movementId, t.itemId).where(sql`batch_id is null`),
-    uniqueIndex('stock_movement_lines_with_batch_uq').on(t.hospitalId, t.movementId, t.itemId, t.batchId).where(sql`batch_id is not null`),
   check('stock_movement_lines_quantity_positive', sql`quantity_milli > 0`),
 ]);
 
