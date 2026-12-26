@@ -57,6 +57,13 @@ describe('normalizeStockMovementInput', () => {
     })).toThrow('Invalid source/destination');
   });
 
+  it('rejects unsupported movement types at runtime', () => {
+    expect(() => normalizeStockMovementInput({
+      ...base,
+      movementType: 'unknown' as never,
+    })).toThrow('Unsupported stock movement type');
+  });
+
   it('rejects malformed idempotency keys and empty reasons', () => {
     expect(() => normalizeStockMovementInput({
       ...base,
