@@ -1,4 +1,5 @@
 // PostgreSQL Drizzle schema; keep its logical contract aligned with sqlite.ts.
+// Composite referenced keys use table-level unique constraints for PostgreSQL FK creation.
 import {
   bigint,
   boolean,
