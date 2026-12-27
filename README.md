@@ -58,7 +58,7 @@ pnpm test
 pnpm build
 ``
 
-CI provisions PostgreSQL, verifies both Drizzle migration histories are current, and applies the committed SQLite and PostgreSQL migrations before running the test suite.
+CI provisions PostgreSQL, generates and applies the Drizzle migrations for both SQLite and PostgreSQL, then runs the test suite. A separate workflow commits generated migration-history changes when either schema changes.
 
 ## Security
 
