@@ -40,7 +40,7 @@ The initial release is an operational management system. It is not an electronic
 - Deployment architecture: monorepo.
 - Web: Next.js with TypeScript.
 - Mobile: Expo / React Native with TypeScript.
-- Backend: Supabase (PostgreSQL, Auth, Storage, and server-side functions where appropriate).
+- Backend: server-side TypeScript services with Drizzle ORM over SQLite and PostgreSQL.
 - Localization: Arabic and English; RTL/LTR must be supported at the layout and component levels.
 - Identifiers: stable internal identifiers plus QR Code and barcode labels; camera-based lookup from mobile.
 - Scope: large general hospital, including departments, buildings, floors, rooms, warehouses, and storage locations.
@@ -49,13 +49,13 @@ The initial release is an operational management system. It is not an electronic
 
 ## 5. Approaches considered
 
-### A. Next.js + Expo + Supabase in a monorepo — selected
+### A. Next.js + Expo + Drizzle ORM in a monorepo — selected
 
-Separate web and mobile user experiences share domain types, validation schemas, localization resources, and API/data-access contracts. Supabase provides a common PostgreSQL data layer and authentication.
+Separate web and mobile user experiences share domain types, validation schemas, localization resources, and API/data-access contracts. Drizzle ORM provides the database access layer for SQLite and PostgreSQL; authentication and authorization are enforced by server-side application services.
 
 **Trade-off:** More initial project structure and CI configuration than a single client, but the web can optimize dense administrative tables while mobile can optimize scanning and field workflows.
 
-### B. Expo Universal + Supabase
+### B. Expo Universal + shared application API
 
 One Expo application targets web and mobile.
 
@@ -79,20 +79,20 @@ A TypeScript monorepo will contain:
 - `packages/validation`: shared input validation schemas.
 - `packages/i18n`: Arabic and English translation resources and locale metadata.
 - `packages/ui`: only platform-neutral primitives that are genuinely reusable; platform-specific components remain in their respective apps.
-- `supabase/migrations`: version-controlled SQL schema, indexes, constraints, RLS policies, and database functions.
+- `packages/db/drizzle/{sqlite,postgres}`: version-controlled, dialect-specific Drizzle migrations, indexes, and constraints.
 - `docs`: product requirements, architecture decisions, operating procedures, and test/deployment documentation.
 
 ### Backend responsibilities
 
-- PostgreSQL is the system of record.
-- Supabase Auth manages user identity and sessions.
-- Row Level Security (RLS) enforces tenant/hospital and role/scope boundaries at the database layer.
-- Storage holds approved asset attachments and generated/imported documents, with private buckets and authorization policies.
-- Database transactions/functions protect multi-row stock movements and custody transitions.
-- Server-side functions are used for privileged operations that must not run with client-supplied elevated credentials.
+- SQLite is the development default; PostgreSQL is the production default. Both are supported through Drizzle ORM.
+- The application authentication layer manages user identity and sessions.
+- Server-side service/repository authorization enforces tenant/hospital and role/scope boundaries for both dialects; PostgreSQL row-level security may be added as defense in depth.
+- A private storage adapter holds approved asset attachments and generated/imported documents, with authorization enforced by server-side services.
+- Drizzle transactions protect multi-row stock movements and custody transitions.
+- Server-side service methods own privileged operations; clients never receive database credentials or elevated access.
 - Realtime notifications may be used for selected operational updates; correctness must never depend on a realtime event being delivered.
 
-No Supabase service-role key may be shipped to either client.
+Database credentials and drivers must never be shipped to either client.
 
 ## 7. Domain model
 
@@ -229,7 +229,7 @@ An audit discrepancy does not directly rewrite stock or asset history. It enters
 
 The implementation plan will be written only after approval of this design. The intended sequence is:
 
-1. Monorepo foundation, local development setup, CI checks, and Supabase migration baseline.
+1. Monorepo foundation, local development setup, CI checks, and dual-dialect Drizzle migration baseline.
 2. Authentication, profiles, hospital structure, role/permission model, and RLS.
 3. Shared localization and application shells for web and mobile.
 4. Asset registry, labels, and asset event history.
@@ -260,8 +260,8 @@ The first usable release is acceptable when:
 
 These points do not block the proposed architecture, but must be confirmed or treated as clearly documented defaults during implementation:
 
-1. **Hosting region and data residency:** choose a Supabase region only after confirming hospital/legal data-residency requirements and latency.
-2. **Identity source:** initial release assumes Supabase Auth with administrator-managed invitations; HR/Active Directory/SSO integration is out of scope until specified.
+1. **Hosting region and data residency:** choose a PostgreSQL hosting region only after confirming hospital/legal data-residency requirements and latency; SQLite remains local or single-node.
+2. **Identity source:** initial release assumes application-managed authentication with administrator-managed invitations; HR/Active Directory/SSO integration is out of scope until specified.
 3. **Staff directory:** initial release assumes a minimal application-managed staff directory sufficient for custody assignment; integration and exact staff fields require hospital approval.
 4. **Approval matrix:** the initial roles are suggested by the requirements; exact approval authority for stock adjustments, audit reconciliation, and handover exceptions must be configured and validated with hospital operations.
 5. **Offline operation:** first release is online-first and does not queue stock writes offline. This avoids unsafe duplicate/conflicting transactions until offline requirements are explicitly defined.
