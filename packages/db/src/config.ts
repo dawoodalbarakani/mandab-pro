@@ -2,8 +2,7 @@
 export type DatabaseDialect = 'sqlite' | 'postgresql';
 
 export type DatabaseConfig =
-  | { dialect: 'sqlite'; url: string }
-  | { dialect: 'postgresql'; url: string };
+  { dialect: 'sqlite'; url: string } | { dialect: 'postgresql'; url: string };
 
 export type DatabaseEnvironment = {
   NODE_ENV?: string;
@@ -12,9 +11,7 @@ export type DatabaseEnvironment = {
   SQLITE_DATABASE_URL?: string;
 };
 
-export function resolveDatabaseConfig(
-  env: DatabaseEnvironment = process.env,
-): DatabaseConfig {
+export function resolveDatabaseConfig(env: DatabaseEnvironment = process.env): DatabaseConfig {
   const requestedDialect = env.DATABASE_DIALECT?.trim().toLowerCase();
   const dialect = requestedDialect || (env.NODE_ENV === 'production' ? 'postgresql' : 'sqlite');
 
