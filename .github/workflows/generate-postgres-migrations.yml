@@ -1,11 +1,13 @@
-name: Generate PostgreSQL Drizzle migrations
+name: Generate Drizzle migrations
 on:
   workflow_dispatch:
   push:
     branches: ['design/mandab-pro-architecture']
     paths:
       - 'packages/db/src/schema/postgres.ts'
+      - 'packages/db/src/schema/sqlite.ts'
       - 'packages/db/drizzle.postgres.config.ts'
+      - 'packages/db/drizzle.sqlite.config.ts'
       - '.github/workflows/generate-postgres-migrations.yml'
 permissions:
   contents: write
@@ -27,17 +29,19 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Generate PostgreSQL migrations from Drizzle schema
-        run: pnpm db:generate:postgres
+      - name: Generate migrations from both Drizzle schemas
+        run: |
+          pnpm db:generate:sqlite
+          pnpm db:generate:postgres
       - name: Commit generated migrations
         run: |
-          if [ -z "$(git status --porcelain packages/db/drizzle/postgres)" ]; then
+          if [ -z "$(git status --porcelain packages/db/drizzle/sqlite packages/db/drizzle/postgres)" ]; then
             echo "PostgreSQL migration history is already up to date."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add packages/db/drizzle/postgres
-          git commit -m "Generate PostgreSQL Drizzle migrations"
+          git add packages/db/drizzle/sqlite packages/db/drizzle/postgres
+          git commit -m "Generate Drizzle migrations"
           git pull --rebase origin design/mandab-pro-architecture
           git push origin HEAD:design/mandab-pro-architecture
