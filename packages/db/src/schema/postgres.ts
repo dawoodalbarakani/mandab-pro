@@ -250,7 +250,7 @@ export const storageLocations = pgTable('storage_locations', {
   id: id(),
   hospitalId: uuid('hospital_id').notNull(),
   warehouseId: uuid('warehouse_id').notNull(),
-  parentId: uuid('parent_id').references((): AnyPgColumn => storageLocations.id),
+  parentId: uuid('parent_id'),
   code: text('code').notNull(),
   nameAr: text('name_ar').notNull(),
   nameEn: text('name_en').notNull(),
@@ -259,6 +259,11 @@ export const storageLocations = pgTable('storage_locations', {
   createdAt: createdAt(),
 }, (t) => [
   foreignKey({ columns: [t.hospitalId, t.warehouseId], foreignColumns: [warehouses.hospitalId, warehouses.id] }),
+  foreignKey({
+    name: 'storage_locations_hospital_warehouse_parent_fk',
+    columns: [t.hospitalId, t.warehouseId, t.parentId],
+    foreignColumns: [t.hospitalId, t.warehouseId, t.id],
+  }),
 
   uniqueIndex('storage_locations_hospital_warehouse_code_uq').on(t.hospitalId, t.warehouseId, t.code),
   uniqueIndex('storage_locations_hospital_warehouse_id_uq').on(t.hospitalId, t.warehouseId, t.id),
