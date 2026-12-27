@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { and, eq } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
-import { createDatabase } from './index';
+import { createDatabase, normalizeStockMovementInput } from './index';
 import * as postgresSchema from './schema/postgres';
 import * as sqliteSchema from './schema/sqlite';
 
@@ -245,13 +246,10 @@ describe.skipIf(process.env.MANDAB_INTEGRATION_TESTS !== '1')(
               .from(schema.stockBalances)
               .where(
                 // The unique item/location pair is sufficient within this generated test tenant.
-                (await import('drizzle-orm')).and(
-                  (await import('drizzle-orm')).eq(schema.stockBalances.hospitalId, hospitalId),
-                  (await import('drizzle-orm')).eq(schema.stockBalances.itemId, itemId),
-                  (await import('drizzle-orm')).eq(
-                    schema.stockBalances.storageLocationId,
-                    storageLocationId,
-                  ),
+                and(
+                  eq(schema.stockBalances.hospitalId, hospitalId),
+                  eq(schema.stockBalances.itemId, itemId),
+                  eq(schema.stockBalances.storageLocationId, storageLocationId),
                 ),
               )
               .limit(1);
