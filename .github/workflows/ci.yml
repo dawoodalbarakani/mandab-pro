@@ -10,6 +10,23 @@ permissions:
 jobs:
   quality:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: mandab
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d mandab"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/mandab
+      SQLITE_DATABASE_URL: ./.data/mandab-ci.sqlite
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -22,13 +39,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
+      - name: Generate and apply SQLite migrations
+        run: |
+          pnpm db:generate:sqlite
+          pnpm db:migrate:sqlite
+      - name: Generate and apply PostgreSQL migrations
+        run: |
+          pnpm db:generate:postgres
+          pnpm db:migrate:postgres
       - run: pnpm test
       - run: pnpm build
       - run: pnpm --filter @mandab/mobile build:ios
-      - uses: supabase/setup-cli@v1
-        with:
-          version: latest
-      - run: supabase start
-      - run: supabase db reset
-      - run: supabase test db
-      - run: supabase stop --no-backup

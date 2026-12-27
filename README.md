@@ -2,22 +2,38 @@
 
 **Hospital asset, custody, and inventory management.** Arabic-first, bilingual (Arabic/English), with web and iOS/Android clients.
 
-## Foundation status
-
-This repository contains the first implementation milestone: a pnpm monorepo, shared TypeScript domain and localization packages, a responsive Next.js workspace shell, an Expo mobile shell, and Supabase migrations for hospital identity/RLS and the first asset registry slice. Custody workflows, stock transactions, physical audit execution, QR label printing, reporting, notifications, and production deployment remain subsequent milestones.
-
 ## Stack
 
 - Web: Next.js App Router, React, TypeScript
 - Mobile: Expo / React Native, TypeScript
-- Backend: Supabase PostgreSQL, Auth, Storage, RLS
+- Database: Drizzle ORM with SQLite and PostgreSQL
 - Workspace: pnpm, Turborepo, Vitest, ESLint, Prettier
+
+## Database
+
+Drizzle ORM is the only database access layer.
+
+- Development defaults to SQLite at `./.data/mandab-dev.sqlite`.
+- Production defaults to PostgreSQL and requires `DATABASE_URL`.
+- Set `DATABASE_DIALECT=sqlite` to explicitly select SQLite in production.
+- Set `SQLITE_DATABASE_URL` to override the SQLite file path.
+
+Generate and apply migrations independently for each dialect:
+
+```bash
+pnpm db:generate:sqlite
+pnpm db:migrate:sqlite
+pnpm db:generate:postgres
+pnpm db:migrate:postgres
+```
+
+Keep the SQLite and PostgreSQL Drizzle schemas logically aligned. Do not apply migrations to an existing production database until schema parity, authorization, backup/restore, and data residency are verified.
 
 ## Requirements
 
 - Node.js 22+
 - pnpm 12.14.0 (`corepack enable`)
-- Docker + Supabase CLI for local database work
+- PostgreSQL 16+ when using the PostgreSQL dialect
 
 ## Quick start
 
@@ -40,25 +56,17 @@ pnpm lint
 pnpm typecheck
 pnpm test
 pnpm build
-```
+``
 
-## Supabase local development
-
-```bash
-supabase start
-supabase db reset
-supabase test db
-```
-
-The initial seed contains reference roles and permissions only. Do not seed real hospital, employee, patient, asset, or inventory data in development fixtures.
+CI provisions PostgreSQL and exercises Drizzle migration generation/application for both SQLite and PostgreSQL before running the test suite.
 
 ## Security
 
-- Never expose a Supabase service-role key to a browser or mobile client.
-- Client configuration accepts only the public URL and anon/publishable key.
-- Every hospital-owned record is scoped by `hospital_id` and protected by RLS.
+- Database drivers and credentials are server-side only; browser and mobile clients must call application APIs.
+- Every hospital-owned query must be scoped to the authenticated hospital.
+- Enforce permissions in server-side services for both dialects; do not rely on client-side checks.
 - QR labels must contain only opaque lookup identifiers.
-- See [RLS matrix](docs/security/rls-matrix.md) and [asset registration workflow](docs/workflows/asset-registration.md).
+- See [database strategy](docs/database/dual-dialect-strategy.md) and [asset registration workflow](docs/workflows/asset-registration.md).
 
 ## Repository conventions
 
