@@ -1,5 +1,4 @@
 import {
-  AnyPgColumn,
   bigint,
   boolean,
   check,
