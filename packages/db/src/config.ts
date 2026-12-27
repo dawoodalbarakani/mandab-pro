@@ -11,7 +11,9 @@ export type DatabaseEnvironment = {
   SQLITE_DATABASE_URL?: string;
 };
 
-export function resolveDatabaseConfig(env: DatabaseEnvironment = process.env): DatabaseConfig {
+export function resolveDatabaseConfig(
+  env: DatabaseEnvironment = process.env,
+): DatabaseConfig {
   const requestedDialect = env.DATABASE_DIALECT?.trim().toLowerCase();
   const dialect = requestedDialect || (env.NODE_ENV === 'production' ? 'postgresql' : 'sqlite');
 
