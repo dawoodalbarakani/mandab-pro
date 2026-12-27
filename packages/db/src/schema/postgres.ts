@@ -10,6 +10,7 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
@@ -42,7 +43,7 @@ export const assetCategories = pgTable(
   },
   (t) => [
     uniqueIndex('asset_categories_hospital_code_uq').on(t.hospitalId, t.code),
-    uniqueIndex('asset_categories_hospital_id_uq').on(t.hospitalId, t.id),
+    unique('asset_categories_hospital_id_uq').on(t.hospitalId, t.id),
   ],
 );
 
@@ -154,7 +155,7 @@ export const departments = pgTable(
   },
   (t) => [
     uniqueIndex('departments_hospital_code_uq').on(t.hospitalId, t.code),
-    uniqueIndex('departments_hospital_id_uq').on(t.hospitalId, t.id),
+    unique('departments_hospital_id_uq').on(t.hospitalId, t.id),
   ],
 );
 
@@ -186,7 +187,7 @@ export const locations = pgTable(
     }),
 
     uniqueIndex('locations_hospital_code_uq').on(t.hospitalId, t.code),
-    uniqueIndex('locations_hospital_id_uq').on(t.hospitalId, t.id),
+    unique('locations_hospital_id_uq').on(t.hospitalId, t.id),
     check(
       'locations_type_check',
       sql`location_type in ('building','floor','room','store','other')`,
@@ -233,7 +234,7 @@ export const assets = pgTable(
       foreignColumns: [locations.hospitalId, locations.id],
     }),
     uniqueIndex('assets_hospital_asset_tag_uq').on(t.hospitalId, t.assetTag),
-    uniqueIndex('assets_hospital_id_uq').on(t.hospitalId, t.id),
+    unique('assets_hospital_id_uq').on(t.hospitalId, t.id),
     uniqueIndex('assets_qr_lookup_id_uq').on(t.qrLookupId),
     check('assets_condition_check', sql`condition in ('new','good','fair','poor','unusable')`),
     check(
@@ -325,7 +326,7 @@ export const itemCategories = pgTable(
   },
   (t) => [
     uniqueIndex('item_categories_hospital_code_uq').on(t.hospitalId, t.code),
-    uniqueIndex('item_categories_hospital_id_uq').on(t.hospitalId, t.id),
+    unique('item_categories_hospital_id_uq').on(t.hospitalId, t.id),
   ],
 );
 
@@ -356,7 +357,7 @@ export const stockItems = pgTable(
       foreignColumns: [itemCategories.hospitalId, itemCategories.id],
     }),
     uniqueIndex('stock_items_hospital_sku_uq').on(t.hospitalId, t.sku),
-    uniqueIndex('stock_items_hospital_id_uq').on(t.hospitalId, t.id),
+    unique('stock_items_hospital_id_uq').on(t.hospitalId, t.id),
     index('stock_items_hospital_category_idx').on(t.hospitalId, t.categoryId),
     check('stock_items_reorder_nonnegative', sql`reorder_level_milli >= 0`),
   ],
@@ -382,7 +383,7 @@ export const warehouses = pgTable(
       foreignColumns: [locations.hospitalId, locations.id],
     }),
     uniqueIndex('warehouses_hospital_code_uq').on(t.hospitalId, t.code),
-    uniqueIndex('warehouses_hospital_id_uq').on(t.hospitalId, t.id),
+    unique('warehouses_hospital_id_uq').on(t.hospitalId, t.id),
   ],
 );
 
@@ -416,8 +417,8 @@ export const storageLocations = pgTable(
       t.warehouseId,
       t.code,
     ),
-    uniqueIndex('storage_locations_hospital_warehouse_id_uq').on(t.hospitalId, t.warehouseId, t.id),
-    uniqueIndex('storage_locations_hospital_id_uq').on(t.hospitalId, t.id),
+    unique('storage_locations_hospital_warehouse_id_uq').on(t.hospitalId, t.warehouseId, t.id),
+    unique('storage_locations_hospital_id_uq').on(t.hospitalId, t.id),
     check(
       'storage_locations_type_check',
       sql`location_type in ('store','room','shelf','bin','other')`,
@@ -443,7 +444,7 @@ export const stockBatches = pgTable(
       foreignColumns: [stockItems.hospitalId, stockItems.id],
     }),
     uniqueIndex('stock_batches_hospital_item_batch_uq').on(t.hospitalId, t.itemId, t.batchNumber),
-    uniqueIndex('stock_batches_hospital_item_id_uq').on(t.hospitalId, t.itemId, t.id),
+    unique('stock_batches_hospital_item_id_uq').on(t.hospitalId, t.itemId, t.id),
     check(
       'stock_batches_date_check',
       sql`manufactured_on is null or expires_on is null or expires_on >= manufactured_on`,
@@ -509,7 +510,7 @@ export const stockMovements = pgTable(
   },
   (t) => [
     uniqueIndex('stock_movements_hospital_idempotency_uq').on(t.hospitalId, t.idempotencyKey),
-    uniqueIndex('stock_movements_hospital_id_uq').on(t.hospitalId, t.id),
+    unique('stock_movements_hospital_id_uq').on(t.hospitalId, t.id),
     foreignKey({
       columns: [t.hospitalId, t.sourceLocationId],
       foreignColumns: [storageLocations.hospitalId, storageLocations.id],
@@ -629,7 +630,7 @@ export const auditSessions = pgTable(
         storageLocations.id,
       ],
     }),
-    uniqueIndex('audit_sessions_hospital_id_uq').on(t.hospitalId, t.id),
+    unique('audit_sessions_hospital_id_uq').on(t.hospitalId, t.id),
     index('audit_sessions_warehouse_status_idx').on(
       t.hospitalId,
       t.warehouseId,
@@ -691,7 +692,7 @@ export const auditCountLines = pgTable(
       columns: [t.hospitalId, t.observedLocationId],
       foreignColumns: [storageLocations.hospitalId, storageLocations.id],
     }),
-    uniqueIndex('audit_count_lines_hospital_id_uq').on(t.hospitalId, t.id),
+    unique('audit_count_lines_hospital_id_uq').on(t.hospitalId, t.id),
     uniqueIndex('audit_count_lines_session_item_no_batch_uq')
       .on(t.hospitalId, t.sessionId, t.itemId)
       .where(sql`batch_id is null`),
