@@ -1,3 +1,4 @@
+// Database connection configuration.
 export type DatabaseDialect = 'sqlite' | 'postgresql';
 
 export type DatabaseConfig =
