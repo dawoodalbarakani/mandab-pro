@@ -36,7 +36,7 @@ jobs:
       - name: Commit generated migrations
         run: |
           if [ -z "$(git status --porcelain packages/db/drizzle/sqlite packages/db/drizzle/postgres)" ]; then
-            echo "PostgreSQL migration history is already up to date."
+            echo "Both migration histories are already up to date."
             exit 0
           fi
           git config user.name "github-actions[bot]"
