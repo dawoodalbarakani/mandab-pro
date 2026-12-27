@@ -183,7 +183,7 @@ An audit discrepancy does not directly rewrite stock or asset history. It enters
 
 ## 9. Security, privacy, and auditability
 
-- Enforce authorization in database RLS and server-side business operations; client-side route guards are supplementary only.
+- Enforce authorization in server-side service/repository operations for both dialects; PostgreSQL row-level security may be added as defense in depth. Client-side route guards are supplementary only.
 - Deny access by default. Test cross-department and cross-warehouse access boundaries.
 - Use least-privilege roles and scoped permissions.
 - Validate all inputs on the server; never trust client-calculated stock balances or permission claims.
@@ -219,7 +219,7 @@ An audit discrepancy does not directly rewrite stock or asset history. It enters
 ## 12. Testing strategy
 
 - Unit tests: validation, permission mapping, identifier rules, and domain calculations.
-- Database tests: RLS isolation, foreign keys, uniqueness, transaction rollback, stock balance integrity, and append-only history.
+- Database tests: tenant isolation, foreign keys, uniqueness, transaction rollback, stock balance integrity, and append-only history.
 - Integration tests: asset registration, custody handover/acknowledgment, stock movement, and audit reconciliation.
 - Client tests: Arabic/English switching, RTL/LTR layout behavior, route authorization, and mobile scanning fallback.
 - End-to-end acceptance tests: representative workflows for administrator, asset manager, warehouse manager, custodian, and auditor.
@@ -230,7 +230,7 @@ An audit discrepancy does not directly rewrite stock or asset history. It enters
 The implementation plan will be written only after approval of this design. The intended sequence is:
 
 1. Monorepo foundation, local development setup, CI checks, and dual-dialect Drizzle migration baseline.
-2. Authentication, profiles, hospital structure, role/permission model, and RLS.
+2. Authentication, profiles, hospital structure, role/permission model, and server-side authorization.
 3. Shared localization and application shells for web and mobile.
 4. Asset registry, labels, and asset event history.
 5. Custody lifecycle and acknowledgments.
@@ -271,4 +271,4 @@ These points do not block the proposed architecture, but must be confirmed or tr
 
 ## 16. Design review notes
 
-This design was reviewed against the repository's initial requirements. A separate builder subagent was not available in the current execution environment, so this is a documented self-review rather than an independent builder review. The main risk areas are authorization/RLS scope, transactional stock integrity, custody acknowledgment states, and audit reconciliation; each is explicitly included in the design and must have automated tests in the implementation plan.
+This design was reviewed against the repository's initial requirements. A separate builder subagent was not available in the current execution environment, so this is a documented self-review rather than an independent builder review. The main risk areas are service-layer authorization scope, transactional stock integrity, custody acknowledgment states, and audit reconciliation; each is explicitly included in the design and must have automated tests in the implementation plan.
