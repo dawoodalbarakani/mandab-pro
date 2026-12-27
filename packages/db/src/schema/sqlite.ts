@@ -294,7 +294,7 @@ export const storageLocations = sqliteTable(
     id: id(),
     hospitalId: text('hospital_id').notNull(),
     warehouseId: text('warehouse_id').notNull(),
-    parentId: text('parent_id').references((): AnySQLiteColumn => storageLocations.id),
+    parentId: text('parent_id'),
     code: text('code').notNull(),
     nameAr: text('name_ar').notNull(),
     nameEn: text('name_en').notNull(),
@@ -304,6 +304,11 @@ export const storageLocations = sqliteTable(
   },
   (t) => [
     foreignKey({ columns: [t.hospitalId, t.warehouseId], foreignColumns: [warehouses.hospitalId, warehouses.id] }),
+    foreignKey({
+      name: 'storage_locations_hospital_warehouse_parent_fk',
+      columns: [t.hospitalId, t.warehouseId, t.parentId],
+      foreignColumns: [t.hospitalId, t.warehouseId, t.id],
+    }),
 
     uniqueIndex('storage_locations_hospital_warehouse_code_uq').on(t.hospitalId, t.warehouseId, t.code),
     uniqueIndex('storage_locations_hospital_warehouse_id_uq').on(t.hospitalId, t.warehouseId, t.id),
