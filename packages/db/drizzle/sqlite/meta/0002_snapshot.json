@@ -1,0 +1,3342 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "fb4b201c-6fa7-4a7f-a0ae-5d8d3eb82353",
+  "prevId": "f37cd6ef-4735-4672-b39c-a5a4b99dc1fa",
+  "tables": {
+    "asset_categories": {
+      "name": "asset_categories",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name_ar": {
+          "name": "name_ar",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name_en": {
+          "name": "name_en",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        }
+      },
+      "indexes": {
+        "asset_categories_hospital_code_uq": {
+          "name": "asset_categories_hospital_code_uq",
+          "columns": [
+            "hospital_id",
+            "code"
+          ],
+          "isUnique": true
+        },
+        "asset_categories_hospital_id_uq": {
+          "name": "asset_categories_hospital_id_uq",
+          "columns": [
+            "hospital_id",
+            "id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "asset_categories_hospital_id_hospitals_id_fk": {
+          "name": "asset_categories_hospital_id_hospitals_id_fk",
+          "tableFrom": "asset_categories",
+          "tableTo": "hospitals",
+          "columnsFrom": [
+            "hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "asset_events": {
+      "name": "asset_events",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "asset_id": {
+          "name": "asset_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "event_type": {
+          "name": "event_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "event_data": {
+          "name": "event_data",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'{}'"
+        },
+        "actor_id": {
+          "name": "actor_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "asset_events_asset_created_idx": {
+          "name": "asset_events_asset_created_idx",
+          "columns": [
+            "asset_id",
+            "created_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "asset_events_actor_id_profiles_id_fk": {
+          "name": "asset_events_actor_id_profiles_id_fk",
+          "tableFrom": "asset_events",
+          "tableTo": "profiles",
+          "columnsFrom": [
+            "actor_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "asset_events_hospital_id_asset_id_assets_hospital_id_id_fk": {
+          "name": "asset_events_hospital_id_asset_id_assets_hospital_id_id_fk",
+          "tableFrom": "asset_events",
+          "tableTo": "assets",
+          "columnsFrom": [
+            "hospital_id",
+            "asset_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "asset_events_type_check": {
+          "name": "asset_events_type_check",
+          "value": "event_type in ('created','updated','status_changed','location_changed','condition_changed','custody_requested','custody_acknowledged','custody_returned','custody_cancelled')"
+        }
+      }
+    },
+    "assets": {
+      "name": "assets",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "asset_tag": {
+          "name": "asset_tag",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "category_id": {
+          "name": "category_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "manufacturer": {
+          "name": "manufacturer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "serial_number": {
+          "name": "serial_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "acquisition_date": {
+          "name": "acquisition_date",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "acquisition_cost_cents": {
+          "name": "acquisition_cost_cents",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "condition": {
+          "name": "condition",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "location_id": {
+          "name": "location_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "qr_lookup_id": {
+          "name": "qr_lookup_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "current_custodian_user_id": {
+          "name": "current_custodian_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "assets_hospital_asset_tag_uq": {
+          "name": "assets_hospital_asset_tag_uq",
+          "columns": [
+            "hospital_id",
+            "asset_tag"
+          ],
+          "isUnique": true
+        },
+        "assets_hospital_id_uq": {
+          "name": "assets_hospital_id_uq",
+          "columns": [
+            "hospital_id",
+            "id"
+          ],
+          "isUnique": true
+        },
+        "assets_qr_lookup_id_uq": {
+          "name": "assets_qr_lookup_id_uq",
+          "columns": [
+            "qr_lookup_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "assets_hospital_id_hospitals_id_fk": {
+          "name": "assets_hospital_id_hospitals_id_fk",
+          "tableFrom": "assets",
+          "tableTo": "hospitals",
+          "columnsFrom": [
+            "hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "assets_created_by_profiles_id_fk": {
+          "name": "assets_created_by_profiles_id_fk",
+          "tableFrom": "assets",
+          "tableTo": "profiles",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "assets_updated_by_profiles_id_fk": {
+          "name": "assets_updated_by_profiles_id_fk",
+          "tableFrom": "assets",
+          "tableTo": "profiles",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "assets_current_custodian_user_id_profiles_id_fk": {
+          "name": "assets_current_custodian_user_id_profiles_id_fk",
+          "tableFrom": "assets",
+          "tableTo": "profiles",
+          "columnsFrom": [
+            "current_custodian_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "assets_hospital_id_category_id_asset_categories_hospital_id_id_fk": {
+          "name": "assets_hospital_id_category_id_asset_categories_hospital_id_id_fk",
+          "tableFrom": "assets",
+          "tableTo": "asset_categories",
+          "columnsFrom": [
+            "hospital_id",
+            "category_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assets_hospital_id_location_id_locations_hospital_id_id_fk": {
+          "name": "assets_hospital_id_location_id_locations_hospital_id_id_fk",
+          "tableFrom": "assets",
+          "tableTo": "locations",
+          "columnsFrom": [
+            "hospital_id",
+            "location_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "assets_condition_check": {
+          "name": "assets_condition_check",
+          "value": "condition in ('new','good','fair','poor','unusable')"
+        },
+        "assets_status_check": {
+          "name": "assets_status_check",
+          "value": "status in ('active','in_storage','under_maintenance','retired','disposed')"
+        }
+      }
+    },
+    "audit_count_lines": {
+      "name": "audit_count_lines",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "session_id": {
+          "name": "session_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "batch_id": {
+          "name": "batch_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "expected_location_id": {
+          "name": "expected_location_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expected_quantity_milli": {
+          "name": "expected_quantity_milli",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "counted_quantity_milli": {
+          "name": "counted_quantity_milli",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "observed_location_id": {
+          "name": "observed_location_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "scanned_identifier": {
+          "name": "scanned_identifier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "notes": {
+          "name": "notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "counted_by": {
+          "name": "counted_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "counted_at": {
+          "name": "counted_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "audit_count_lines_hospital_id_uq": {
+          "name": "audit_count_lines_hospital_id_uq",
+          "columns": [
+            "hospital_id",
+            "id"
+          ],
+          "isUnique": true
+        },
+        "audit_count_lines_session_item_no_batch_uq": {
+          "name": "audit_count_lines_session_item_no_batch_uq",
+          "columns": [
+            "hospital_id",
+            "session_id",
+            "item_id"
+          ],
+          "isUnique": true,
+          "where": "batch_id is null"
+        },
+        "audit_count_lines_session_item_batch_uq": {
+          "name": "audit_count_lines_session_item_batch_uq",
+          "columns": [
+            "hospital_id",
+            "session_id",
+            "item_id",
+            "batch_id"
+          ],
+          "isUnique": true,
+          "where": "batch_id is not null"
+        },
+        "audit_count_lines_session_idx": {
+          "name": "audit_count_lines_session_idx",
+          "columns": [
+            "hospital_id",
+            "session_id",
+            "item_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "audit_count_lines_counted_by_profiles_id_fk": {
+          "name": "audit_count_lines_counted_by_profiles_id_fk",
+          "tableFrom": "audit_count_lines",
+          "tableTo": "profiles",
+          "columnsFrom": [
+            "counted_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "audit_count_lines_hospital_id_session_id_audit_sessions_hospital_id_id_fk": {
+          "name": "audit_count_lines_hospital_id_session_id_audit_sessions_hospital_id_id_fk",
+          "tableFrom": "audit_count_lines",
+          "tableTo": "audit_sessions",
+          "columnsFrom": [
+            "hospital_id",
+            "session_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "audit_count_lines_hospital_id_item_id_stock_items_hospital_id_id_fk": {
+          "name": "audit_count_lines_hospital_id_item_id_stock_items_hospital_id_id_fk",
+          "tableFrom": "audit_count_lines",
+          "tableTo": "stock_items",
+          "columnsFrom": [
+            "hospital_id",
+            "item_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "audit_count_lines_hospital_id_item_id_batch_id_stock_batches_hospital_id_item_id_id_fk": {
+          "name": "audit_count_lines_hospital_id_item_id_batch_id_stock_batches_hospital_id_item_id_id_fk",
+          "tableFrom": "audit_count_lines",
+          "tableTo": "stock_batches",
+          "columnsFrom": [
+            "hospital_id",
+            "item_id",
+            "batch_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "item_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "audit_count_lines_hospital_id_expected_location_id_storage_locations_hospital_id_id_fk": {
+          "name": "audit_count_lines_hospital_id_expected_location_id_storage_locations_hospital_id_id_fk",
+          "tableFrom": "audit_count_lines",
+          "tableTo": "storage_locations",
+          "columnsFrom": [
+            "hospital_id",
+            "expected_location_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "audit_count_lines_hospital_id_observed_location_id_storage_locations_hospital_id_id_fk": {
+          "name": "audit_count_lines_hospital_id_observed_location_id_storage_locations_hospital_id_id_fk",
+          "tableFrom": "audit_count_lines",
+          "tableTo": "storage_locations",
+          "columnsFrom": [
+            "hospital_id",
+            "observed_location_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "audit_count_lines_quantity_check": {
+          "name": "audit_count_lines_quantity_check",
+          "value": "expected_quantity_milli >= 0 and (counted_quantity_milli is null or counted_quantity_milli >= 0)"
+        },
+        "audit_count_lines_counted_by_check": {
+          "name": "audit_count_lines_counted_by_check",
+          "value": "(counted_quantity_milli is null and counted_by is null and counted_at is null) or (counted_quantity_milli is not null and counted_by is not null and counted_at is not null)"
+        },
+        "audit_count_lines_notes_check": {
+          "name": "audit_count_lines_notes_check",
+          "value": "notes is null or length(notes) <= 500"
+        }
+      }
+    },
+    "audit_dispositions": {
+      "name": "audit_dispositions",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "session_id": {
+          "name": "session_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "line_id": {
+          "name": "line_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "decision": {
+          "name": "decision",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "approved_by": {
+          "name": "approved_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "approved_at": {
+          "name": "approved_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "quantity_movement_id": {
+          "name": "quantity_movement_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "location_movement_id": {
+          "name": "location_movement_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "audit_dispositions_hospital_line_uq": {
+          "name": "audit_dispositions_hospital_line_uq",
+          "columns": [
+            "hospital_id",
+            "line_id"
+          ],
+          "isUnique": true
+        },
+        "audit_dispositions_session_idx": {
+          "name": "audit_dispositions_session_idx",
+          "columns": [
+            "hospital_id",
+            "session_id",
+            "approved_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "audit_dispositions_approved_by_profiles_id_fk": {
+          "name": "audit_dispositions_approved_by_profiles_id_fk",
+          "tableFrom": "audit_dispositions",
+          "tableTo": "profiles",
+          "columnsFrom": [
+            "approved_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "audit_dispositions_hospital_id_session_id_audit_sessions_hospital_id_id_fk": {
+          "name": "audit_dispositions_hospital_id_session_id_audit_sessions_hospital_id_id_fk",
+          "tableFrom": "audit_dispositions",
+          "tableTo": "audit_sessions",
+          "columnsFrom": [
+            "hospital_id",
+            "session_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "audit_dispositions_hospital_id_line_id_audit_count_lines_hospital_id_id_fk": {
+          "name": "audit_dispositions_hospital_id_line_id_audit_count_lines_hospital_id_id_fk",
+          "tableFrom": "audit_dispositions",
+          "tableTo": "audit_count_lines",
+          "columnsFrom": [
+            "hospital_id",
+            "line_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "audit_dispositions_hospital_id_quantity_movement_id_stock_movements_hospital_id_id_fk": {
+          "name": "audit_dispositions_hospital_id_quantity_movement_id_stock_movements_hospital_id_id_fk",
+          "tableFrom": "audit_dispositions",
+          "tableTo": "stock_movements",
+          "columnsFrom": [
+            "hospital_id",
+            "quantity_movement_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "audit_dispositions_hospital_id_location_movement_id_stock_movements_hospital_id_id_fk": {
+          "name": "audit_dispositions_hospital_id_location_movement_id_stock_movements_hospital_id_id_fk",
+          "tableFrom": "audit_dispositions",
+          "tableTo": "stock_movements",
+          "columnsFrom": [
+            "hospital_id",
+            "location_movement_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "audit_dispositions_decision_check": {
+          "name": "audit_dispositions_decision_check",
+          "value": "decision in ('accept','reconcile','investigate')"
+        },
+        "audit_dispositions_reason_check": {
+          "name": "audit_dispositions_reason_check",
+          "value": "length(trim(reason)) between 1 and 500"
+        }
+      }
+    },
+    "audit_sessions": {
+      "name": "audit_sessions",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "warehouse_id": {
+          "name": "warehouse_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "storage_location_id": {
+          "name": "storage_location_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'open'"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "opened_at": {
+          "name": "opened_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "submitted_by": {
+          "name": "submitted_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "submitted_at": {
+          "name": "submitted_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "completed_by": {
+          "name": "completed_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "completed_at": {
+          "name": "completed_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "audit_sessions_hospital_id_uq": {
+          "name": "audit_sessions_hospital_id_uq",
+          "columns": [
+            "hospital_id",
+            "id"
+          ],
+          "isUnique": true
+        },
+        "audit_sessions_warehouse_status_idx": {
+          "name": "audit_sessions_warehouse_status_idx",
+          "columns": [
+            "hospital_id",
+            "warehouse_id",
+            "status",
+            "created_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "audit_sessions_created_by_profiles_id_fk": {
+          "name": "audit_sessions_created_by_profiles_id_fk",
+          "tableFrom": "audit_sessions",
+          "tableTo": "profiles",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "audit_sessions_submitted_by_profiles_id_fk": {
+          "name": "audit_sessions_submitted_by_profiles_id_fk",
+          "tableFrom": "audit_sessions",
+          "tableTo": "profiles",
+          "columnsFrom": [
+            "submitted_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "audit_sessions_completed_by_profiles_id_fk": {
+          "name": "audit_sessions_completed_by_profiles_id_fk",
+          "tableFrom": "audit_sessions",
+          "tableTo": "profiles",
+          "columnsFrom": [
+            "completed_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "audit_sessions_hospital_id_warehouse_id_warehouses_hospital_id_id_fk": {
+          "name": "audit_sessions_hospital_id_warehouse_id_warehouses_hospital_id_id_fk",
+          "tableFrom": "audit_sessions",
+          "tableTo": "warehouses",
+          "columnsFrom": [
+            "hospital_id",
+            "warehouse_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "audit_sessions_hospital_id_warehouse_id_storage_location_id_storage_locations_hospital_id_warehouse_id_id_fk": {
+          "name": "audit_sessions_hospital_id_warehouse_id_storage_location_id_storage_locations_hospital_id_warehouse_id_id_fk",
+          "tableFrom": "audit_sessions",
+          "tableTo": "storage_locations",
+          "columnsFrom": [
+            "hospital_id",
+            "warehouse_id",
+            "storage_location_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "warehouse_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "audit_sessions_status_check": {
+          "name": "audit_sessions_status_check",
+          "value": "status in ('open','submitted','completed','cancelled')"
+        },
+        "audit_sessions_title_check": {
+          "name": "audit_sessions_title_check",
+          "value": "length(trim(title)) between 1 and 160"
+        },
+        "audit_sessions_submitted_check": {
+          "name": "audit_sessions_submitted_check",
+          "value": "(status in ('submitted','completed')) = (submitted_at is not null)"
+        },
+        "audit_sessions_completed_check": {
+          "name": "audit_sessions_completed_check",
+          "value": "(status = 'completed') = (completed_at is not null)"
+        }
+      }
+    },
+    "custody_assignments": {
+      "name": "custody_assignments",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "asset_id": {
+          "name": "asset_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "recipient_user_id": {
+          "name": "recipient_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "recipient_department_id": {
+          "name": "recipient_department_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'pending_acknowledgment'"
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "issued_by": {
+          "name": "issued_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "issued_at": {
+          "name": "issued_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "acknowledged_by": {
+          "name": "acknowledged_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "acknowledged_at": {
+          "name": "acknowledged_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "returned_by": {
+          "name": "returned_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "returned_at": {
+          "name": "returned_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "return_reason": {
+          "name": "return_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "cancelled_by": {
+          "name": "cancelled_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "cancelled_at": {
+          "name": "cancelled_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "cancel_reason": {
+          "name": "cancel_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "custody_one_pending_per_asset": {
+          "name": "custody_one_pending_per_asset",
+          "columns": [
+            "hospital_id",
+            "asset_id"
+          ],
+          "isUnique": true,
+          "where": "status = 'pending_acknowledgment'"
+        },
+        "custody_one_active_per_asset": {
+          "name": "custody_one_active_per_asset",
+          "columns": [
+            "hospital_id",
+            "asset_id"
+          ],
+          "isUnique": true,
+          "where": "status = 'active'"
+        },
+        "custody_recipient_status_idx": {
+          "name": "custody_recipient_status_idx",
+          "columns": [
+            "hospital_id",
+            "recipient_user_id",
+            "status",
+            "created_at"
+          ],
+          "isUnique": false
+        },
+        "custody_asset_history_idx": {
+          "name": "custody_asset_history_idx",
+          "columns": [
+            "hospital_id",
+            "asset_id",
+            "created_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "custody_assignments_hospital_id_hospitals_id_fk": {
+          "name": "custody_assignments_hospital_id_hospitals_id_fk",
+          "tableFrom": "custody_assignments",
+          "tableTo": "hospitals",
+          "columnsFrom": [
+            "hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "custody_assignments_recipient_user_id_profiles_id_fk": {
+          "name": "custody_assignments_recipient_user_id_profiles_id_fk",
+          "tableFrom": "custody_assignments",
+          "tableTo": "profiles",
+          "columnsFrom": [
+            "recipient_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "custody_assignments_issued_by_profiles_id_fk": {
+          "name": "custody_assignments_issued_by_profiles_id_fk",
+          "tableFrom": "custody_assignments",
+          "tableTo": "profiles",
+          "columnsFrom": [
+            "issued_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "custody_assignments_acknowledged_by_profiles_id_fk": {
+          "name": "custody_assignments_acknowledged_by_profiles_id_fk",
+          "tableFrom": "custody_assignments",
+          "tableTo": "profiles",
+          "columnsFrom": [
+            "acknowledged_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "custody_assignments_returned_by_profiles_id_fk": {
+          "name": "custody_assignments_returned_by_profiles_id_fk",
+          "tableFrom": "custody_assignments",
+          "tableTo": "profiles",
+          "columnsFrom": [
+            "returned_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "custody_assignments_cancelled_by_profiles_id_fk": {
+          "name": "custody_assignments_cancelled_by_profiles_id_fk",
+          "tableFrom": "custody_assignments",
+          "tableTo": "profiles",
+          "columnsFrom": [
+            "cancelled_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "custody_assignments_hospital_id_asset_id_assets_hospital_id_id_fk": {
+          "name": "custody_assignments_hospital_id_asset_id_assets_hospital_id_id_fk",
+          "tableFrom": "custody_assignments",
+          "tableTo": "assets",
+          "columnsFrom": [
+            "hospital_id",
+            "asset_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "custody_assignments_hospital_id_recipient_department_id_departments_hospital_id_id_fk": {
+          "name": "custody_assignments_hospital_id_recipient_department_id_departments_hospital_id_id_fk",
+          "tableFrom": "custody_assignments",
+          "tableTo": "departments",
+          "columnsFrom": [
+            "hospital_id",
+            "recipient_department_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "custody_status_check": {
+          "name": "custody_status_check",
+          "value": "status in ('pending_acknowledgment','active','superseded','returned','cancelled')"
+        },
+        "custody_reason_check": {
+          "name": "custody_reason_check",
+          "value": "length(trim(reason)) between 1 and 500"
+        },
+        "custody_acknowledgment_state_check": {
+          "name": "custody_acknowledgment_state_check",
+          "value": "(status in ('pending_acknowledgment','cancelled') and acknowledged_by is null and acknowledged_at is null) or (status in ('active','superseded','returned') and acknowledged_by is not null and acknowledged_at is not null)"
+        },
+        "custody_returned_at_check": {
+          "name": "custody_returned_at_check",
+          "value": "(status = 'returned') = (returned_at is not null)"
+        },
+        "custody_return_reason_check": {
+          "name": "custody_return_reason_check",
+          "value": "(status = 'returned') = (return_reason is not null)"
+        },
+        "custody_cancelled_at_check": {
+          "name": "custody_cancelled_at_check",
+          "value": "(status = 'cancelled') = (cancelled_at is not null)"
+        },
+        "custody_cancel_reason_check": {
+          "name": "custody_cancel_reason_check",
+          "value": "(status = 'cancelled') = (cancel_reason is not null)"
+        }
+      }
+    },
+    "departments": {
+      "name": "departments",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name_ar": {
+          "name": "name_ar",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name_en": {
+          "name": "name_en",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "departments_hospital_code_uq": {
+          "name": "departments_hospital_code_uq",
+          "columns": [
+            "hospital_id",
+            "code"
+          ],
+          "isUnique": true
+        },
+        "departments_hospital_id_uq": {
+          "name": "departments_hospital_id_uq",
+          "columns": [
+            "hospital_id",
+            "id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "departments_hospital_id_hospitals_id_fk": {
+          "name": "departments_hospital_id_hospitals_id_fk",
+          "tableFrom": "departments",
+          "tableTo": "hospitals",
+          "columnsFrom": [
+            "hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "hospitals": {
+      "name": "hospitals",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name_ar": {
+          "name": "name_ar",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name_en": {
+          "name": "name_en",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "hospitals_code_unique": {
+          "name": "hospitals_code_unique",
+          "columns": [
+            "code"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "item_categories": {
+      "name": "item_categories",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name_ar": {
+          "name": "name_ar",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name_en": {
+          "name": "name_en",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "item_categories_hospital_code_uq": {
+          "name": "item_categories_hospital_code_uq",
+          "columns": [
+            "hospital_id",
+            "code"
+          ],
+          "isUnique": true
+        },
+        "item_categories_hospital_id_uq": {
+          "name": "item_categories_hospital_id_uq",
+          "columns": [
+            "hospital_id",
+            "id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "item_categories_hospital_id_hospitals_id_fk": {
+          "name": "item_categories_hospital_id_hospitals_id_fk",
+          "tableFrom": "item_categories",
+          "tableTo": "hospitals",
+          "columnsFrom": [
+            "hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "locations": {
+      "name": "locations",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "department_id": {
+          "name": "department_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "parent_id": {
+          "name": "parent_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name_ar": {
+          "name": "name_ar",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name_en": {
+          "name": "name_en",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "location_type": {
+          "name": "location_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "locations_hospital_code_uq": {
+          "name": "locations_hospital_code_uq",
+          "columns": [
+            "hospital_id",
+            "code"
+          ],
+          "isUnique": true
+        },
+        "locations_hospital_id_uq": {
+          "name": "locations_hospital_id_uq",
+          "columns": [
+            "hospital_id",
+            "id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "locations_hospital_id_hospitals_id_fk": {
+          "name": "locations_hospital_id_hospitals_id_fk",
+          "tableFrom": "locations",
+          "tableTo": "hospitals",
+          "columnsFrom": [
+            "hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "locations_hospital_id_department_id_departments_hospital_id_id_fk": {
+          "name": "locations_hospital_id_department_id_departments_hospital_id_id_fk",
+          "tableFrom": "locations",
+          "tableTo": "departments",
+          "columnsFrom": [
+            "hospital_id",
+            "department_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "locations_hospital_parent_fk": {
+          "name": "locations_hospital_parent_fk",
+          "tableFrom": "locations",
+          "tableTo": "locations",
+          "columnsFrom": [
+            "hospital_id",
+            "parent_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "locations_type_check": {
+          "name": "locations_type_check",
+          "value": "location_type in ('building','floor','room','store','other')"
+        }
+      }
+    },
+    "permissions": {
+      "name": "permissions",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "permissions_code_unique": {
+          "name": "permissions_code_unique",
+          "columns": [
+            "code"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "profiles": {
+      "name": "profiles",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "display_name": {
+          "name": "display_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "preferred_locale": {
+          "name": "preferred_locale",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'ar'"
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "role_permissions": {
+      "name": "role_permissions",
+      "columns": {
+        "role_id": {
+          "name": "role_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "permission_id": {
+          "name": "permission_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "role_permissions_role_permission_uq": {
+          "name": "role_permissions_role_permission_uq",
+          "columns": [
+            "role_id",
+            "permission_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "role_permissions_role_id_roles_id_fk": {
+          "name": "role_permissions_role_id_roles_id_fk",
+          "tableFrom": "role_permissions",
+          "tableTo": "roles",
+          "columnsFrom": [
+            "role_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "role_permissions_permission_id_permissions_id_fk": {
+          "name": "role_permissions_permission_id_permissions_id_fk",
+          "tableFrom": "role_permissions",
+          "tableTo": "permissions",
+          "columnsFrom": [
+            "permission_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "roles": {
+      "name": "roles",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name_ar": {
+          "name": "name_ar",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name_en": {
+          "name": "name_en",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "is_system": {
+          "name": "is_system",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        }
+      },
+      "indexes": {
+        "roles_code_unique": {
+          "name": "roles_code_unique",
+          "columns": [
+            "code"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "stock_balances": {
+      "name": "stock_balances",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "storage_location_id": {
+          "name": "storage_location_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "batch_id": {
+          "name": "batch_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "quantity_milli": {
+          "name": "quantity_milli",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "stock_balances_no_batch_uq": {
+          "name": "stock_balances_no_batch_uq",
+          "columns": [
+            "hospital_id",
+            "item_id",
+            "storage_location_id"
+          ],
+          "isUnique": true,
+          "where": "batch_id is null"
+        },
+        "stock_balances_with_batch_uq": {
+          "name": "stock_balances_with_batch_uq",
+          "columns": [
+            "hospital_id",
+            "item_id",
+            "storage_location_id",
+            "batch_id"
+          ],
+          "isUnique": true,
+          "where": "batch_id is not null"
+        },
+        "stock_balances_item_location_idx": {
+          "name": "stock_balances_item_location_idx",
+          "columns": [
+            "hospital_id",
+            "item_id",
+            "storage_location_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "stock_balances_hospital_id_item_id_stock_items_hospital_id_id_fk": {
+          "name": "stock_balances_hospital_id_item_id_stock_items_hospital_id_id_fk",
+          "tableFrom": "stock_balances",
+          "tableTo": "stock_items",
+          "columnsFrom": [
+            "hospital_id",
+            "item_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "stock_balances_hospital_id_storage_location_id_storage_locations_hospital_id_id_fk": {
+          "name": "stock_balances_hospital_id_storage_location_id_storage_locations_hospital_id_id_fk",
+          "tableFrom": "stock_balances",
+          "tableTo": "storage_locations",
+          "columnsFrom": [
+            "hospital_id",
+            "storage_location_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "stock_balances_hospital_id_item_id_batch_id_stock_batches_hospital_id_item_id_id_fk": {
+          "name": "stock_balances_hospital_id_item_id_batch_id_stock_batches_hospital_id_item_id_id_fk",
+          "tableFrom": "stock_balances",
+          "tableTo": "stock_batches",
+          "columnsFrom": [
+            "hospital_id",
+            "item_id",
+            "batch_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "item_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "stock_balances_nonnegative": {
+          "name": "stock_balances_nonnegative",
+          "value": "quantity_milli >= 0"
+        }
+      }
+    },
+    "stock_batches": {
+      "name": "stock_batches",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "batch_number": {
+          "name": "batch_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "manufactured_on": {
+          "name": "manufactured_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "expires_on": {
+          "name": "expires_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "stock_batches_hospital_item_batch_uq": {
+          "name": "stock_batches_hospital_item_batch_uq",
+          "columns": [
+            "hospital_id",
+            "item_id",
+            "batch_number"
+          ],
+          "isUnique": true
+        },
+        "stock_batches_hospital_item_id_uq": {
+          "name": "stock_batches_hospital_item_id_uq",
+          "columns": [
+            "hospital_id",
+            "item_id",
+            "id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "stock_batches_hospital_id_item_id_stock_items_hospital_id_id_fk": {
+          "name": "stock_batches_hospital_id_item_id_stock_items_hospital_id_id_fk",
+          "tableFrom": "stock_batches",
+          "tableTo": "stock_items",
+          "columnsFrom": [
+            "hospital_id",
+            "item_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "stock_batches_date_check": {
+          "name": "stock_batches_date_check",
+          "value": "manufactured_on is null or expires_on is null or expires_on >= manufactured_on"
+        }
+      }
+    },
+    "stock_items": {
+      "name": "stock_items",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sku": {
+          "name": "sku",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "category_id": {
+          "name": "category_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name_ar": {
+          "name": "name_ar",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name_en": {
+          "name": "name_en",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "unit_code": {
+          "name": "unit_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reorder_level_milli": {
+          "name": "reorder_level_milli",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "stock_items_hospital_sku_uq": {
+          "name": "stock_items_hospital_sku_uq",
+          "columns": [
+            "hospital_id",
+            "sku"
+          ],
+          "isUnique": true
+        },
+        "stock_items_hospital_id_uq": {
+          "name": "stock_items_hospital_id_uq",
+          "columns": [
+            "hospital_id",
+            "id"
+          ],
+          "isUnique": true
+        },
+        "stock_items_hospital_category_idx": {
+          "name": "stock_items_hospital_category_idx",
+          "columns": [
+            "hospital_id",
+            "category_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "stock_items_hospital_id_hospitals_id_fk": {
+          "name": "stock_items_hospital_id_hospitals_id_fk",
+          "tableFrom": "stock_items",
+          "tableTo": "hospitals",
+          "columnsFrom": [
+            "hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "stock_items_created_by_profiles_id_fk": {
+          "name": "stock_items_created_by_profiles_id_fk",
+          "tableFrom": "stock_items",
+          "tableTo": "profiles",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "stock_items_updated_by_profiles_id_fk": {
+          "name": "stock_items_updated_by_profiles_id_fk",
+          "tableFrom": "stock_items",
+          "tableTo": "profiles",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "stock_items_hospital_id_category_id_item_categories_hospital_id_id_fk": {
+          "name": "stock_items_hospital_id_category_id_item_categories_hospital_id_id_fk",
+          "tableFrom": "stock_items",
+          "tableTo": "item_categories",
+          "columnsFrom": [
+            "hospital_id",
+            "category_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "stock_items_reorder_nonnegative": {
+          "name": "stock_items_reorder_nonnegative",
+          "value": "reorder_level_milli >= 0"
+        }
+      }
+    },
+    "stock_movement_lines": {
+      "name": "stock_movement_lines",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "movement_id": {
+          "name": "movement_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "line_number": {
+          "name": "line_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "batch_id": {
+          "name": "batch_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "quantity_milli": {
+          "name": "quantity_milli",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "stock_movement_lines_number_uq": {
+          "name": "stock_movement_lines_number_uq",
+          "columns": [
+            "hospital_id",
+            "movement_id",
+            "line_number"
+          ],
+          "isUnique": true
+        },
+        "stock_movement_lines_no_batch_uq": {
+          "name": "stock_movement_lines_no_batch_uq",
+          "columns": [
+            "hospital_id",
+            "movement_id",
+            "item_id"
+          ],
+          "isUnique": true,
+          "where": "batch_id is null"
+        },
+        "stock_movement_lines_with_batch_uq": {
+          "name": "stock_movement_lines_with_batch_uq",
+          "columns": [
+            "hospital_id",
+            "movement_id",
+            "item_id",
+            "batch_id"
+          ],
+          "isUnique": true,
+          "where": "batch_id is not null"
+        }
+      },
+      "foreignKeys": {
+        "stock_movement_lines_hospital_id_movement_id_stock_movements_hospital_id_id_fk": {
+          "name": "stock_movement_lines_hospital_id_movement_id_stock_movements_hospital_id_id_fk",
+          "tableFrom": "stock_movement_lines",
+          "tableTo": "stock_movements",
+          "columnsFrom": [
+            "hospital_id",
+            "movement_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "stock_movement_lines_hospital_id_item_id_stock_items_hospital_id_id_fk": {
+          "name": "stock_movement_lines_hospital_id_item_id_stock_items_hospital_id_id_fk",
+          "tableFrom": "stock_movement_lines",
+          "tableTo": "stock_items",
+          "columnsFrom": [
+            "hospital_id",
+            "item_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "stock_movement_lines_hospital_id_item_id_batch_id_stock_batches_hospital_id_item_id_id_fk": {
+          "name": "stock_movement_lines_hospital_id_item_id_batch_id_stock_batches_hospital_id_item_id_id_fk",
+          "tableFrom": "stock_movement_lines",
+          "tableTo": "stock_batches",
+          "columnsFrom": [
+            "hospital_id",
+            "item_id",
+            "batch_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "item_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "stock_movement_lines_quantity_positive": {
+          "name": "stock_movement_lines_quantity_positive",
+          "value": "quantity_milli > 0"
+        }
+      }
+    },
+    "stock_movements": {
+      "name": "stock_movements",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "movement_type": {
+          "name": "movement_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "source_location_id": {
+          "name": "source_location_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "destination_location_id": {
+          "name": "destination_location_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "request_hash": {
+          "name": "request_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reference": {
+          "name": "reference",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'posted'"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "posted_at": {
+          "name": "posted_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "stock_movements_hospital_idempotency_uq": {
+          "name": "stock_movements_hospital_idempotency_uq",
+          "columns": [
+            "hospital_id",
+            "idempotency_key"
+          ],
+          "isUnique": true
+        },
+        "stock_movements_hospital_id_uq": {
+          "name": "stock_movements_hospital_id_uq",
+          "columns": [
+            "hospital_id",
+            "id"
+          ],
+          "isUnique": true
+        },
+        "stock_movements_hospital_posted_idx": {
+          "name": "stock_movements_hospital_posted_idx",
+          "columns": [
+            "hospital_id",
+            "posted_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "stock_movements_hospital_id_hospitals_id_fk": {
+          "name": "stock_movements_hospital_id_hospitals_id_fk",
+          "tableFrom": "stock_movements",
+          "tableTo": "hospitals",
+          "columnsFrom": [
+            "hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "stock_movements_created_by_profiles_id_fk": {
+          "name": "stock_movements_created_by_profiles_id_fk",
+          "tableFrom": "stock_movements",
+          "tableTo": "profiles",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "stock_movements_hospital_id_source_location_id_storage_locations_hospital_id_id_fk": {
+          "name": "stock_movements_hospital_id_source_location_id_storage_locations_hospital_id_id_fk",
+          "tableFrom": "stock_movements",
+          "tableTo": "storage_locations",
+          "columnsFrom": [
+            "hospital_id",
+            "source_location_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "stock_movements_hospital_id_destination_location_id_storage_locations_hospital_id_id_fk": {
+          "name": "stock_movements_hospital_id_destination_location_id_storage_locations_hospital_id_id_fk",
+          "tableFrom": "stock_movements",
+          "tableTo": "storage_locations",
+          "columnsFrom": [
+            "hospital_id",
+            "destination_location_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "stock_movements_type_check": {
+          "name": "stock_movements_type_check",
+          "value": "movement_type in ('receipt','issue','transfer','adjustment','return')"
+        },
+        "stock_movements_status_check": {
+          "name": "stock_movements_status_check",
+          "value": "status = 'posted'"
+        },
+        "stock_movements_locations_check": {
+          "name": "stock_movements_locations_check",
+          "value": "(movement_type in ('receipt','return','adjustment') and source_location_id is null and destination_location_id is not null) or (movement_type = 'issue' and source_location_id is not null and destination_location_id is null) or (movement_type = 'transfer' and source_location_id is not null and destination_location_id is not null and source_location_id <> destination_location_id)"
+        }
+      }
+    },
+    "stock_reorder_rules": {
+      "name": "stock_reorder_rules",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "warehouse_id": {
+          "name": "warehouse_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "minimum_quantity_milli": {
+          "name": "minimum_quantity_milli",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "target_quantity_milli": {
+          "name": "target_quantity_milli",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "stock_reorder_rules_item_warehouse_uq": {
+          "name": "stock_reorder_rules_item_warehouse_uq",
+          "columns": [
+            "hospital_id",
+            "item_id",
+            "warehouse_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "stock_reorder_rules_hospital_id_item_id_stock_items_hospital_id_id_fk": {
+          "name": "stock_reorder_rules_hospital_id_item_id_stock_items_hospital_id_id_fk",
+          "tableFrom": "stock_reorder_rules",
+          "tableTo": "stock_items",
+          "columnsFrom": [
+            "hospital_id",
+            "item_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "stock_reorder_rules_hospital_id_warehouse_id_warehouses_hospital_id_id_fk": {
+          "name": "stock_reorder_rules_hospital_id_warehouse_id_warehouses_hospital_id_id_fk",
+          "tableFrom": "stock_reorder_rules",
+          "tableTo": "warehouses",
+          "columnsFrom": [
+            "hospital_id",
+            "warehouse_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "stock_reorder_rules_bounds_check": {
+          "name": "stock_reorder_rules_bounds_check",
+          "value": "minimum_quantity_milli >= 0 and target_quantity_milli >= minimum_quantity_milli"
+        }
+      }
+    },
+    "storage_locations": {
+      "name": "storage_locations",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "warehouse_id": {
+          "name": "warehouse_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "parent_id": {
+          "name": "parent_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name_ar": {
+          "name": "name_ar",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name_en": {
+          "name": "name_en",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "location_type": {
+          "name": "location_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "storage_locations_hospital_warehouse_code_uq": {
+          "name": "storage_locations_hospital_warehouse_code_uq",
+          "columns": [
+            "hospital_id",
+            "warehouse_id",
+            "code"
+          ],
+          "isUnique": true
+        },
+        "storage_locations_hospital_warehouse_id_uq": {
+          "name": "storage_locations_hospital_warehouse_id_uq",
+          "columns": [
+            "hospital_id",
+            "warehouse_id",
+            "id"
+          ],
+          "isUnique": true
+        },
+        "storage_locations_hospital_id_uq": {
+          "name": "storage_locations_hospital_id_uq",
+          "columns": [
+            "hospital_id",
+            "id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "storage_locations_hospital_id_warehouse_id_warehouses_hospital_id_id_fk": {
+          "name": "storage_locations_hospital_id_warehouse_id_warehouses_hospital_id_id_fk",
+          "tableFrom": "storage_locations",
+          "tableTo": "warehouses",
+          "columnsFrom": [
+            "hospital_id",
+            "warehouse_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "storage_locations_hospital_warehouse_parent_fk": {
+          "name": "storage_locations_hospital_warehouse_parent_fk",
+          "tableFrom": "storage_locations",
+          "tableTo": "storage_locations",
+          "columnsFrom": [
+            "hospital_id",
+            "warehouse_id",
+            "parent_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "warehouse_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "storage_locations_type_check": {
+          "name": "storage_locations_type_check",
+          "value": "location_type in ('store','room','shelf','bin','other')"
+        }
+      }
+    },
+    "user_roles": {
+      "name": "user_roles",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "role_id": {
+          "name": "role_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "scope_type": {
+          "name": "scope_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'hospital'"
+        },
+        "scope_id": {
+          "name": "scope_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "assigned_by": {
+          "name": "assigned_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "user_roles_hospital_scope_uq": {
+          "name": "user_roles_hospital_scope_uq",
+          "columns": [
+            "hospital_id",
+            "user_id",
+            "role_id"
+          ],
+          "isUnique": true,
+          "where": "scope_type = 'hospital'"
+        },
+        "user_roles_entity_scope_uq": {
+          "name": "user_roles_entity_scope_uq",
+          "columns": [
+            "hospital_id",
+            "user_id",
+            "role_id",
+            "scope_type",
+            "scope_id"
+          ],
+          "isUnique": true,
+          "where": "scope_type <> 'hospital'"
+        },
+        "user_roles_user_hospital_idx": {
+          "name": "user_roles_user_hospital_idx",
+          "columns": [
+            "user_id",
+            "hospital_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "user_roles_hospital_id_hospitals_id_fk": {
+          "name": "user_roles_hospital_id_hospitals_id_fk",
+          "tableFrom": "user_roles",
+          "tableTo": "hospitals",
+          "columnsFrom": [
+            "hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "user_roles_user_id_profiles_id_fk": {
+          "name": "user_roles_user_id_profiles_id_fk",
+          "tableFrom": "user_roles",
+          "tableTo": "profiles",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "user_roles_role_id_roles_id_fk": {
+          "name": "user_roles_role_id_roles_id_fk",
+          "tableFrom": "user_roles",
+          "tableTo": "roles",
+          "columnsFrom": [
+            "role_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "user_roles_assigned_by_profiles_id_fk": {
+          "name": "user_roles_assigned_by_profiles_id_fk",
+          "tableFrom": "user_roles",
+          "tableTo": "profiles",
+          "columnsFrom": [
+            "assigned_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "user_roles_scope_check": {
+          "name": "user_roles_scope_check",
+          "value": "(scope_type = 'hospital' and scope_id is null) or (scope_type <> 'hospital' and scope_id is not null)"
+        },
+        "user_roles_scope_type_check": {
+          "name": "user_roles_scope_type_check",
+          "value": "scope_type in ('hospital','department','location')"
+        }
+      }
+    },
+    "warehouses": {
+      "name": "warehouses",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name_ar": {
+          "name": "name_ar",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name_en": {
+          "name": "name_en",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "base_location_id": {
+          "name": "base_location_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "warehouses_hospital_code_uq": {
+          "name": "warehouses_hospital_code_uq",
+          "columns": [
+            "hospital_id",
+            "code"
+          ],
+          "isUnique": true
+        },
+        "warehouses_hospital_id_uq": {
+          "name": "warehouses_hospital_id_uq",
+          "columns": [
+            "hospital_id",
+            "id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "warehouses_hospital_id_hospitals_id_fk": {
+          "name": "warehouses_hospital_id_hospitals_id_fk",
+          "tableFrom": "warehouses",
+          "tableTo": "hospitals",
+          "columnsFrom": [
+            "hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "warehouses_hospital_id_base_location_id_locations_hospital_id_id_fk": {
+          "name": "warehouses_hospital_id_base_location_id_locations_hospital_id_id_fk",
+          "tableFrom": "warehouses",
+          "tableTo": "locations",
+          "columnsFrom": [
+            "hospital_id",
+            "base_location_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}

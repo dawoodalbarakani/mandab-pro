@@ -15,6 +15,13 @@
       "when": 1798303361235,
       "tag": "0001_funny_moonstone",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798332665756,
+      "tag": "0002_cool_mastermind",
+      "breakpoints": true
     }
   ]
 }
