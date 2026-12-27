@@ -41,6 +41,7 @@ jobs:
       - run: pnpm typecheck
       - name: Generate and apply SQLite migrations
         run: |
+          mkdir -p packages/db/.data
           pnpm db:generate:sqlite
           pnpm db:migrate:sqlite
       - name: Generate and apply PostgreSQL migrations
