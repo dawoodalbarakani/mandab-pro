@@ -35,4 +35,22 @@ describe('createDatabase', () => {
       await connection.close();
     }
   });
+
+  it.skipIf(!process.env.DATABASE_URL)(
+    'opens PostgreSQL and executes SQL when DATABASE_URL is configured',
+    async () => {
+      process.env.DATABASE_DIALECT = 'postgresql';
+
+      const connection = await createDatabase();
+      try {
+        expect(connection.dialect).toBe('postgresql');
+        if (connection.dialect !== 'postgresql') {
+          throw new Error('Expected PostgreSQL connection');
+        }
+        await connection.db.execute(sql`select 1`);
+      } finally {
+        await connection.close();
+      }
+    },
+  );
 });
