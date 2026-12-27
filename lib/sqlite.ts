@@ -4,22 +4,40 @@ import { DatabaseSync } from "node:sqlite";
 import { createSeedState } from "./seed";
 import { getRoleDefinition } from "./rbac";
 import {
+  Account,
+  AccountingBook,
   Asset,
+  AssetBookSetting,
   AssetCategory,
+  AssetCategoryEntity,
+  AssetClassEntity,
   AssetCondition,
+  AssetConditionEntity,
   AssetDocument,
   AssetStatus,
   AuditItemFinding,
   AuditLogEntry,
   AuditSession,
   AuditSessionStatus,
+  Branch,
   Building,
+  City,
+  CompanySupplier,
+  CostCenter,
+  Country,
+  Currency,
   CustodyReceiptChecklist,
   CustodyRecord,
   CustodyStatus,
   Department,
+  DepreciationPolicy,
+  DepreciationRun,
+  ExchangeRate,
   FacilityLocation,
   Floor,
+  JournalEntry,
+  JournalLine,
+  LanguageEntity,
   LocalizedText,
   LocationSupplyAllocation,
   LocationType,
@@ -28,6 +46,8 @@ import {
   MaintenanceStatus,
   MaintenanceType,
   MandabState,
+  Organization,
+  Person,
   PurchaseOrder,
   PurchaseOrderStatus,
   ReceiptSignoffRole,
@@ -39,6 +59,7 @@ import {
   StockMovementType,
   SupplyItem,
   SupplyLot,
+  TimezoneEntity,
   UserAccount,
   UserRole,
   Warehouse,
@@ -433,6 +454,252 @@ CREATE INDEX IF NOT EXISTS idx_floors_building ON floors(building_id);
 CREATE INDEX IF NOT EXISTS idx_locations_dept ON facility_locations(department_id);
 CREATE INDEX IF NOT EXISTS idx_locations_floor ON facility_locations(floor_id);
 CREATE INDEX IF NOT EXISTS idx_loc_supplies_loc ON location_supplies(location_id);
+
+CREATE TABLE IF NOT EXISTS organizations (
+  id                       TEXT PRIMARY KEY,
+  code                     TEXT NOT NULL UNIQUE,
+  legal_name_en            TEXT NOT NULL,
+  legal_name_ar            TEXT NOT NULL,
+  registration_ref         TEXT NOT NULL,
+  tax_number               TEXT NOT NULL,
+  functional_currency_code  TEXT NOT NULL DEFAULT 'YER',
+  fiscal_year_start        TEXT NOT NULL DEFAULT '01-01',
+  country_code             TEXT NOT NULL DEFAULT 'YE',
+  city_en                  TEXT NOT NULL,
+  city_ar                  TEXT NOT NULL,
+  timezone                 TEXT NOT NULL DEFAULT 'Asia/Aden',
+  status                   TEXT NOT NULL DEFAULT 'active',
+  created_at               TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS branches (
+  id              TEXT PRIMARY KEY,
+  organization_id TEXT NOT NULL,
+  branch_code     TEXT NOT NULL UNIQUE,
+  name_en         TEXT NOT NULL,
+  name_ar         TEXT NOT NULL,
+  country_code    TEXT NOT NULL DEFAULT 'YE',
+  city_id         TEXT,
+  address_en      TEXT NOT NULL,
+  address_ar      TEXT NOT NULL,
+  is_headquarters INTEGER NOT NULL DEFAULT 0,
+  status          TEXT NOT NULL DEFAULT 'active',
+  created_at      TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS countries (
+  code          TEXT PRIMARY KEY,
+  name_en       TEXT NOT NULL,
+  name_ar       TEXT NOT NULL,
+  phone_code    TEXT NOT NULL,
+  currency_code TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS cities (
+  id           TEXT PRIMARY KEY,
+  country_code TEXT NOT NULL,
+  code         TEXT NOT NULL UNIQUE,
+  name_en      TEXT NOT NULL,
+  name_ar      TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS currencies (
+  code          TEXT PRIMARY KEY,
+  name_en       TEXT NOT NULL,
+  name_ar       TEXT NOT NULL,
+  symbol_en     TEXT NOT NULL,
+  symbol_ar     TEXT NOT NULL,
+  minor_unit    INTEGER NOT NULL DEFAULT 2,
+  is_functional INTEGER NOT NULL DEFAULT 0,
+  active        INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS exchange_rates (
+  id              TEXT PRIMARY KEY,
+  from_currency   TEXT NOT NULL,
+  to_currency     TEXT NOT NULL,
+  rate            REAL NOT NULL,
+  rate_date       TEXT NOT NULL,
+  source          TEXT NOT NULL,
+  approval_status TEXT NOT NULL DEFAULT 'approved'
+);
+
+CREATE TABLE IF NOT EXISTS languages (
+  code       TEXT PRIMARY KEY,
+  name_en    TEXT NOT NULL,
+  name_ar    TEXT NOT NULL,
+  direction  TEXT NOT NULL CHECK(direction IN ('rtl', 'ltr')),
+  is_default INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS timezones (
+  code       TEXT PRIMARY KEY,
+  name_en    TEXT NOT NULL,
+  name_ar    TEXT NOT NULL,
+  offset_str TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS asset_categories_efam (
+  id                  TEXT PRIMARY KEY,
+  code                TEXT NOT NULL UNIQUE,
+  name_en             TEXT NOT NULL,
+  name_ar             TEXT NOT NULL,
+  parent_id           TEXT,
+  useful_life_years   REAL NOT NULL DEFAULT 5,
+  depreciation_method TEXT NOT NULL DEFAULT 'straight_line'
+);
+
+CREATE TABLE IF NOT EXISTS asset_classes_efam (
+  id                  TEXT PRIMARY KEY,
+  category_id         TEXT NOT NULL,
+  code                TEXT NOT NULL UNIQUE,
+  name_en             TEXT NOT NULL,
+  name_ar             TEXT NOT NULL,
+  default_useful_life REAL NOT NULL DEFAULT 5
+);
+
+CREATE TABLE IF NOT EXISTS asset_conditions_efam (
+  code           TEXT PRIMARY KEY,
+  name_en        TEXT NOT NULL,
+  name_ar        TEXT NOT NULL,
+  is_operational INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS cost_centers (
+  id           TEXT PRIMARY KEY,
+  branch_id    TEXT NOT NULL,
+  code         TEXT NOT NULL UNIQUE,
+  name_en      TEXT NOT NULL,
+  name_ar      TEXT NOT NULL,
+  manager_name TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS people (
+  id            TEXT PRIMARY KEY,
+  employee_code TEXT NOT NULL UNIQUE,
+  name_en       TEXT NOT NULL,
+  name_ar       TEXT NOT NULL,
+  email         TEXT NOT NULL,
+  phone         TEXT NOT NULL,
+  branch_id     TEXT NOT NULL,
+  department_id TEXT NOT NULL,
+  title_en      TEXT NOT NULL,
+  title_ar      TEXT NOT NULL,
+  status        TEXT NOT NULL DEFAULT 'active'
+);
+
+CREATE TABLE IF NOT EXISTS companies (
+  id             TEXT PRIMARY KEY,
+  code           TEXT NOT NULL UNIQUE,
+  name_en        TEXT NOT NULL,
+  name_ar        TEXT NOT NULL,
+  tax_reference  TEXT NOT NULL,
+  contact_person TEXT NOT NULL,
+  phone          TEXT NOT NULL,
+  email          TEXT NOT NULL,
+  city_en        TEXT NOT NULL,
+  city_ar        TEXT NOT NULL,
+  country_code   TEXT NOT NULL DEFAULT 'YE',
+  status         TEXT NOT NULL DEFAULT 'active'
+);
+
+CREATE TABLE IF NOT EXISTS accounting_books (
+  id                  TEXT PRIMARY KEY,
+  code                TEXT NOT NULL CHECK (code IN ('FINANCIAL', 'TAX')),
+  name_en             TEXT NOT NULL,
+  name_ar             TEXT NOT NULL,
+  framework           TEXT NOT NULL,
+  functional_currency TEXT NOT NULL DEFAULT 'YER',
+  active              INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS depreciation_policies (
+  id                TEXT PRIMARY KEY,
+  book_id           TEXT NOT NULL,
+  code              TEXT NOT NULL UNIQUE,
+  name_en           TEXT NOT NULL,
+  name_ar           TEXT NOT NULL,
+  method            TEXT NOT NULL DEFAULT 'straight_line',
+  useful_life_years REAL NOT NULL,
+  rate_percent      REAL NOT NULL,
+  effective_from    TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS asset_book_settings (
+  id                       TEXT PRIMARY KEY,
+  asset_id                 TEXT NOT NULL,
+  book_id                  TEXT NOT NULL,
+  depreciable_basis        REAL NOT NULL,
+  residual_value           REAL NOT NULL DEFAULT 0,
+  useful_life_years        REAL NOT NULL,
+  accumulated_depreciation REAL NOT NULL DEFAULT 0,
+  current_book_value       REAL NOT NULL,
+  start_date               TEXT NOT NULL,
+  UNIQUE(asset_id, book_id)
+);
+
+CREATE TABLE IF NOT EXISTS depreciation_runs (
+  id                 TEXT PRIMARY KEY,
+  book_id            TEXT NOT NULL,
+  period_code        TEXT NOT NULL,
+  total_depreciation REAL NOT NULL,
+  assets_count       INTEGER NOT NULL,
+  status             TEXT NOT NULL DEFAULT 'draft',
+  run_date           TEXT NOT NULL,
+  journal_entry_id   TEXT
+);
+
+CREATE TABLE IF NOT EXISTS depreciation_run_lines (
+  id                       TEXT PRIMARY KEY,
+  run_id                   TEXT NOT NULL REFERENCES depreciation_runs(id) ON DELETE CASCADE,
+  asset_id                 TEXT NOT NULL,
+  opening_book_value       REAL NOT NULL,
+  depreciation_amount      REAL NOT NULL,
+  accumulated_depreciation REAL NOT NULL,
+  closing_book_value       REAL NOT NULL,
+  method_applied           TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS chart_of_accounts (
+  id        TEXT PRIMARY KEY,
+  code      TEXT NOT NULL UNIQUE,
+  name_en   TEXT NOT NULL,
+  name_ar   TEXT NOT NULL,
+  type      TEXT NOT NULL CHECK (type IN ('asset', 'liability', 'equity', 'revenue', 'expense')),
+  is_active INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS journal_entries (
+  id              TEXT PRIMARY KEY,
+  book_id         TEXT NOT NULL,
+  entry_number    TEXT NOT NULL UNIQUE,
+  accounting_date TEXT NOT NULL,
+  description_en  TEXT NOT NULL,
+  description_ar  TEXT NOT NULL,
+  total_debit     REAL NOT NULL,
+  total_credit    REAL NOT NULL,
+  status          TEXT NOT NULL DEFAULT 'posted',
+  created_at      TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS journal_lines (
+  id                TEXT PRIMARY KEY,
+  entry_id          TEXT NOT NULL REFERENCES journal_entries(id) ON DELETE CASCADE,
+  account_id        TEXT NOT NULL,
+  debit             REAL NOT NULL DEFAULT 0,
+  credit            REAL NOT NULL DEFAULT 0,
+  currency_code     TEXT NOT NULL DEFAULT 'YER',
+  functional_amount REAL NOT NULL,
+  branch_id         TEXT,
+  asset_id          TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_branches_org ON branches(organization_id);
+CREATE INDEX IF NOT EXISTS idx_cost_centers_branch ON cost_centers(branch_id);
+CREATE INDEX IF NOT EXISTS idx_people_branch ON people(branch_id);
+CREATE INDEX IF NOT EXISTS idx_asset_settings_asset ON asset_book_settings(asset_id);
+CREATE INDEX IF NOT EXISTS idx_dep_lines_run ON depreciation_run_lines(run_id);
+CREATE INDEX IF NOT EXISTS idx_journal_lines_entry ON journal_lines(entry_id);
 `;
 
 function seedHierarchyTables(db: DatabaseSync, seed: MandabState): void {
@@ -866,6 +1133,210 @@ function seedDatabase(db: DatabaseSync, seed: MandabState): void {
       l.summary.en,
       l.summary.ar
     );
+  }
+
+  seedEfamTables(db, seed);
+}
+
+export function seedEfamTables(db: DatabaseSync, seed: MandabState): void {
+  if (seed.organization) {
+    const o = seed.organization;
+    db.prepare(`
+      INSERT OR IGNORE INTO organizations (
+        id, code, legal_name_en, legal_name_ar, registration_ref, tax_number,
+        functional_currency_code, fiscal_year_start, country_code, city_en, city_ar,
+        timezone, status, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      o.id,
+      o.code,
+      o.legalName.en,
+      o.legalName.ar,
+      o.registrationRef,
+      o.taxNumber,
+      o.functionalCurrencyCode,
+      o.fiscalYearStart,
+      o.countryCode,
+      o.city.en,
+      o.city.ar,
+      o.timezone,
+      o.status,
+      o.createdAt
+    );
+  }
+
+  const insBranch = db.prepare(`
+    INSERT OR IGNORE INTO branches (
+      id, organization_id, branch_code, name_en, name_ar, country_code,
+      city_id, address_en, address_ar, is_headquarters, status, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  for (const b of seed.branches || []) {
+    insBranch.run(
+      b.id,
+      b.organizationId,
+      b.branchCode,
+      b.name.en,
+      b.name.ar,
+      b.countryCode,
+      b.cityId ?? null,
+      b.address.en,
+      b.address.ar,
+      b.isHeadquarters ? 1 : 0,
+      b.status,
+      b.createdAt
+    );
+  }
+
+  const insCountry = db.prepare(`
+    INSERT OR IGNORE INTO countries (code, name_en, name_ar, phone_code, currency_code)
+    VALUES (?, ?, ?, ?, ?)
+  `);
+  for (const c of seed.countries || []) {
+    insCountry.run(c.code, c.name.en, c.name.ar, c.phoneCode, c.currencyCode);
+  }
+
+  const insCity = db.prepare(`
+    INSERT OR IGNORE INTO cities (id, country_code, code, name_en, name_ar)
+    VALUES (?, ?, ?, ?, ?)
+  `);
+  for (const ct of seed.cities || []) {
+    insCity.run(ct.id, ct.countryCode, ct.code, ct.name.en, ct.name.ar);
+  }
+
+  const insCurrency = db.prepare(`
+    INSERT OR IGNORE INTO currencies (code, name_en, name_ar, symbol_en, symbol_ar, minor_unit, is_functional, active)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  for (const cur of seed.currencies || []) {
+    insCurrency.run(cur.code, cur.name.en, cur.name.ar, cur.symbol.en, cur.symbol.ar, cur.minorUnit, cur.isFunctional ? 1 : 0, cur.active ? 1 : 0);
+  }
+
+  const insXr = db.prepare(`
+    INSERT OR IGNORE INTO exchange_rates (id, from_currency, to_currency, rate, rate_date, source, approval_status)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `);
+  for (const xr of seed.exchangeRates || []) {
+    insXr.run(xr.id, xr.fromCurrency, xr.toCurrency, xr.rate, xr.rateDate, xr.source, xr.approvalStatus);
+  }
+
+  const insLang = db.prepare(`
+    INSERT OR IGNORE INTO languages (code, name_en, name_ar, direction, is_default)
+    VALUES (?, ?, ?, ?, ?)
+  `);
+  for (const lg of seed.languages || []) {
+    insLang.run(lg.code, lg.name.en, lg.name.ar, lg.direction, lg.isDefault ? 1 : 0);
+  }
+
+  const insTz = db.prepare(`
+    INSERT OR IGNORE INTO timezones (code, name_en, name_ar, offset_str)
+    VALUES (?, ?, ?, ?)
+  `);
+  for (const tz of seed.timezones || []) {
+    insTz.run(tz.code, tz.name.en, tz.name.ar, tz.offsetStr);
+  }
+
+  const insCat = db.prepare(`
+    INSERT OR IGNORE INTO asset_categories_efam (id, code, name_en, name_ar, parent_id, useful_life_years, depreciation_method)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `);
+  for (const cat of seed.assetCategories || []) {
+    insCat.run(cat.id, cat.code, cat.name.en, cat.name.ar, cat.parentId ?? null, cat.usefulLifeYears, cat.depreciationMethod);
+  }
+
+  const insCls = db.prepare(`
+    INSERT OR IGNORE INTO asset_classes_efam (id, category_id, code, name_en, name_ar, default_useful_life)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `);
+  for (const cls of seed.assetClasses || []) {
+    insCls.run(cls.id, cls.categoryId, cls.code, cls.name.en, cls.name.ar, cls.defaultUsefulLife);
+  }
+
+  const insCnd = db.prepare(`
+    INSERT OR IGNORE INTO asset_conditions_efam (code, name_en, name_ar, is_operational)
+    VALUES (?, ?, ?, ?)
+  `);
+  for (const cnd of seed.conditions || []) {
+    insCnd.run(cnd.code, cnd.name.en, cnd.name.ar, cnd.isOperational ? 1 : 0);
+  }
+
+  const insCc = db.prepare(`
+    INSERT OR IGNORE INTO cost_centers (id, branch_id, code, name_en, name_ar, manager_name)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `);
+  for (const cc of seed.costCenters || []) {
+    insCc.run(cc.id, cc.branchId, cc.code, cc.name.en, cc.name.ar, cc.managerName);
+  }
+
+  const insPer = db.prepare(`
+    INSERT OR IGNORE INTO people (id, employee_code, name_en, name_ar, email, phone, branch_id, department_id, title_en, title_ar, status)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  for (const p of seed.people || []) {
+    insPer.run(p.id, p.employeeCode, p.name.en, p.name.ar, p.email, p.phone, p.branchId, p.departmentId, p.title.en, p.title.ar, p.status);
+  }
+
+  const insCmp = db.prepare(`
+    INSERT OR IGNORE INTO companies (id, code, name_en, name_ar, tax_reference, contact_person, phone, email, city_en, city_ar, country_code, status)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  for (const cmp of seed.companies || []) {
+    insCmp.run(cmp.id, cmp.code, cmp.name.en, cmp.name.ar, cmp.taxReference, cmp.contactPerson, cmp.phone, cmp.email, cmp.city.en, cmp.city.ar, cmp.countryCode, cmp.status);
+  }
+
+  const insBk = db.prepare(`
+    INSERT OR IGNORE INTO accounting_books (id, code, name_en, name_ar, framework, functional_currency, active)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `);
+  for (const bk of seed.accountingBooks || []) {
+    insBk.run(bk.id, bk.code, bk.name.en, bk.name.ar, bk.framework, bk.functionalCurrency, bk.active ? 1 : 0);
+  }
+
+  const insPol = db.prepare(`
+    INSERT OR IGNORE INTO depreciation_policies (id, book_id, code, name_en, name_ar, method, useful_life_years, rate_percent, effective_from)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  for (const pol of seed.depreciationPolicies || []) {
+    insPol.run(pol.id, pol.bookId, pol.code, pol.name.en, pol.name.ar, pol.method, pol.usefulLifeYears, pol.ratePercent, pol.effectiveFrom);
+  }
+
+  const insAbs = db.prepare(`
+    INSERT OR IGNORE INTO asset_book_settings (id, asset_id, book_id, depreciable_basis, residual_value, useful_life_years, accumulated_depreciation, current_book_value, start_date)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  for (const abs of seed.assetBookSettings || []) {
+    insAbs.run(abs.id, abs.assetId, abs.bookId, abs.depreciableBasis, abs.residualValue, abs.usefulLifeYears, abs.accumulatedDepreciation, abs.currentBookValue, abs.startDate);
+  }
+
+  const insRun = db.prepare(`
+    INSERT OR IGNORE INTO depreciation_runs (id, book_id, period_code, total_depreciation, assets_count, status, run_date, journal_entry_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  for (const rn of seed.depreciationRuns || []) {
+    insRun.run(rn.id, rn.bookId, rn.periodCode, rn.totalDepreciation, rn.assetsCount, rn.status, rn.runDate, rn.journalEntryId ?? null);
+  }
+
+  const insAcc = db.prepare(`
+    INSERT OR IGNORE INTO chart_of_accounts (id, code, name_en, name_ar, type, is_active)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `);
+  for (const acc of seed.chartOfAccounts || []) {
+    insAcc.run(acc.id, acc.code, acc.name.en, acc.name.ar, acc.type, acc.isActive ? 1 : 0);
+  }
+
+  const insJe = db.prepare(`
+    INSERT OR IGNORE INTO journal_entries (id, book_id, entry_number, accounting_date, description_en, description_ar, total_debit, total_credit, status, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  const insJl = db.prepare(`
+    INSERT OR IGNORE INTO journal_lines (id, entry_id, account_id, debit, credit, currency_code, functional_amount, branch_id, asset_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  for (const je of seed.journalEntries || []) {
+    insJe.run(je.id, je.bookId, je.entryNumber, je.accountingDate, je.description.en, je.description.ar, je.totalDebit, je.totalCredit, je.status, je.createdAt);
+    for (const jl of je.lines || []) {
+      insJl.run(jl.id, jl.entryId, jl.accountId, jl.debit, jl.credit, jl.currencyCode, jl.functionalAmount, jl.branchId ?? null, jl.assetId ?? null);
+    }
   }
 }
 
@@ -1461,6 +1932,242 @@ export function readFullState(db: DatabaseSync): MandabState {
     updatedAt: str(r.updated_at),
   }));
 
+  // EFAM Enterprise Dimensions
+  const orgRow = db.prepare("SELECT * FROM organizations LIMIT 1").get() as Row | undefined;
+  const organization: Organization | undefined = orgRow
+    ? {
+        id: str(orgRow.id),
+        code: str(orgRow.code),
+        legalName: { en: str(orgRow.legal_name_en), ar: str(orgRow.legal_name_ar) },
+        registrationRef: str(orgRow.registration_ref),
+        taxNumber: str(orgRow.tax_number),
+        functionalCurrencyCode: str(orgRow.functional_currency_code),
+        fiscalYearStart: str(orgRow.fiscal_year_start),
+        countryCode: str(orgRow.country_code),
+        city: { en: str(orgRow.city_en), ar: str(orgRow.city_ar) },
+        timezone: str(orgRow.timezone),
+        status: str(orgRow.status) as Organization["status"],
+        createdAt: str(orgRow.created_at),
+      }
+    : undefined;
+
+  const branchRows = db.prepare("SELECT * FROM branches ORDER BY is_headquarters DESC, branch_code ASC").all() as Row[];
+  const branches: Branch[] = branchRows.map((r) => ({
+    id: str(r.id),
+    organizationId: str(r.organization_id),
+    branchCode: str(r.branch_code),
+    name: { en: str(r.name_en), ar: str(r.name_ar) },
+    countryCode: str(r.country_code),
+    cityId: optStr(r.city_id),
+    address: { en: str(r.address_en), ar: str(r.address_ar) },
+    isHeadquarters: num(r.is_headquarters) === 1,
+    status: str(r.status) as Branch["status"],
+    createdAt: str(r.created_at),
+  }));
+
+  const countryRows = db.prepare("SELECT * FROM countries ORDER BY code ASC").all() as Row[];
+  const countries: Country[] = countryRows.map((r) => ({
+    code: str(r.code),
+    name: { en: str(r.name_en), ar: str(r.name_ar) },
+    phoneCode: str(r.phone_code),
+    currencyCode: str(r.currency_code),
+  }));
+
+  const cityRows = db.prepare("SELECT * FROM cities ORDER BY code ASC").all() as Row[];
+  const cities: City[] = cityRows.map((r) => ({
+    id: str(r.id),
+    countryCode: str(r.country_code),
+    code: str(r.code),
+    name: { en: str(r.name_en), ar: str(r.name_ar) },
+  }));
+
+  const curRows = db.prepare("SELECT * FROM currencies ORDER BY is_functional DESC, code ASC").all() as Row[];
+  const currencies: Currency[] = curRows.map((r) => ({
+    code: str(r.code),
+    name: { en: str(r.name_en), ar: str(r.name_ar) },
+    symbol: { en: str(r.symbol_en), ar: str(r.symbol_ar) },
+    minorUnit: num(r.minor_unit),
+    isFunctional: num(r.is_functional) === 1,
+    active: num(r.active) === 1,
+  }));
+
+  const xrRows = db.prepare("SELECT * FROM exchange_rates ORDER BY rate_date DESC").all() as Row[];
+  const exchangeRates: ExchangeRate[] = xrRows.map((r) => ({
+    id: str(r.id),
+    fromCurrency: str(r.from_currency),
+    toCurrency: str(r.to_currency),
+    rate: num(r.rate),
+    rateDate: str(r.rate_date),
+    source: str(r.source),
+    approvalStatus: str(r.approval_status) as ExchangeRate["approvalStatus"],
+  }));
+
+  const langRows = db.prepare("SELECT * FROM languages ORDER BY is_default DESC, code ASC").all() as Row[];
+  const languages: LanguageEntity[] = langRows.map((r) => ({
+    code: str(r.code),
+    name: { en: str(r.name_en), ar: str(r.name_ar) },
+    direction: str(r.direction) as LanguageEntity["direction"],
+    isDefault: num(r.is_default) === 1,
+  }));
+
+  const tzRows = db.prepare("SELECT * FROM timezones ORDER BY code ASC").all() as Row[];
+  const timezones: TimezoneEntity[] = tzRows.map((r) => ({
+    code: str(r.code),
+    name: { en: str(r.name_en), ar: str(r.name_ar) },
+    offsetStr: str(r.offset_str),
+  }));
+
+  const catRows = db.prepare("SELECT * FROM asset_categories_efam ORDER BY code ASC").all() as Row[];
+  const assetCategories: AssetCategoryEntity[] = catRows.map((r) => ({
+    id: str(r.id),
+    code: str(r.code),
+    name: { en: str(r.name_en), ar: str(r.name_ar) },
+    parentId: optStr(r.parent_id) ?? null,
+    usefulLifeYears: num(r.useful_life_years),
+    depreciationMethod: str(r.depreciation_method) as AssetCategoryEntity["depreciationMethod"],
+  }));
+
+  const clsRows = db.prepare("SELECT * FROM asset_classes_efam ORDER BY code ASC").all() as Row[];
+  const assetClasses: AssetClassEntity[] = clsRows.map((r) => ({
+    id: str(r.id),
+    categoryId: str(r.category_id),
+    code: str(r.code),
+    name: { en: str(r.name_en), ar: str(r.name_ar) },
+    defaultUsefulLife: num(r.default_useful_life),
+  }));
+
+  const cndRows = db.prepare("SELECT * FROM asset_conditions_efam").all() as Row[];
+  const conditions: AssetConditionEntity[] = cndRows.map((r) => ({
+    code: str(r.code) as AssetConditionEntity["code"],
+    name: { en: str(r.name_en), ar: str(r.name_ar) },
+    isOperational: num(r.is_operational) === 1,
+  }));
+
+  const ccRows = db.prepare("SELECT * FROM cost_centers ORDER BY code ASC").all() as Row[];
+  const costCenters: CostCenter[] = ccRows.map((r) => ({
+    id: str(r.id),
+    branchId: str(r.branch_id),
+    code: str(r.code),
+    name: { en: str(r.name_en), ar: str(r.name_ar) },
+    managerName: str(r.manager_name),
+  }));
+
+  const peopleRows = db.prepare("SELECT * FROM people ORDER BY employee_code ASC").all() as Row[];
+  const people: Person[] = peopleRows.map((r) => ({
+    id: str(r.id),
+    employeeCode: str(r.employee_code),
+    name: { en: str(r.name_en), ar: str(r.name_ar) },
+    email: str(r.email),
+    phone: str(r.phone),
+    branchId: str(r.branch_id),
+    departmentId: str(r.department_id),
+    title: { en: str(r.title_en), ar: str(r.title_ar) },
+    status: str(r.status) as Person["status"],
+  }));
+
+  const compRows = db.prepare("SELECT * FROM companies ORDER BY code ASC").all() as Row[];
+  const companies: CompanySupplier[] = compRows.map((r) => ({
+    id: str(r.id),
+    code: str(r.code),
+    name: { en: str(r.name_en), ar: str(r.name_ar) },
+    taxReference: str(r.tax_reference),
+    contactPerson: str(r.contact_person),
+    phone: str(r.phone),
+    email: str(r.email),
+    city: { en: str(r.city_en), ar: str(r.city_ar) },
+    countryCode: str(r.country_code),
+    status: str(r.status) as CompanySupplier["status"],
+  }));
+
+  const bookRows = db.prepare("SELECT * FROM accounting_books ORDER BY code ASC").all() as Row[];
+  const accountingBooks: AccountingBook[] = bookRows.map((r) => ({
+    id: str(r.id),
+    code: str(r.code) as AccountingBook["code"],
+    name: { en: str(r.name_en), ar: str(r.name_ar) },
+    framework: str(r.framework),
+    functionalCurrency: str(r.functional_currency),
+    active: num(r.active) === 1,
+  }));
+
+  const polRows = db.prepare("SELECT * FROM depreciation_policies ORDER BY code ASC").all() as Row[];
+  const depreciationPolicies: DepreciationPolicy[] = polRows.map((r) => ({
+    id: str(r.id),
+    bookId: str(r.book_id),
+    code: str(r.code),
+    name: { en: str(r.name_en), ar: str(r.name_ar) },
+    method: str(r.method) as DepreciationPolicy["method"],
+    usefulLifeYears: num(r.useful_life_years),
+    ratePercent: num(r.rate_percent),
+    effectiveFrom: str(r.effective_from),
+  }));
+
+  const absRows = db.prepare("SELECT * FROM asset_book_settings").all() as Row[];
+  const assetBookSettings: AssetBookSetting[] = absRows.map((r) => ({
+    id: str(r.id),
+    assetId: str(r.asset_id),
+    bookId: str(r.book_id),
+    depreciableBasis: num(r.depreciable_basis),
+    residualValue: num(r.residual_value),
+    usefulLifeYears: num(r.useful_life_years),
+    accumulatedDepreciation: num(r.accumulated_depreciation),
+    currentBookValue: num(r.current_book_value),
+    startDate: str(r.start_date),
+  }));
+
+  const runRows = db.prepare("SELECT * FROM depreciation_runs ORDER BY run_date DESC").all() as Row[];
+  const depreciationRuns: DepreciationRun[] = runRows.map((r) => ({
+    id: str(r.id),
+    bookId: str(r.book_id),
+    periodCode: str(r.period_code),
+    totalDepreciation: num(r.total_depreciation),
+    assetsCount: num(r.assets_count),
+    status: str(r.status) as DepreciationRun["status"],
+    runDate: str(r.run_date),
+    journalEntryId: optStr(r.journal_entry_id),
+  }));
+
+  const accRows = db.prepare("SELECT * FROM chart_of_accounts ORDER BY code ASC").all() as Row[];
+  const chartOfAccounts: Account[] = accRows.map((r) => ({
+    id: str(r.id),
+    code: str(r.code),
+    name: { en: str(r.name_en), ar: str(r.name_ar) },
+    type: str(r.type) as Account["type"],
+    isActive: num(r.is_active) === 1,
+  }));
+
+  const jlRows = db.prepare("SELECT * FROM journal_lines").all() as Row[];
+  const linesByEntry = new Map<string, JournalLine[]>();
+  for (const r of jlRows) {
+    const eid = str(r.entry_id);
+    const list = linesByEntry.get(eid) ?? [];
+    list.push({
+      id: str(r.id),
+      entryId: eid,
+      accountId: str(r.account_id),
+      debit: num(r.debit),
+      credit: num(r.credit),
+      currencyCode: str(r.currency_code),
+      functionalAmount: num(r.functional_amount),
+      branchId: optStr(r.branch_id),
+      assetId: optStr(r.asset_id),
+    });
+    linesByEntry.set(eid, list);
+  }
+
+  const jeRows = db.prepare("SELECT * FROM journal_entries ORDER BY accounting_date DESC, entry_number DESC").all() as Row[];
+  const journalEntries: JournalEntry[] = jeRows.map((r) => ({
+    id: str(r.id),
+    bookId: str(r.book_id),
+    entryNumber: str(r.entry_number),
+    accountingDate: str(r.accounting_date),
+    description: { en: str(r.description_en), ar: str(r.description_ar) },
+    totalDebit: num(r.total_debit),
+    totalCredit: num(r.total_credit),
+    status: str(r.status) as JournalEntry["status"],
+    createdAt: str(r.created_at),
+    lines: linesByEntry.get(str(r.id)) ?? [],
+  }));
+
   return {
     buildings,
     floors,
@@ -1482,6 +2189,28 @@ export function readFullState(db: DatabaseSync): MandabState {
     movements,
     auditSessions,
     auditLogs,
+
+    // EFAM Collections
+    organization,
+    branches,
+    currencies,
+    exchangeRates,
+    countries,
+    cities,
+    languages,
+    timezones,
+    assetCategories,
+    assetClasses,
+    conditions,
+    costCenters,
+    people,
+    companies,
+    accountingBooks,
+    depreciationPolicies,
+    assetBookSettings,
+    depreciationRuns,
+    chartOfAccounts,
+    journalEntries,
   };
 }
 
@@ -1536,6 +2265,28 @@ export function resetSqliteToSeed(db: DatabaseSync, role: UserRole): void {
     db.exec("DELETE FROM floors;");
     db.exec("DELETE FROM buildings;");
     db.exec("DELETE FROM audit_logs;");
+    db.exec("DELETE FROM journal_lines;");
+    db.exec("DELETE FROM journal_entries;");
+    db.exec("DELETE FROM chart_of_accounts;");
+    db.exec("DELETE FROM depreciation_run_lines;");
+    db.exec("DELETE FROM depreciation_runs;");
+    db.exec("DELETE FROM asset_book_settings;");
+    db.exec("DELETE FROM depreciation_policies;");
+    db.exec("DELETE FROM accounting_books;");
+    db.exec("DELETE FROM companies;");
+    db.exec("DELETE FROM people;");
+    db.exec("DELETE FROM cost_centers;");
+    db.exec("DELETE FROM asset_conditions_efam;");
+    db.exec("DELETE FROM asset_classes_efam;");
+    db.exec("DELETE FROM asset_categories_efam;");
+    db.exec("DELETE FROM timezones;");
+    db.exec("DELETE FROM languages;");
+    db.exec("DELETE FROM exchange_rates;");
+    db.exec("DELETE FROM currencies;");
+    db.exec("DELETE FROM cities;");
+    db.exec("DELETE FROM countries;");
+    db.exec("DELETE FROM branches;");
+    db.exec("DELETE FROM organizations;");
     seedDatabase(db, createSeedState());
     insertAuditLog(
       db,

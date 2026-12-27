@@ -27,7 +27,8 @@ export type Permission =
   | "maintenance:manage"
   | "requisition:create"
   | "requisition:approve"
-  | "po:manage";
+  | "po:manage"
+  | "enterprise:manage";
 
 export type AssetCategory = "medical" | "non_medical" | "it_equipment" | "furniture";
 export type AssetCondition = "excellent" | "good" | "fair" | "poor";
@@ -383,6 +384,12 @@ export interface AuditLogEntry {
     | "admin.warehouse_add"
     | "admin.user_create"
     | "admin.user_toggle"
+    | "enterprise.branch_create"
+    | "enterprise.exchange_rate_add"
+    | "enterprise.person_create"
+    | "enterprise.company_create"
+    | "enterprise.depreciation_run"
+    | "enterprise.journal_entry_create"
     | "system.reset";
   entityType:
     | "asset"
@@ -398,9 +405,227 @@ export interface AuditLogEntry {
     | "requisition"
     | "purchase_order"
     | "user"
+    | "enterprise"
     | "system";
   entityId: string;
   summary: LocalizedText;
+}
+
+export interface Organization {
+  id: string;
+  code: string;
+  legalName: LocalizedText;
+  registrationRef: string;
+  taxNumber: string;
+  functionalCurrencyCode: string;
+  fiscalYearStart: string;
+  countryCode: string;
+  city: LocalizedText;
+  timezone: string;
+  status: "active" | "suspended";
+  createdAt: string;
+}
+
+export interface Branch {
+  id: string;
+  organizationId: string;
+  branchCode: string;
+  name: LocalizedText;
+  countryCode: string;
+  cityId?: string;
+  address: LocalizedText;
+  isHeadquarters: boolean;
+  status: "active" | "inactive";
+  createdAt: string;
+}
+
+export interface Country {
+  code: string;
+  name: LocalizedText;
+  phoneCode: string;
+  currencyCode: string;
+}
+
+export interface City {
+  id: string;
+  countryCode: string;
+  code: string;
+  name: LocalizedText;
+}
+
+export interface Currency {
+  code: string;
+  name: LocalizedText;
+  symbol: LocalizedText;
+  minorUnit: number;
+  isFunctional: boolean;
+  active: boolean;
+}
+
+export interface ExchangeRate {
+  id: string;
+  fromCurrency: string;
+  toCurrency: string;
+  rate: number;
+  rateDate: string;
+  source: string;
+  approvalStatus: "approved" | "pending" | "rejected";
+}
+
+export interface LanguageEntity {
+  code: string;
+  name: LocalizedText;
+  direction: "rtl" | "ltr";
+  isDefault: boolean;
+}
+
+export interface TimezoneEntity {
+  code: string;
+  name: LocalizedText;
+  offsetStr: string;
+}
+
+export interface AssetCategoryEntity {
+  id: string;
+  code: string;
+  name: LocalizedText;
+  parentId?: string | null;
+  usefulLifeYears: number;
+  depreciationMethod: "straight_line" | "declining_balance";
+}
+
+export interface AssetClassEntity {
+  id: string;
+  categoryId: string;
+  code: string;
+  name: LocalizedText;
+  defaultUsefulLife: number;
+}
+
+export interface AssetConditionEntity {
+  code: AssetCondition | "scrap";
+  name: LocalizedText;
+  isOperational: boolean;
+}
+
+export interface CostCenter {
+  id: string;
+  branchId: string;
+  code: string;
+  name: LocalizedText;
+  managerName: string;
+}
+
+export interface Person {
+  id: string;
+  employeeCode: string;
+  name: LocalizedText;
+  email: string;
+  phone: string;
+  branchId: string;
+  departmentId: string;
+  title: LocalizedText;
+  status: "active" | "inactive";
+}
+
+export interface CompanySupplier {
+  id: string;
+  code: string;
+  name: LocalizedText;
+  taxReference: string;
+  contactPerson: string;
+  phone: string;
+  email: string;
+  city: LocalizedText;
+  countryCode: string;
+  status: "active" | "inactive";
+}
+
+export interface AccountingBook {
+  id: string;
+  code: "FINANCIAL" | "TAX";
+  name: LocalizedText;
+  framework: string;
+  functionalCurrency: string;
+  active: boolean;
+}
+
+export interface DepreciationPolicy {
+  id: string;
+  bookId: string;
+  code: string;
+  name: LocalizedText;
+  method: "straight_line" | "declining_balance";
+  usefulLifeYears: number;
+  ratePercent: number;
+  effectiveFrom: string;
+}
+
+export interface AssetBookSetting {
+  id: string;
+  assetId: string;
+  bookId: string;
+  depreciableBasis: number;
+  residualValue: number;
+  usefulLifeYears: number;
+  accumulatedDepreciation: number;
+  currentBookValue: number;
+  startDate: string;
+}
+
+export interface DepreciationRun {
+  id: string;
+  bookId: string;
+  periodCode: string;
+  totalDepreciation: number;
+  assetsCount: number;
+  status: "draft" | "posted" | "reversed";
+  runDate: string;
+  journalEntryId?: string | null;
+}
+
+export interface DepreciationRunLine {
+  id: string;
+  runId: string;
+  assetId: string;
+  openingBookValue: number;
+  depreciationAmount: number;
+  accumulatedDepreciation: number;
+  closingBookValue: number;
+  methodApplied: string;
+}
+
+export interface Account {
+  id: string;
+  code: string;
+  name: LocalizedText;
+  type: "asset" | "liability" | "equity" | "revenue" | "expense";
+  isActive: boolean;
+}
+
+export interface JournalEntry {
+  id: string;
+  bookId: string;
+  entryNumber: string;
+  accountingDate: string;
+  description: LocalizedText;
+  totalDebit: number;
+  totalCredit: number;
+  status: "posted" | "draft" | "reversed";
+  createdAt: string;
+  lines?: JournalLine[];
+}
+
+export interface JournalLine {
+  id: string;
+  entryId: string;
+  accountId: string;
+  debit: number;
+  credit: number;
+  currencyCode: string;
+  functionalAmount: number;
+  branchId?: string;
+  assetId?: string;
 }
 
 export interface MandabState {
@@ -424,6 +649,28 @@ export interface MandabState {
   movements: StockMovement[];
   auditSessions: AuditSession[];
   auditLogs: AuditLogEntry[];
+
+  // EFAM Enterprise Dimensions
+  organization?: Organization;
+  branches: Branch[];
+  currencies: Currency[];
+  exchangeRates: ExchangeRate[];
+  countries: Country[];
+  cities: City[];
+  languages: LanguageEntity[];
+  timezones: TimezoneEntity[];
+  assetCategories: AssetCategoryEntity[];
+  assetClasses: AssetClassEntity[];
+  conditions: AssetConditionEntity[];
+  costCenters: CostCenter[];
+  people: Person[];
+  companies: CompanySupplier[];
+  accountingBooks: AccountingBook[];
+  depreciationPolicies: DepreciationPolicy[];
+  assetBookSettings: AssetBookSetting[];
+  depreciationRuns: DepreciationRun[];
+  chartOfAccounts: Account[];
+  journalEntries: JournalEntry[];
 }
 
 export type NavSection =
@@ -432,4 +679,5 @@ export type NavSection =
   | "custody"
   | "inventory"
   | "audit"
-  | "admin";
+  | "admin"
+  | "enterprise";

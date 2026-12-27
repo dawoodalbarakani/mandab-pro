@@ -1200,5 +1200,297 @@ export function createSeedState(anchorDate?: Date): MandabState {
         },
       },
     ],
+
+    // EFAM Enterprise Dimensions Baseline
+    organization: {
+      id: "org-albarakani-holding",
+      code: "EFAM-YE-01",
+      legalName: {
+        en: "Al-Barakani Enterprise Holdings Ltd.",
+        ar: "مجموعة البركاني للمشاريع القابضة المحدودة",
+      },
+      registrationRef: "YE-CR-904412-SNA",
+      taxNumber: "YE-TAX-889104",
+      functionalCurrencyCode: "YER",
+      fiscalYearStart: "01-01",
+      countryCode: "YE",
+      city: { en: "Sana'a", ar: "صنعاء" },
+      timezone: "Asia/Aden",
+      status: "active",
+      createdAt: isoDaysAgo(365),
+    },
+
+    branches: [
+      {
+        id: "br-sna-hq",
+        organizationId: "org-albarakani-holding",
+        branchCode: "SNA-HQ",
+        name: { en: "Sana'a Headquarters Complex", ar: "المقر الرئيسي — صنعاء" },
+        countryCode: "YE",
+        cityId: "city-ye-sna",
+        address: { en: "Al-Zubairy Street, Diplomatic Quarter, Sana'a", ar: "شارع الزبيري، الحي الدبلوماسي، صنعاء" },
+        isHeadquarters: true,
+        status: "active",
+        createdAt: isoDaysAgo(365),
+      },
+      {
+        id: "br-adn-01",
+        organizationId: "org-albarakani-holding",
+        branchCode: "ADN-01",
+        name: { en: "Aden Medical & Logistics Center", ar: "مركز عدن الطبي واللوجستي" },
+        countryCode: "YE",
+        cityId: "city-ye-adn",
+        address: { en: "Crater Coastal Road, Aden Free Zone, Aden", ar: "طريق صيرة الساحلي، المنطقة الحرة، عدن" },
+        isHeadquarters: false,
+        status: "active",
+        createdAt: isoDaysAgo(240),
+      },
+      {
+        id: "br-taz-01",
+        organizationId: "org-albarakani-holding",
+        branchCode: "TAZ-01",
+        name: { en: "Taiz Regional Center", ar: "فرع تعز الإقليمي" },
+        countryCode: "YE",
+        cityId: "city-ye-taz",
+        address: { en: "Gamal Abdelnasser Avenue, Taiz", ar: "شارع جمال عبدالناصر، تعز" },
+        isHeadquarters: false,
+        status: "active",
+        createdAt: isoDaysAgo(180),
+      },
+      {
+        id: "br-hod-01",
+        organizationId: "org-albarakani-holding",
+        branchCode: "HOD-01",
+        name: { en: "Hodeidah Port Logistics Hub", ar: "مركز ميناء الحديدة للخدمات اللوجستية" },
+        countryCode: "YE",
+        cityId: "city-ye-hod",
+        address: { en: "Port Access Road, Mina District, Hodeidah", ar: "طريق الميناء، مديرية الميناء، الحديدة" },
+        isHeadquarters: false,
+        status: "active",
+        createdAt: isoDaysAgo(120),
+      },
+    ],
+
+    countries: [
+      { code: "YE", name: { en: "Republic of Yemen", ar: "الجمهورية اليمنية" }, phoneCode: "+967", currencyCode: "YER" },
+      { code: "SA", name: { en: "Kingdom of Saudi Arabia", ar: "المملكة العربية السعودية" }, phoneCode: "+966", currencyCode: "SAR" },
+      { code: "AE", name: { en: "United Arab Emirates", ar: "الإمارات العربية المتحدة" }, phoneCode: "+971", currencyCode: "AED" },
+      { code: "EG", name: { en: "Arab Republic of Egypt", ar: "جمهورية مصر العربية" }, phoneCode: "+20", currencyCode: "EGP" },
+    ],
+
+    cities: [
+      { id: "city-ye-sna", countryCode: "YE", code: "SNA", name: { en: "Sana'a", ar: "صنعاء" } },
+      { id: "city-ye-adn", countryCode: "YE", code: "ADN", name: { en: "Aden", ar: "عدن" } },
+      { id: "city-ye-taz", countryCode: "YE", code: "TAZ", name: { en: "Taiz", ar: "تعز" } },
+      { id: "city-ye-hod", countryCode: "YE", code: "HOD", name: { en: "Hodeidah", ar: "الحديدة" } },
+      { id: "city-sa-ruh", countryCode: "SA", code: "RUH", name: { en: "Riyadh", ar: "الرياض" } },
+      { id: "city-sa-jed", countryCode: "SA", code: "JED", name: { en: "Jeddah", ar: "جدة" } },
+      { id: "city-ae-dxb", countryCode: "AE", code: "DXB", name: { en: "Dubai", ar: "دبي" } },
+      { id: "city-eg-cai", countryCode: "EG", code: "CAI", name: { en: "Cairo", ar: "القاهرة" } },
+    ],
+
+    currencies: [
+      { code: "YER", name: { en: "Yemeni Rial", ar: "ريال يمني" }, symbol: { en: "YER", ar: "ر.ي" }, minorUnit: 2, isFunctional: true, active: true },
+      { code: "USD", name: { en: "US Dollar", ar: "دولار أمريكي" }, symbol: { en: "$", ar: "$" }, minorUnit: 2, isFunctional: false, active: true },
+      { code: "SAR", name: { en: "Saudi Riyal", ar: "ريال سعودي" }, symbol: { en: "SAR", ar: "ر.س" }, minorUnit: 2, isFunctional: false, active: true },
+      { code: "EUR", name: { en: "Euro", ar: "يورو" }, symbol: { en: "€", ar: "€" }, minorUnit: 2, isFunctional: false, active: true },
+    ],
+
+    exchangeRates: [
+      { id: "xr-usd-yer", fromCurrency: "USD", toCurrency: "YER", rate: 535.50, rateDate: daysFromNow(0), source: "Central Bank Baseline / السوق المصرفي", approvalStatus: "approved" },
+      { id: "xr-sar-yer", fromCurrency: "SAR", toCurrency: "YER", rate: 142.20, rateDate: daysFromNow(0), source: "Commercial Bulletin / نشرة البنوك", approvalStatus: "approved" },
+      { id: "xr-eur-yer", fromCurrency: "EUR", toCurrency: "YER", rate: 580.00, rateDate: daysFromNow(0), source: "Treasury Spot Rate", approvalStatus: "approved" },
+      { id: "xr-yer-yer", fromCurrency: "YER", toCurrency: "YER", rate: 1.00, rateDate: daysFromNow(0), source: "Functional Parity", approvalStatus: "approved" },
+    ],
+
+    languages: [
+      { code: "ar", name: { en: "Arabic (Official)", ar: "العربية (الرسمية)" }, direction: "rtl", isDefault: true },
+      { code: "en", name: { en: "English (International)", ar: "الإنجليزية (الدولية)" }, direction: "ltr", isDefault: false },
+    ],
+
+    timezones: [
+      { code: "Asia/Aden", name: { en: "Yemen Time (Arabia Standard)", ar: "توقيت اليمن (صنعاء / عدن)" }, offsetStr: "UTC+03:00" },
+      { code: "Asia/Riyadh", name: { en: "Arabia Standard Time (Riyadh)", ar: "توقيت مكة المكرمة / الرياض" }, offsetStr: "UTC+03:00" },
+      { code: "UTC", name: { en: "Coordinated Universal Time", ar: "التوقيت العالمي الموحد" }, offsetStr: "UTC+00:00" },
+    ],
+
+    assetCategories: [
+      { id: "cat-med", code: "MED", name: { en: "Medical Equipment & Devices", ar: "الأجهزة والمعدات الطبية" }, usefulLifeYears: 7, depreciationMethod: "straight_line" },
+      { id: "cat-it", code: "IT", name: { en: "Information Technology & Hardware", ar: "تقنية المعلومات والأجهزة" }, usefulLifeYears: 4, depreciationMethod: "straight_line" },
+      { id: "cat-veh", code: "VEH", name: { en: "Vehicles & Ambulances", ar: "المركبات وسيارات الإسعاف" }, usefulLifeYears: 5, depreciationMethod: "declining_balance" },
+      { id: "cat-fur", code: "FUR", name: { en: "Furniture & Hospital Fixtures", ar: "الأثاث والتجهيزات السريرية" }, usefulLifeYears: 10, depreciationMethod: "straight_line" },
+      { id: "cat-bld", code: "BLD", name: { en: "Buildings & Infrastructure", ar: "المباني والمنشآت" }, usefulLifeYears: 30, depreciationMethod: "straight_line" },
+    ],
+
+    assetClasses: [
+      { id: "cls-vent", categoryId: "cat-med", code: "VENT", name: { en: "High-Acuity Mechanical Ventilators", ar: "أجهزة التنفس الصناعي المتقدمة" }, defaultUsefulLife: 7 },
+      { id: "cls-diag", categoryId: "cat-med", code: "DIAG", name: { en: "Diagnostic Ultrasound & Radiology", ar: "أجهزة الموجات فوق الصوتية والأشعة" }, defaultUsefulLife: 8 },
+      { id: "cls-anes", categoryId: "cat-med", code: "ANES", name: { en: "Anesthesia & Surgical Units", ar: "محطات التخدير وغرف العمليات" }, defaultUsefulLife: 6 },
+      { id: "cls-mon", categoryId: "cat-med", code: "MON", name: { en: "Bedside Physiological Monitors", ar: "شاشات مراقبة العلامات الحيوية" }, defaultUsefulLife: 5 },
+      { id: "cls-srv", categoryId: "cat-it", code: "SRV", name: { en: "Enterprise Data Servers & Storage", ar: "خوادم وأنظمة التخزين المؤسسية" }, defaultUsefulLife: 4 },
+      { id: "cls-wrk", categoryId: "cat-it", code: "WRK", name: { en: "Mobile Workstations & Terminals", ar: "محطات العمل الطبية المتنقلة" }, defaultUsefulLife: 3 },
+    ],
+
+    conditions: [
+      { code: "excellent", name: { en: "Excellent (New / As-New)", ar: "ممتازة (جديد / شبه جديد)" }, isOperational: true },
+      { code: "good", name: { en: "Good (Fully Functional)", ar: "جيدة (تعمل بكامل الكفاءة)" }, isOperational: true },
+      { code: "fair", name: { en: "Fair (Requires Preventive Service)", ar: "مقبولة (تحتاج صيانة دورية)" }, isOperational: true },
+      { code: "poor", name: { en: "Poor (Critical / Impaired)", ar: "حرجة (معطلة أو غير آمنة)" }, isOperational: false },
+      { code: "scrap", name: { en: "Scrap / Decommissioned", ar: "تالفة / خردة منسقة" }, isOperational: false },
+    ],
+
+    costCenters: [
+      { id: "cc-sna-adm", branchId: "br-sna-hq", code: "CC-101", name: { en: "Sana'a General Administration", ar: "الإدارة العامة — صنعاء" }, managerName: "Tariq Al-Barakani" },
+      { id: "cc-icu-med", branchId: "br-sna-hq", code: "CC-201", name: { en: "ICU & Critical Care Operations", ar: "عمليات العناية المركزة والطوارئ" }, managerName: "Dr. Samira Al-Mutairi" },
+      { id: "cc-adn-med", branchId: "br-adn-01", code: "CC-301", name: { en: "Aden Medical Services", ar: "الخدمات الطبية — عدن" }, managerName: "Dr. Khaled Al-Sabahi" },
+      { id: "cc-taz-log", branchId: "br-taz-01", code: "CC-401", name: { en: "Taiz Supply & Logistics", ar: "الإمداد والمستودعات — تعز" }, managerName: "Marwan Al-Sharabi" },
+    ],
+
+    people: [
+      { id: "per-001", employeeCode: "EMP-YE-001", name: { en: "Dawood Al-Barakani", ar: "داوود البركاني" }, email: "dawood@albarakani-efam.ye", phone: "+967-1-445890", branchId: "br-sna-hq", departmentId: "dept-icu", title: { en: "Executive Managing Director", ar: "المدير التنفيذي العام" }, status: "active" },
+      { id: "per-002", employeeCode: "EMP-YE-002", name: { en: "Tariq Al-Mansour", ar: "طارق المنصور" }, email: "tariq@albarakani-efam.ye", phone: "+967-1-445891", branchId: "br-sna-hq", departmentId: "dept-bme", title: { en: "Chief System Administrator", ar: "مدير تقنية المعلومات والأنظمة" }, status: "active" },
+      { id: "per-003", employeeCode: "EMP-YE-003", name: { en: "Noura Al-Qahtani", ar: "نورة القحطاني" }, email: "noura@albarakani-efam.ye", phone: "+967-1-445892", branchId: "br-sna-hq", departmentId: "dept-bme", title: { en: "Enterprise Asset Controller", ar: "مراقبة الأصول الثابتة" }, status: "active" },
+      { id: "per-004", employeeCode: "EMP-YE-004", name: { en: "Eng. Omar Al-Ghamdi", ar: "م. عمر الغامدي" }, email: "omar@albarakani-efam.ye", phone: "+967-1-445893", branchId: "br-sna-hq", departmentId: "dept-bme", title: { en: "Lead Biomedical Custodian", ar: "كبير مهندسي الصيانة الطبية" }, status: "active" },
+      { id: "per-005", employeeCode: "EMP-YE-005", name: { en: "Sara Al-Zahrani", ar: "سارة الزهراني" }, email: "sara@albarakani-efam.ye", phone: "+967-1-445894", branchId: "br-sna-hq", departmentId: "dept-icu", title: { en: "ICU Department Custodian", ar: "أمينة عهدة العناية المركزة" }, status: "active" },
+    ],
+
+    companies: [
+      { id: "cmp-001", code: "VEND-DRG", name: { en: "Drägerwerk AG & Co. (Yemen Agency)", ar: "دريجر الألمانية — وكالة اليمن" }, taxReference: "YE-TAX-88910", contactPerson: "Rami Ba-Abaad", phone: "+967-1-213456", email: "sales.yemen@draeger-partner.ye", city: { en: "Sana'a", ar: "صنعاء" }, countryCode: "YE", status: "active" },
+      { id: "cmp-002", code: "VEND-PHL", name: { en: "Philips Healthcare ME Distribution", ar: "فيليبس للرعاية الصحية — الشرق الأوسط" }, taxReference: "YE-TAX-77215", contactPerson: "Amal Al-Hubaishi", phone: "+967-2-234567", email: "support@philips-yemen.com", city: { en: "Aden", ar: "عدن" }, countryCode: "YE", status: "active" },
+      { id: "cmp-003", code: "VEND-GE", name: { en: "GE HealthCare Diagnostics Yemen", ar: "جنرال إلكتريك للرعاية الصحية — اليمن" }, taxReference: "YE-TAX-66104", contactPerson: "Waleed Al-Kohlani", phone: "+967-1-314159", email: "ge.diagnostics@kohlani-ye.com", city: { en: "Sana'a", ar: "صنعاء" }, countryCode: "YE", status: "active" },
+      { id: "cmp-004", code: "VEND-NAT", name: { en: "Yemen National Medical Supplies Corp", ar: "المؤسسة الوطنية اليمنية للمستلزمات الطبية" }, taxReference: "YE-TAX-10928", contactPerson: "Basheer Al-Ariqi", phone: "+967-4-267890", email: "info@yemen-medical-supplies.ye", city: { en: "Taiz", ar: "تعز" }, countryCode: "YE", status: "active" },
+    ],
+
+    accountingBooks: [
+      { id: "bk-fin", code: "FINANCIAL", name: { en: "Financial Commercial Book (IFRS)", ar: "الدفتر المالي التجاري (معايير IFRS)" }, framework: "IFRS / Commercial Accounting", functionalCurrency: "YER", active: true },
+      { id: "bk-tax", code: "TAX", name: { en: "Tax Authority Book (Yemeni Law No. 17)", ar: "الدفتر الضريبي (قانون الضرائب اليمني رقم 17)" }, framework: "Republic of Yemen Tax Law No. 17", functionalCurrency: "YER", active: true },
+    ],
+
+    depreciationPolicies: [
+      { id: "pol-fin-med", bookId: "bk-fin", code: "POL-FIN-MED", name: { en: "Commercial Medical Straight-Line (7 Yrs)", ar: "الاستهلاك المالي للأجهزة الطبية — قسط ثابت (7 سنوات)" }, method: "straight_line", usefulLifeYears: 7, ratePercent: 14.28, effectiveFrom: "2024-01-01" },
+      { id: "pol-tax-med", bookId: "bk-tax", code: "POL-TAX-MED", name: { en: "Yemeni Tax Law Medical Equipment (5 Yrs)", ar: "استهلاك الضرائب اليمني للأجهزة — 20% سنوياً (5 سنوات)" }, method: "straight_line", usefulLifeYears: 5, ratePercent: 20.00, effectiveFrom: "2024-01-01" },
+      { id: "pol-fin-it", bookId: "bk-fin", code: "POL-FIN-IT", name: { en: "Commercial IT Hardware Straight-Line (4 Yrs)", ar: "الاستهلاك المالي لأجهزة الحاسوب — قسط ثابت (4 سنوات)" }, method: "straight_line", usefulLifeYears: 4, ratePercent: 25.00, effectiveFrom: "2024-01-01" },
+      { id: "pol-tax-it", bookId: "bk-tax", code: "POL-TAX-IT", name: { en: "Yemeni Tax Law IT Accelerated (3 Yrs)", ar: "استهلاك الضرائب المتسارع للتقنية — 33.3% سنوياً" }, method: "declining_balance", usefulLifeYears: 3, ratePercent: 33.33, effectiveFrom: "2024-01-01" },
+    ],
+
+    assetBookSettings: [
+      { id: "abs-01-fin", assetId: "MND-AST-1001", bookId: "bk-fin", depreciableBasis: 148000, residualValue: 8000, usefulLifeYears: 7, accumulatedDepreciation: 30000, currentBookValue: 118000, startDate: "2024-03-14" },
+      { id: "abs-01-tax", assetId: "MND-AST-1001", bookId: "bk-tax", depreciableBasis: 148000, residualValue: 0, usefulLifeYears: 5, accumulatedDepreciation: 44400, currentBookValue: 103600, startDate: "2024-03-14" },
+      { id: "abs-02-fin", assetId: "MND-AST-1002", bookId: "bk-fin", depreciableBasis: 42500, residualValue: 2500, usefulLifeYears: 5, accumulatedDepreciation: 12000, currentBookValue: 30500, startDate: "2023-11-02" },
+      { id: "abs-02-tax", assetId: "MND-AST-1002", bookId: "bk-tax", depreciableBasis: 42500, residualValue: 0, usefulLifeYears: 5, accumulatedDepreciation: 17000, currentBookValue: 25500, startDate: "2023-11-02" },
+      { id: "abs-03-fin", assetId: "MND-AST-1003", bookId: "bk-fin", depreciableBasis: 112000, residualValue: 5000, usefulLifeYears: 7, accumulatedDepreciation: 15285, currentBookValue: 96715, startDate: "2024-06-20" },
+      { id: "abs-03-tax", assetId: "MND-AST-1003", bookId: "bk-tax", depreciableBasis: 112000, residualValue: 0, usefulLifeYears: 5, accumulatedDepreciation: 22400, currentBookValue: 89600, startDate: "2024-06-20" },
+      { id: "abs-05-fin", assetId: "MND-AST-1005", bookId: "bk-fin", depreciableBasis: 195000, residualValue: 10000, usefulLifeYears: 6, accumulatedDepreciation: 46250, currentBookValue: 148750, startDate: "2024-01-18" },
+      { id: "abs-05-tax", assetId: "MND-AST-1005", bookId: "bk-tax", depreciableBasis: 195000, residualValue: 0, usefulLifeYears: 5, accumulatedDepreciation: 58500, currentBookValue: 136500, startDate: "2024-01-18" },
+    ],
+
+    depreciationRuns: [
+      {
+        id: "RUN-2026-M01",
+        bookId: "bk-fin",
+        periodCode: "2026-01",
+        totalDepreciation: 6450,
+        assetsCount: 4,
+        status: "posted",
+        runDate: isoDaysAgo(15),
+        journalEntryId: "JE-2026-001",
+      },
+      {
+        id: "RUN-2026-TAX-01",
+        bookId: "bk-tax",
+        periodCode: "2026-01",
+        totalDepreciation: 8290,
+        assetsCount: 4,
+        status: "posted",
+        runDate: isoDaysAgo(15),
+        journalEntryId: "JE-2026-002",
+      },
+    ],
+
+    chartOfAccounts: [
+      { id: "acc-1500", code: "1500", name: { en: "Fixed Assets — Medical Equipment at Cost", ar: "الأصول الثابتة — أجهزة ومعدات طبية بالتكلفة" }, type: "asset", isActive: true },
+      { id: "acc-1590", code: "1590", name: { en: "Accumulated Depreciation — Medical Equipment", ar: "مجمع استهلاك الأجهزة والمعدات الطبية" }, type: "asset", isActive: true },
+      { id: "acc-1510", code: "1510", name: { en: "Fixed Assets — IT Hardware & Servers", ar: "الأصول الثابتة — أجهزة وشبكات تقنية المعلومات" }, type: "asset", isActive: true },
+      { id: "acc-1591", code: "1591", name: { en: "Accumulated Depreciation — IT Hardware", ar: "مجمع استهلاك تقنية المعلومات" }, type: "asset", isActive: true },
+      { id: "acc-6500", code: "6500", name: { en: "Depreciation Expense — Medical Assets", ar: "مصروف استهلاك الأجهزة والمعدات الطبية" }, type: "expense", isActive: true },
+      { id: "acc-6510", code: "6510", name: { en: "Depreciation Expense — IT Infrastructure", ar: "مصروف استهلاك تقنية المعلومات" }, type: "expense", isActive: true },
+      { id: "acc-1100", code: "1100", name: { en: "Central Treasury & Operating Bank Accounts (YER)", ar: "الخزينة والحسابات البنكية التشغيلية (ريال يمني)" }, type: "asset", isActive: true },
+      { id: "acc-2100", code: "2100", name: { en: "Accounts Payable — Equipment Suppliers", ar: "الموردون والدائنون التجاريون" }, type: "liability", isActive: true },
+    ],
+
+    journalEntries: [
+      {
+        id: "JE-2026-001",
+        bookId: "bk-fin",
+        entryNumber: "JE-2026-0001",
+        accountingDate: isoDaysAgo(15).slice(0, 10),
+        description: {
+          en: "Monthly Fixed Assets Commercial Depreciation — Period 2026-01 (YER)",
+          ar: "قيد استهلاك الأصول الثابتة التجاري الشهري — الفترة 2026-01 (ريال يمني)",
+        },
+        totalDebit: 6450,
+        totalCredit: 6450,
+        status: "posted",
+        createdAt: isoDaysAgo(15),
+        lines: [
+          {
+            id: "jel-001",
+            entryId: "JE-2026-001",
+            accountId: "acc-6500",
+            debit: 6450,
+            credit: 0,
+            currencyCode: "YER",
+            functionalAmount: 6450,
+            branchId: "br-sna-hq",
+          },
+          {
+            id: "jel-002",
+            entryId: "JE-2026-001",
+            accountId: "acc-1590",
+            debit: 0,
+            credit: 6450,
+            currencyCode: "YER",
+            functionalAmount: 6450,
+            branchId: "br-sna-hq",
+          },
+        ],
+      },
+      {
+        id: "JE-2026-002",
+        bookId: "bk-tax",
+        entryNumber: "JE-2026-TAX-01",
+        accountingDate: isoDaysAgo(15).slice(0, 10),
+        description: {
+          en: "Tax Statutory Depreciation Schedule Run — Law No. 17 / 2026-01",
+          ar: "جدول الإهلاك الضريبي النظامي — قانون الضرائب رقم 17 للفترة 2026-01",
+        },
+        totalDebit: 8290,
+        totalCredit: 8290,
+        status: "posted",
+        createdAt: isoDaysAgo(15),
+        lines: [
+          {
+            id: "jel-003",
+            entryId: "JE-2026-002",
+            accountId: "acc-6500",
+            debit: 8290,
+            credit: 0,
+            currencyCode: "YER",
+            functionalAmount: 8290,
+            branchId: "br-sna-hq",
+          },
+          {
+            id: "jel-004",
+            entryId: "JE-2026-002",
+            accountId: "acc-1590",
+            debit: 0,
+            credit: 8290,
+            currencyCode: "YER",
+            functionalAmount: 8290,
+            branchId: "br-sna-hq",
+          },
+        ],
+      },
+    ],
   };
 }

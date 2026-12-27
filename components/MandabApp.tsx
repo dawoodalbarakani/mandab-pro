@@ -19,6 +19,7 @@ import {
   ShoppingCart,
   Wrench,
   X,
+  Landmark,
 } from "lucide-react";
 import { MandabProvider, SSR_SEED_ANCHOR_ISO, useMandab } from "./MandabContext";
 import { getRoleDefinition, ROLES } from "@/lib/rbac";
@@ -30,6 +31,7 @@ import CustodyView from "./CustodyView";
 import InventoryView from "./InventoryView";
 import AuditView from "./AuditView";
 import AdminView from "./AdminView";
+import EnterpriseView from "./EnterpriseView";
 import ScannerModal from "./ScannerModal";
 import AuthModal from "./AuthModal";
 
@@ -258,6 +260,7 @@ function WorkspaceShell() {
     { id: "inventory", label: t.nav.inventory, shortLabel: lang === "ar" ? "المخزون" : "Stock", icon: Package },
     { id: "audit", label: t.nav.audit, shortLabel: lang === "ar" ? "الجرد" : "Audit", icon: ClipboardCheck },
     { id: "admin", label: t.nav.admin, shortLabel: lang === "ar" ? "الإدارة" : "Admin", icon: ShieldCheck },
+    { id: "enterprise", label: lang === "ar" ? "أبعاد المؤسسة والدفاتر" : "Enterprise & Books", shortLabel: lang === "ar" ? "المؤسسة" : "Enterprise", icon: Landmark },
   ];
 
   const activeRoleDef = getRoleDefinition(role);
@@ -573,6 +576,7 @@ function WorkspaceShell() {
               {activeNav === "inventory" && <InventoryView />}
               {activeNav === "audit" && <AuditView />}
               {activeNav === "admin" && <AdminView />}
+              {activeNav === "enterprise" && <EnterpriseView />}
             </motion.div>
           </AnimatePresence>
         </main>

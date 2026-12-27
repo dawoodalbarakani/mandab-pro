@@ -2692,6 +2692,344 @@ export async function POST(req: NextRequest) {
         break;
       }
 
+      case "enterprise.branch_create": {
+        if (!hasPermission(role, "enterprise:manage") && !hasPermission(role, "admin:manage")) {
+          throw new ApiError(403, "Permission enterprise:manage required.");
+        }
+        const branchCode = reqStr(payload, "branchCode", 40).toUpperCase();
+        const nameObj = asObj(payload.name);
+        const nameEn = reqStr(nameObj, "en", 160);
+        const nameAr = optStr(nameObj, "ar", 160) || nameEn;
+        const addrObj = payload.address ? asObj(payload.address) : {};
+        const addressEn = optStr(addrObj, "en", 300) || "Yemen";
+        const addressAr = optStr(addrObj, "ar", 300) || addressEn;
+        const countryCode = optStr(payload, "countryCode", 10) || "YE";
+        const cityId = optStr(payload, "cityId", 80) || null;
+        const isHeadquarters = Boolean(payload.isHeadquarters);
+
+        runTransaction(db, () => {
+          const org = db.prepare("SELECT id FROM organizations LIMIT 1").get() as { id: string } | undefined;
+          const orgId = org?.id ?? "org-albarakani-holding";
+          const id = generateId("BR");
+          db.prepare(`
+            INSERT INTO branches (
+              id, organization_id, branch_code, name_en, name_ar, country_code,
+              city_id, address_en, address_ar, is_headquarters, status, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)
+          `).run(
+            id,
+            orgId,
+            branchCode,
+            nameEn,
+            nameAr,
+            countryCode,
+            cityId,
+            addressEn,
+            addressAr,
+            isHeadquarters ? 1 : 0,
+            new Date().toISOString()
+          );
+          insertAuditLog(
+            db,
+            role,
+            "enterprise.branch_create",
+            "enterprise",
+            id,
+            `Created branch ${branchCode} (${nameEn}).`,
+            `إضافة فرع جديد ${branchCode} (${nameAr}).`,
+            actor
+          );
+        });
+        break;
+      }
+
+      case "enterprise.exchange_rate_add": {
+        assertPerm(role, "enterprise:manage");
+        const fromCurrency = reqStr(payload, "fromCurrency", 10).toUpperCase();
+        const toCurrency = optStr(payload, "toCurrency", 10).toUpperCase() || "YER";
+        const rate = reqNum(payload, "rate");
+        if (rate <= 0) throw new ApiError(400, "Exchange rate must be positive.");
+        const source = optStr(payload, "source", 140) || "Commercial Central Rate";
+        const id = generateId("XR");
+
+        runTransaction(db, () => {
+          db.prepare(`
+            INSERT INTO exchange_rates (id, from_currency, to_currency, rate, rate_date, source, approval_status)
+            VALUES (?, ?, ?, ?, ?, ?, 'approved')
+          `).run(id, fromCurrency, toCurrency, rate, new Date().toISOString().slice(0, 10), source);
+          insertAuditLog(
+            db,
+            role,
+            "enterprise.exchange_rate_add",
+            "enterprise",
+            id,
+            `Registered exchange rate ${fromCurrency}/${toCurrency} = ${rate}.`,
+            `تسجيل سعر صرف ${fromCurrency}/${toCurrency} = ${rate}.`,
+            actor
+          );
+        });
+        break;
+      }
+
+      case "enterprise.person_create": {
+        assertPerm(role, "enterprise:manage");
+        const employeeCode = reqStr(payload, "employeeCode", 50).toUpperCase();
+        const nameObj = asObj(payload.name);
+        const nameEn = reqStr(nameObj, "en", 160);
+        const nameAr = optStr(nameObj, "ar", 160) || nameEn;
+        const titleObj = payload.title ? asObj(payload.title) : {};
+        const titleEn = optStr(titleObj, "en", 140) || "Staff Custodian";
+        const titleAr = optStr(titleObj, "ar", 140) || titleEn;
+        const email = optStr(payload, "email", 140) || `${employeeCode.toLowerCase()}@albarakani-efam.ye`;
+        const phone = optStr(payload, "phone", 50) || "+967-1-000000";
+        const branchId = optStr(payload, "branchId", 80) || "br-sna-hq";
+        const departmentId = optStr(payload, "departmentId", 80) || "dept-icu";
+        const id = generateId("PER");
+
+        runTransaction(db, () => {
+          db.prepare(`
+            INSERT INTO people (id, employee_code, name_en, name_ar, email, phone, branch_id, department_id, title_en, title_ar, status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')
+          `).run(id, employeeCode, nameEn, nameAr, email, phone, branchId, departmentId, titleEn, titleAr);
+          insertAuditLog(
+            db,
+            role,
+            "enterprise.person_create",
+            "enterprise",
+            id,
+            `Added custodian profile ${employeeCode} (${nameEn}).`,
+            `إضافة أمين عهدة / موظف ${employeeCode} (${nameAr}).`,
+            actor
+          );
+        });
+        break;
+      }
+
+      case "enterprise.company_create": {
+        assertPerm(role, "enterprise:manage");
+        const code = reqStr(payload, "code", 50).toUpperCase();
+        const nameObj = asObj(payload.name);
+        const nameEn = reqStr(nameObj, "en", 160);
+        const nameAr = optStr(nameObj, "ar", 160) || nameEn;
+        const taxReference = reqStr(payload, "taxReference", 80);
+        const contactPerson = optStr(payload, "contactPerson", 120) || "Procurement Officer";
+        const phone = optStr(payload, "phone", 50) || "+967-1-000000";
+        const email = optStr(payload, "email", 120) || `vendor@${code.toLowerCase()}.com`;
+        const cityObj = payload.city ? asObj(payload.city) : {};
+        const cityEn = optStr(cityObj, "en", 80) || "Sana'a";
+        const cityAr = optStr(cityObj, "ar", 80) || "صنعاء";
+        const countryCode = optStr(payload, "countryCode", 10) || "YE";
+        const id = generateId("CMP");
+
+        runTransaction(db, () => {
+          db.prepare(`
+            INSERT INTO companies (id, code, name_en, name_ar, tax_reference, contact_person, phone, email, city_en, city_ar, country_code, status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')
+          `).run(id, code, nameEn, nameAr, taxReference, contactPerson, phone, email, cityEn, cityAr, countryCode);
+          insertAuditLog(
+            db,
+            role,
+            "enterprise.company_create",
+            "enterprise",
+            id,
+            `Registered company/supplier ${code} (${nameEn}) [Tax: ${taxReference}].`,
+            `تسجيل شركة / مورد ${code} (${nameAr}) [رقم ضريبي: ${taxReference}].`,
+            actor
+          );
+        });
+        break;
+      }
+
+      case "enterprise.depreciation_run": {
+        assertPerm(role, "enterprise:manage");
+        const bookId = reqStr(payload, "bookId", 50);
+        const periodCode = reqStr(payload, "periodCode", 20);
+
+        runTransaction(db, () => {
+          const existingRun = db
+            .prepare("SELECT id FROM depreciation_runs WHERE book_id = ? AND period_code = ? AND status = 'posted'")
+            .get(bookId, periodCode) as { id: string } | undefined;
+          if (existingRun) {
+            throw new ApiError(409, `A posted depreciation run for period ${periodCode} already exists in this book.`);
+          }
+
+          const settings = db
+            .prepare("SELECT * FROM asset_book_settings WHERE book_id = ? AND current_book_value > residual_value")
+            .all(bookId) as {
+            id: string;
+            asset_id: string;
+            book_id: string;
+            depreciable_basis: number;
+            residual_value: number;
+            useful_life_years: number;
+            accumulated_depreciation: number;
+            current_book_value: number;
+          }[];
+
+          if (settings.length === 0) {
+            throw new ApiError(400, "No depreciable asset settings with remaining book value found for this book.");
+          }
+
+          const runId = generateId("RUN");
+          const jeId = generateId("JE");
+          let totalDep = 0;
+          let assetCount = 0;
+
+          const insLine = db.prepare(`
+            INSERT INTO depreciation_run_lines (
+              id, run_id, asset_id, opening_book_value, depreciation_amount,
+              accumulated_depreciation, closing_book_value, method_applied
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          `);
+          const updSetting = db.prepare(`
+            UPDATE asset_book_settings
+            SET accumulated_depreciation = ?, current_book_value = ?
+            WHERE id = ?
+          `);
+
+          for (const s of settings) {
+            const monthlyDepRaw = (s.depreciable_basis - s.residual_value) / (s.useful_life_years * 12);
+            const depAmount = Math.min(
+              Math.round(monthlyDepRaw * 100) / 100,
+              Math.max(0, s.current_book_value - s.residual_value)
+            );
+            if (depAmount <= 0) continue;
+
+            const closing = Math.round((s.current_book_value - depAmount) * 100) / 100;
+            const accum = Math.round((s.accumulated_depreciation + depAmount) * 100) / 100;
+            totalDep += depAmount;
+            assetCount += 1;
+
+            insLine.run(generateId("DRL"), runId, s.asset_id, s.current_book_value, depAmount, accum, closing, "straight_line");
+            updSetting.run(accum, closing, s.id);
+          }
+
+          totalDep = Math.round(totalDep * 100) / 100;
+
+          const isTax = bookId === "bk-tax";
+          const descEn = isTax
+            ? `Tax Statutory Depreciation Run — Law No. 17 / Period ${periodCode}`
+            : `Commercial Depreciation Schedule — IFRS / Period ${periodCode}`;
+          const descAr = isTax
+            ? `جدول الإهلاك الضريبي النظامي — قانون الضرائب رقم 17 للفترة ${periodCode}`
+            : `جدول الاستهلاك المالي التجاري — المعايير الدولية للفترة ${periodCode}`;
+
+          db.prepare(`
+            INSERT INTO depreciation_runs (id, book_id, period_code, total_depreciation, assets_count, status, run_date, journal_entry_id)
+            VALUES (?, ?, ?, ?, ?, 'posted', ?, ?)
+          `).run(runId, bookId, periodCode, totalDep, assetCount, new Date().toISOString(), jeId);
+
+          const entryNum = `JE-${isTax ? "TAX" : "DEP"}-${periodCode.replace("-", "")}`;
+          db.prepare(`
+            INSERT INTO journal_entries (id, book_id, entry_number, accounting_date, description_en, description_ar, total_debit, total_credit, status, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'posted', ?)
+          `).run(jeId, bookId, entryNum, new Date().toISOString().slice(0, 10), descEn, descAr, totalDep, totalDep, new Date().toISOString());
+
+          db.prepare(`
+            INSERT INTO journal_lines (id, entry_id, account_id, debit, credit, currency_code, functional_amount, branch_id)
+            VALUES (?, ?, 'acc-6500', ?, 0, 'YER', ?, 'br-sna-hq')
+          `).run(generateId("JEL"), jeId, totalDep, totalDep);
+
+          db.prepare(`
+            INSERT INTO journal_lines (id, entry_id, account_id, debit, credit, currency_code, functional_amount, branch_id)
+            VALUES (?, ?, 'acc-1590', 0, ?, 'YER', ?, 'br-sna-hq')
+          `).run(generateId("JEL"), jeId, totalDep, totalDep);
+
+          insertAuditLog(
+            db,
+            role,
+            "enterprise.depreciation_run",
+            "enterprise",
+            runId,
+            `Posted depreciation run for ${bookId} (${periodCode}): ${totalDep} YER across ${assetCount} assets. Generated balanced entry ${entryNum}.`,
+            `اعتماد دورة استهلاك ${bookId} (${periodCode}): ${totalDep} ريال يمني على ${assetCount} أصل. إنشاء القيد المتوازن ${entryNum}.`,
+            actor
+          );
+        });
+        break;
+      }
+
+      case "enterprise.journal_entry_create": {
+        assertPerm(role, "enterprise:manage");
+        const bookId = reqStr(payload, "bookId", 50);
+        const entryNumber = reqStr(payload, "entryNumber", 50);
+        const accountingDate = reqStr(payload, "accountingDate", 30);
+        const descObj = asObj(payload.description);
+        const descriptionEn = reqStr(descObj, "en", 200);
+        const descriptionAr = optStr(descObj, "ar", 200) || descriptionEn;
+        const rawLines = Array.isArray(payload.lines) ? (payload.lines as Record<string, unknown>[]) : [];
+        if (rawLines.length < 2) {
+          throw new ApiError(400, "Journal entry requires at least 2 lines (debit and credit).");
+        }
+
+        let sumDebit = 0;
+        let sumCredit = 0;
+        const validatedLines = rawLines.map((l) => {
+          const accountId = reqStr(l, "accountId", 80);
+          const debit = Math.max(0, reqNum(l, "debit"));
+          const credit = Math.max(0, reqNum(l, "credit"));
+          const currencyCode = optStr(l, "currencyCode", 10) || "YER";
+          const functionalAmount = reqNum(l, "functionalAmount") || (debit > 0 ? debit : credit);
+          sumDebit += debit;
+          sumCredit += credit;
+          return {
+            accountId,
+            debit,
+            credit,
+            currencyCode,
+            functionalAmount,
+            branchId: optStr(l, "branchId", 80) || null,
+            assetId: optStr(l, "assetId", 80) || null,
+          };
+        });
+
+        sumDebit = Math.round(sumDebit * 100) / 100;
+        sumCredit = Math.round(sumCredit * 100) / 100;
+        if (Math.abs(sumDebit - sumCredit) > 0.01) {
+          throw new ApiError(
+            400,
+            `Double-entry imbalance: Total debit (${sumDebit}) must equal total credit (${sumCredit}).`
+          );
+        }
+
+        runTransaction(db, () => {
+          const id = generateId("JE");
+          db.prepare(`
+            INSERT INTO journal_entries (id, book_id, entry_number, accounting_date, description_en, description_ar, total_debit, total_credit, status, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'posted', ?)
+          `).run(id, bookId, entryNumber, accountingDate, descriptionEn, descriptionAr, sumDebit, sumCredit, new Date().toISOString());
+
+          const insJl = db.prepare(`
+            INSERT INTO journal_lines (id, entry_id, account_id, debit, credit, currency_code, functional_amount, branch_id, asset_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `);
+          for (const line of validatedLines) {
+            insJl.run(
+              generateId("JEL"),
+              id,
+              line.accountId,
+              line.debit,
+              line.credit,
+              line.currencyCode,
+              line.functionalAmount,
+              line.branchId,
+              line.assetId
+            );
+          }
+          insertAuditLog(
+            db,
+            role,
+            "enterprise.journal_entry_create",
+            "enterprise",
+            id,
+            `Posted manual journal entry ${entryNumber} (Balanced: ${sumDebit} YER).`,
+            `ترحيل قيد يومية متوازن ${entryNumber} (المبلغ: ${sumDebit} ريال يمني).`,
+            actor
+          );
+        });
+        break;
+      }
+
       case "system.reset": {
         assertPerm(role, "admin:manage");
         resetSqliteToSeed(db, role);

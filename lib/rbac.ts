@@ -27,6 +27,7 @@ export const ALL_PERMISSIONS: { id: Permission; label: LocalizedText }[] = [
   { id: "requisition:create", label: { en: "Request supplies", ar: "طلب مستلزمات" } },
   { id: "requisition:approve", label: { en: "Approve & fulfill requisitions", ar: "اعتماد وصرف طلبات المستلزمات" } },
   { id: "po:manage", label: { en: "Manage purchase orders & receiving", ar: "إدارة أوامر الشراء والاستلام" } },
+  { id: "enterprise:manage", label: { en: "Manage enterprise dimensions & books", ar: "إدارة أبعاد المنشأة والدفاتر" } },
 ];
 
 export const ROLES: RoleDefinition[] = [
@@ -57,6 +58,7 @@ export const ROLES: RoleDefinition[] = [
       "requisition:create",
       "requisition:approve",
       "po:manage",
+      "enterprise:manage",
     ],
   },
   {
@@ -86,6 +88,7 @@ export const ROLES: RoleDefinition[] = [
       "custody:return",
       "maintenance:manage",
       "requisition:create",
+      "enterprise:manage",
       "export:csv",
     ],
   },

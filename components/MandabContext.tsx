@@ -280,6 +280,58 @@ interface MandabContextValue {
   removeSupplyFromLocation: (allocationId: string) => Promise<ActionResult>;
   addDepartment: (dept: Omit<Department, "id">) => Promise<ActionResult>;
   addWarehouse: (wh: Omit<Warehouse, "id">) => Promise<ActionResult>;
+  createBranch: (input: {
+    branchCode: string;
+    name: LocalizedText;
+    address?: LocalizedText;
+    countryCode?: string;
+    cityId?: string;
+    isHeadquarters?: boolean;
+  }) => Promise<ActionResult>;
+  addExchangeRate: (input: {
+    fromCurrency: string;
+    toCurrency?: string;
+    rate: number;
+    source?: string;
+  }) => Promise<ActionResult>;
+  createPerson: (input: {
+    employeeCode: string;
+    name: LocalizedText;
+    title?: LocalizedText;
+    email?: string;
+    phone?: string;
+    branchId?: string;
+    departmentId?: string;
+  }) => Promise<ActionResult>;
+  createCompany: (input: {
+    code: string;
+    name: LocalizedText;
+    taxReference: string;
+    contactPerson?: string;
+    phone?: string;
+    email?: string;
+    city?: LocalizedText;
+    countryCode?: string;
+  }) => Promise<ActionResult>;
+  runDepreciation: (input: {
+    bookId: string;
+    periodCode: string;
+  }) => Promise<ActionResult>;
+  createJournalEntry: (input: {
+    bookId: string;
+    entryNumber: string;
+    accountingDate: string;
+    description: LocalizedText;
+    lines: {
+      accountId: string;
+      debit: number;
+      credit: number;
+      currencyCode?: string;
+      functionalAmount?: number;
+      branchId?: string;
+      assetId?: string;
+    }[];
+  }) => Promise<ActionResult>;
   lookupByCode: (rawCode: string) => { type: "asset" | "supply"; id: string } | null;
   downloadBackup: () => Promise<void>;
   resetDemoData: () => Promise<void>;
@@ -1078,6 +1130,66 @@ export function MandabProvider({ children }: { children: React.ReactNode }) {
     [lang, postAction]
   );
 
+  const createBranch: MandabContextValue["createBranch"] = useCallback(
+    (input) =>
+      postAction(
+        "enterprise.branch_create",
+        input as unknown as Record<string, unknown>,
+        lang === "ar" ? "تمت إضافة الفرع بنجاح" : "Branch created successfully"
+      ),
+    [lang, postAction]
+  );
+
+  const addExchangeRate: MandabContextValue["addExchangeRate"] = useCallback(
+    (input) =>
+      postAction(
+        "enterprise.exchange_rate_add",
+        input as unknown as Record<string, unknown>,
+        lang === "ar" ? "تم تسجيل سعر الصرف" : "Exchange rate registered"
+      ),
+    [lang, postAction]
+  );
+
+  const createPerson: MandabContextValue["createPerson"] = useCallback(
+    (input) =>
+      postAction(
+        "enterprise.person_create",
+        input as unknown as Record<string, unknown>,
+        lang === "ar" ? "تمت إضافة أمين العهدة" : "Personnel profile created"
+      ),
+    [lang, postAction]
+  );
+
+  const createCompany: MandabContextValue["createCompany"] = useCallback(
+    (input) =>
+      postAction(
+        "enterprise.company_create",
+        input as unknown as Record<string, unknown>,
+        lang === "ar" ? "تم تسجيل المورد أو الشركة" : "Company/supplier registered"
+      ),
+    [lang, postAction]
+  );
+
+  const runDepreciation: MandabContextValue["runDepreciation"] = useCallback(
+    (input) =>
+      postAction(
+        "enterprise.depreciation_run",
+        input as unknown as Record<string, unknown>,
+        lang === "ar" ? "تم تنفيذ دورة الإهلاك وترحيل القيود المحاسبية بنجاح" : "Depreciation run posted with balanced GL entries"
+      ),
+    [lang, postAction]
+  );
+
+  const createJournalEntry: MandabContextValue["createJournalEntry"] = useCallback(
+    (input) =>
+      postAction(
+        "enterprise.journal_entry_create",
+        input as unknown as Record<string, unknown>,
+        lang === "ar" ? "تم ترحيل قيد اليومية المتوازن" : "Balanced journal entry posted"
+      ),
+    [lang, postAction]
+  );
+
   const lookupByCode = useCallback(
     (rawCode: string): { type: "asset" | "supply"; id: string } | null => {
       const code = rawCode.trim().toUpperCase();
@@ -1206,6 +1318,12 @@ export function MandabProvider({ children }: { children: React.ReactNode }) {
     removeSupplyFromLocation,
     addDepartment,
     addWarehouse,
+    createBranch,
+    addExchangeRate,
+    createPerson,
+    createCompany,
+    runDepreciation,
+    createJournalEntry,
     lookupByCode,
     downloadBackup,
     resetDemoData,
