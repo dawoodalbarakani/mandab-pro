@@ -1,32 +1,30 @@
 # MANDAB Pro Inventory Foundation and Ledger Plan
 
-**Goal:** Establish hospital-scoped inventory catalogues, warehouses, storage locations, batches, reorder rules, and an atomic append-only stock ledger.
+**Goal:** Maintain hospital-scoped inventory catalogues, warehouses, storage locations, batches, reorder rules, and an atomic append-only stock ledger.
 
-**Architecture:** PostgreSQL is the stock system of record. RLS and narrow grants protect catalogues; a single authenticated RPC posts all movements transactionally. TypeScript domain validators provide early feedback but never replace database validation.
+**Architecture:** Drizzle ORM is the sole database access layer. SQLite and PostgreSQL have separate schemas and migration histories. Stock mutations execute only through server-side transaction services; clients never write balances or posted ledger rows.
 
-## Completed tasks
+## Current foundation
 
-- [x] TDD: add stock item, movement, and reorder rule validation tests; verify RED before implementation and GREEN after.
-- [x] Implement bilingual SKU/item validation, unit normalization, quantity precision, source/destination rules, idempotency key checks, duplicate-line rejection, and reorder thresholds in `packages/domain/src/inventory.ts`.
-- [x] Generate migrations using `supabase migration new` for `inventory_ledger` and `inventory_reorder_rules`.
-- [x] Add hospital-scoped item categories, SKUs, warehouses, hierarchical storage locations, batches, balances, reorder rules, movement headers, and movement lines.
-- [x] Add composite foreign keys, hospital-scoped unique constraints, nullable-batch uniqueness, indexes, RLS, and column-scoped catalogue grants.
-- [x] Add `post_stock_movement` RPC with permission checks, payload hashing/idempotency, complete line validation, deterministic balance row locking, atomic receipts/issues/transfers/returns/positive adjustments, and rollback on insufficient stock.
-- [x] Verify receipts, issue, transfer, idempotent retry, changed-payload key reuse denial, insufficient-stock rollback, malformed quantities, duplicate lines, permission denial, and cross-hospital RLS using pgTAP.
-- [x] Document posting semantics and safe authorization boundaries.
+- Drizzle schemas cover item categories, stock items, warehouses, nested storage locations, batches, balances, stock movements/lines, and reorder rules in both dialects.
+- Quantities use integer milli-units with an exact decimal conversion helper.
+- The inventory posting service validates input, checks hospital-level permission in the write transaction, validates active entities and expiry restrictions, fingerprints idempotent requests, writes the ledger and balances atomically, and rejects non-negative balance violations.
+- SQLite uses an immediate write transaction; PostgreSQL uses ordered row locks.
+- Migration histories are committed independently for SQLite and PostgreSQL and are applied by CI against disposable databases.
 
-## Verification
+## Required verification
 
-- `pnpm --filter @mandab/domain test`: 23 tests passing.
-- `pnpm --filter @mandab/domain typecheck`: passed.
-- `supabase migration up`: both inventory migrations applied to the isolated local database.
-- `supabase test db`: 106 pgTAP assertions passing across foundation, assets, custody, and inventory.
-- `supabase db lint --schema public --fail-on error`: no schema errors.
-- `supabase db advisors --type all --level warn`: no issues found after separating read and write RLS policies.
+1. Add database integration tests for receipts, issues, transfers, returns, and positive adjustments on both engines.
+2. Verify idempotent retry returns the original result and changed-payload key reuse is rejected.
+3. Verify insufficient-stock and invalid-entity failures roll back every ledger and balance write.
+4. Add concurrent issue/transfer tests to prove serialization and non-negative balances.
+5. Verify hospital isolation, inactive item/location rejection, expired-batch restrictions, and authorization denial.
+6. Verify migration reset from an empty SQLite database and PostgreSQL database.
+7. Keep all inventory writes behind the application service; never expose raw database clients to browser/mobile code.
 
 ## Deliberate limits
 
 - Adjustment is currently a positive correction into a destination; stock write-offs use an issue movement with a reason.
 - Batch/expiry is optional per item; no FEFO picking or automated quarantine workflow yet.
 - Department/location-scoped permissions remain safe-deny.
-- No client UI or hosted Supabase project is included in this database/domain increment.
+- Inventory client workflows and production approval controls remain incomplete.
