@@ -20,7 +20,7 @@ Run from the repository root:
 - `pnpm db:generate:postgres`
 - `pnpm db:migrate:postgres`
 
-The SQLite and PostgreSQL schemas and migration histories are maintained separately because their native identifier and timestamp types differ. Keep their logical table/column contracts aligned. The PostgreSQL migration-generation workflow commits schema changes to the PostgreSQL migration history on this feature branch. CI provisions both engines and runs generation and migration application for each.
+The SQLite and PostgreSQL schemas and migration histories are maintained separately because their native identifier and timestamp types differ. Keep their logical table/column contracts aligned. The Drizzle migration-generation workflow commits schema changes to both dialect-specific migration histories on this feature branch. CI provisions both engines and runs generation and migration application for each.
 
 The Drizzle schemas cover hospitals, profiles, departments, locations, roles, permissions, role assignments, asset categories/assets/event history/custody, inventory categories and items, warehouses and nested storage locations, batches, balances, stock movements and lines, reorder rules, and physical stock-audit sessions/count lines/dispositions. Stock quantities are integer milli-units in both dialects. The exact decimal codec is covered by unit tests.
 
