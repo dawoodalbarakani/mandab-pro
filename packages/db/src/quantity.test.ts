@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  assertPositiveMilliQuantity,
-  milliToQuantity,
-  quantityToMilli,
-} from './quantity';
+import { assertPositiveMilliQuantity, milliToQuantity, quantityToMilli } from './quantity';
 
 describe('portable stock quantity codec', () => {
   it.each([

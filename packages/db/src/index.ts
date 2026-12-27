@@ -12,9 +12,7 @@ export async function createDatabase() {
 
   if (config.dialect === 'sqlite') {
     if (config.url !== ':memory:') {
-      const filePath = isAbsolute(config.url)
-        ? config.url
-        : resolve(process.cwd(), config.url);
+      const filePath = isAbsolute(config.url) ? config.url : resolve(process.cwd(), config.url);
       mkdirSync(dirname(filePath), { recursive: true });
     }
     const [{ default: SQLite }, { drizzle }, schema] = await Promise.all([
@@ -35,16 +33,24 @@ export async function createDatabase() {
         .select({ id: schema.userRoles.id })
         .from(schema.userRoles)
         .innerJoin(schema.profiles, eq(schema.profiles.id, schema.userRoles.userId))
-        .innerJoin(schema.rolePermissions, eq(schema.rolePermissions.roleId, schema.userRoles.roleId))
-        .innerJoin(schema.permissions, eq(schema.permissions.id, schema.rolePermissions.permissionId))
-        .where(and(
-          eq(schema.userRoles.hospitalId, hospitalId),
-          eq(schema.userRoles.userId, userId),
-          eq(schema.profiles.isActive, true),
-          eq(schema.userRoles.scopeType, 'hospital'),
-          isNull(schema.userRoles.scopeId),
-          eq(schema.permissions.code, permissionCode),
-        ))
+        .innerJoin(
+          schema.rolePermissions,
+          eq(schema.rolePermissions.roleId, schema.userRoles.roleId),
+        )
+        .innerJoin(
+          schema.permissions,
+          eq(schema.permissions.id, schema.rolePermissions.permissionId),
+        )
+        .where(
+          and(
+            eq(schema.userRoles.hospitalId, hospitalId),
+            eq(schema.userRoles.userId, userId),
+            eq(schema.profiles.isActive, true),
+            eq(schema.userRoles.scopeType, 'hospital'),
+            isNull(schema.userRoles.scopeId),
+            eq(schema.permissions.code, permissionCode),
+          ),
+        )
         .limit(1);
       return rows.length > 0;
     };
@@ -75,14 +81,16 @@ export async function createDatabase() {
       .innerJoin(schema.profiles, eq(schema.profiles.id, schema.userRoles.userId))
       .innerJoin(schema.rolePermissions, eq(schema.rolePermissions.roleId, schema.userRoles.roleId))
       .innerJoin(schema.permissions, eq(schema.permissions.id, schema.rolePermissions.permissionId))
-      .where(and(
-        eq(schema.userRoles.hospitalId, hospitalId),
-        eq(schema.userRoles.userId, userId),
-        eq(schema.profiles.isActive, true),
-        eq(schema.userRoles.scopeType, 'hospital'),
-        isNull(schema.userRoles.scopeId),
-        eq(schema.permissions.code, permissionCode),
-      ))
+      .where(
+        and(
+          eq(schema.userRoles.hospitalId, hospitalId),
+          eq(schema.userRoles.userId, userId),
+          eq(schema.profiles.isActive, true),
+          eq(schema.userRoles.scopeType, 'hospital'),
+          isNull(schema.userRoles.scopeId),
+          eq(schema.permissions.code, permissionCode),
+        ),
+      )
       .limit(1);
     return rows.length > 0;
   };

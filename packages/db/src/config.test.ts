@@ -10,9 +10,9 @@ describe('resolveDatabaseConfig', () => {
   });
 
   it('defaults production to PostgreSQL', () => {
-    expect(() =>
-      resolveDatabaseConfig({ NODE_ENV: 'production' }),
-    ).toThrow('DATABASE_URL is required');
+    expect(() => resolveDatabaseConfig({ NODE_ENV: 'production' })).toThrow(
+      'DATABASE_URL is required',
+    );
   });
 
   it('uses PostgreSQL in production when a URL is supplied', () => {
@@ -41,9 +41,7 @@ describe('resolveDatabaseConfig', () => {
   });
 
   it('rejects unsupported dialects and mismatched URLs', () => {
-    expect(() =>
-      resolveDatabaseConfig({ DATABASE_DIALECT: 'mysql' }),
-    ).toThrow('DATABASE_DIALECT');
+    expect(() => resolveDatabaseConfig({ DATABASE_DIALECT: 'mysql' })).toThrow('DATABASE_DIALECT');
     expect(() =>
       resolveDatabaseConfig({
         DATABASE_DIALECT: 'sqlite',

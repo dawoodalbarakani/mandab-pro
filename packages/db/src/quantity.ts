@@ -21,25 +21,19 @@ export function quantityToMilli(value: string): number {
 }
 
 export function milliToQuantity(value: number): string {
-  if (
-    !Number.isSafeInteger(value) ||
-    value < 0 ||
-    value > MAX_QUANTITY_MILLI
-  ) {
+  if (!Number.isSafeInteger(value) || value < 0 || value > MAX_QUANTITY_MILLI) {
     throw new RangeError('Milli-quantity must be a supported non-negative integer.');
   }
 
   const whole = Math.floor(value / 1000);
-  const fraction = String(value % 1000).padStart(3, '0').replace(/0+$/, '');
+  const fraction = String(value % 1000)
+    .padStart(3, '0')
+    .replace(/0+$/, '');
   return fraction ? `${whole}.${fraction}` : String(whole);
 }
 
 export function assertPositiveMilliQuantity(value: number): number {
-  if (
-    !Number.isSafeInteger(value) ||
-    value <= 0 ||
-    value > MAX_QUANTITY_MILLI
-  ) {
+  if (!Number.isSafeInteger(value) || value <= 0 || value > MAX_QUANTITY_MILLI) {
     throw new RangeError('Movement quantity must be a positive supported integer.');
   }
   return value;

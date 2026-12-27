@@ -1,8 +1,7 @@
 export type DatabaseDialect = 'sqlite' | 'postgresql';
 
 export type DatabaseConfig =
-  | { dialect: 'sqlite'; url: string }
-  | { dialect: 'postgresql'; url: string };
+  { dialect: 'sqlite'; url: string } | { dialect: 'postgresql'; url: string };
 
 export type DatabaseEnvironment = {
   NODE_ENV?: string;
@@ -11,26 +10,18 @@ export type DatabaseEnvironment = {
   SQLITE_DATABASE_URL?: string;
 };
 
-export function resolveDatabaseConfig(
-  env: DatabaseEnvironment = process.env,
-): DatabaseConfig {
+export function resolveDatabaseConfig(env: DatabaseEnvironment = process.env): DatabaseConfig {
   const requestedDialect = env.DATABASE_DIALECT?.trim().toLowerCase();
-  const dialect =
-    requestedDialect ||
-    (env.NODE_ENV === 'production' ? 'postgresql' : 'sqlite');
+  const dialect = requestedDialect || (env.NODE_ENV === 'production' ? 'postgresql' : 'sqlite');
 
   if (dialect !== 'sqlite' && dialect !== 'postgresql') {
-    throw new Error(
-      'DATABASE_DIALECT must be either "sqlite" or "postgresql".',
-    );
+    throw new Error('DATABASE_DIALECT must be either "sqlite" or "postgresql".');
   }
 
   if (dialect === 'postgresql') {
     const url = env.DATABASE_URL?.trim();
     if (!url) {
-      throw new Error(
-        'DATABASE_URL is required when DATABASE_DIALECT=postgresql.',
-      );
+      throw new Error('DATABASE_URL is required when DATABASE_DIALECT=postgresql.');
     }
     if (!/^postgres(?:ql)?:\/\//i.test(url)) {
       throw new Error('DATABASE_URL must be a PostgreSQL connection URL.');
@@ -41,9 +32,7 @@ export function resolveDatabaseConfig(
   const url = env.SQLITE_DATABASE_URL?.trim() || './.data/mandab-dev.sqlite';
 
   if (/^postgres(?:ql)?:\/\//i.test(url)) {
-    throw new Error(
-      'A PostgreSQL URL cannot be used with DATABASE_DIALECT=sqlite.',
-    );
+    throw new Error('A PostgreSQL URL cannot be used with DATABASE_DIALECT=sqlite.');
   }
 
   return { dialect, url };
