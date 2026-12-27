@@ -113,7 +113,7 @@ export const locations = pgTable('locations', {
   id: id(),
   hospitalId: uuid('hospital_id').notNull().references(() => hospitals.id, { onDelete: 'restrict' }),
   departmentId: uuid('department_id'),
-  parentId: uuid('parent_id').references((): AnyPgColumn => locations.id),
+  parentId: uuid('parent_id'),
   code: text('code').notNull(),
   nameAr: text('name_ar').notNull(),
   nameEn: text('name_en').notNull(),
@@ -122,6 +122,11 @@ export const locations = pgTable('locations', {
   createdAt: createdAt(),
 }, (t) => [
   foreignKey({ columns: [t.hospitalId, t.departmentId], foreignColumns: [departments.hospitalId, departments.id] }),
+  foreignKey({
+    name: 'locations_hospital_parent_fk',
+    columns: [t.hospitalId, t.parentId],
+    foreignColumns: [t.hospitalId, t.id],
+  }),
 
   uniqueIndex('locations_hospital_code_uq').on(t.hospitalId, t.code),
   uniqueIndex('locations_hospital_id_uq').on(t.hospitalId, t.id),
