@@ -24,20 +24,20 @@ export function resolveDatabaseConfig(env: DatabaseEnvironment = process.env): D
     if (!url) {
       throw new Error('DATABASE_URL is required when DATABASE_DIALECT=postgresql.');
     }
-    if (!/^postgres(?:ql)?:\\/\\//i.test(url)) {
+    if (!/^postgres(?:ql)?:\/\//i.test(url)) {
       throw new Error('DATABASE_URL must be a PostgreSQL connection URL.');
     }
     return { dialect, url };
   }
 
   const databaseUrl = env.DATABASE_URL?.trim();
-  if (databaseUrl && /^postgres(?:ql)?:\\/\\//i.test(databaseUrl)) {
+  if (databaseUrl && /^postgres(?:ql)?:\/\//i.test(databaseUrl)) {
     throw new Error('A PostgreSQL URL cannot be used with DATABASE_DIALECT=sqlite.');
   }
 
   const url = env.SQLITE_DATABASE_URL?.trim() || './.data/mandab-dev.sqlite';
 
-  if (/^postgres(?:ql)?:\\/\\//i.test(url)) {
+  if (/^postgres(?:ql)?:\/\//i.test(url)) {
     throw new Error('A PostgreSQL URL cannot be used with DATABASE_DIALECT=sqlite.');
   }
 
