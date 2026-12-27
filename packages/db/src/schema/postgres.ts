@@ -1,3 +1,4 @@
+// PostgreSQL Drizzle schema; keep its logical contract aligned with sqlite.ts.
 import {
   bigint,
   boolean,
