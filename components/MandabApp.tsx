@@ -182,11 +182,14 @@ function WorkspaceShell() {
       onSelect: () => void;
     }[] = [];
 
+    const assetsById = new Map(state.assets.map((asset) => [asset.id, asset]));
+    const suppliesById = new Map(state.supplies.map((supply) => [supply.id, supply]));
+
     for (const lot of state.supplyLots) {
       if (lot.quantity <= 0) continue;
       const d = getDaysUntil(lot.expiryDate, dateRef);
       if (lot.quarantined || (d !== null && d <= 0)) {
-        const item = state.supplies.find((s) => s.id === lot.itemId);
+        const item = suppliesById.get(lot.itemId);
         items.push({
           id: `lot-${lot.id}`,
           severity: "critical",
@@ -212,7 +215,7 @@ function WorkspaceShell() {
 
     for (const ord of state.maintenanceOrders) {
       if (ord.status !== "overdue") continue;
-      const asset = state.assets.find((a) => a.id === ord.assetId);
+      const asset = assetsById.get(ord.assetId);
       items.push({
         id: `maint-${ord.id}`,
         severity: "critical",
@@ -229,7 +232,7 @@ function WorkspaceShell() {
 
     for (const rec of state.custodyRecords) {
       if (rec.status !== "overdue" && rec.status !== "pending_ack") continue;
-      const asset = state.assets.find((a) => a.id === rec.assetId);
+      const asset = assetsById.get(rec.assetId);
       items.push({
         id: `cust-${rec.id}`,
         severity: rec.status === "overdue" ? "critical" : "warning",
@@ -292,7 +295,7 @@ function WorkspaceShell() {
 
     for (const req of state.requisitions) {
       if (req.status !== "pending") continue;
-      const supply = state.supplies.find((s) => s.id === req.itemId);
+      const supply = suppliesById.get(req.itemId);
       items.push({
         id: `req-${req.id}`,
         severity: req.priority === "critical" ? "critical" : "warning",
@@ -309,7 +312,7 @@ function WorkspaceShell() {
 
     for (const po of state.purchaseOrders) {
       if (po.status !== "ordered" && po.status !== "draft") continue;
-      const supply = state.supplies.find((s) => s.id === po.itemId);
+      const supply = suppliesById.get(po.itemId);
       items.push({
         id: `po-${po.id}`,
         severity: "info",
