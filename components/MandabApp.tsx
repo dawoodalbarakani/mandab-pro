@@ -980,7 +980,7 @@ function WorkspaceShell() {
       <ScannerModal />
       <LabelPrintStudioModal />
       <AuthModal />
-      <CommandPalette />
+      {commandPaletteOpen && <CommandPalette />}
       <ShortcutsModal />
       <RecordDetailDrawer />
 
