@@ -152,8 +152,11 @@ async function main() {
     assert.equal(scopedStateResponse.status, 200, "Authenticated department user should read their scoped state");
     const scopedStatePayload = await scopedStateResponse.response.json();
     const scopedState = scopedStatePayload.state;
+    assert.ok(scopedState.assets.length > 0, "Department user should retain access to their own assets");
     assert.ok(scopedState.assets.every((asset) => asset.departmentId === ownDepartmentId), "State must not include assets from other departments");
+    assert.equal(scopedState.departments.length, 1, "State must expose exactly the user's department");
     assert.ok(scopedState.departments.every((department) => department.id === ownDepartmentId), "State must expose only the user's department");
+    assert.equal(scopedState.users.length, 1, "Department user should only see their own user record");
     assert.ok(scopedState.users.every((user) => user.id === loginPayload.user.id), "State must not disclose other user accounts");
     assert.equal(scopedState.chartOfAccounts.length, 0, "Department users must not receive accounting chart data");
     assert.equal(scopedState.auditLogs.length, 0, "Department users must not receive global audit logs");
