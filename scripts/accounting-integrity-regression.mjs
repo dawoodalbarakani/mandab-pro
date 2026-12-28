@@ -157,6 +157,51 @@ async function main() {
   });
   assert.equal(futureDepreciation.status, 400, "Future depreciation periods must not be posted");
 
+  const futurePeriodClose = await request("/api/actions", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ action: "enterprise.period_close", payload: { bookId: book.id, periodCode: futureCode } }),
+  });
+  assert.equal(futurePeriodClose.status, 400, "Future accounting periods must not be closed");
+
+
+  const closePeriod = await request("/api/actions", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ action: "enterprise.period_close", payload: { bookId: book.id, periodCode } }),
+  });
+  assert.equal(closePeriod.status, 200, "System administrator should close an accounting period");
+
+  const blockedJournal = await request("/api/actions", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ action: "enterprise.journal_entry_create", payload: {
+      bookId: book.id, entryNumber: "JE-CLOSED-" + Date.now(), accountingDate: periodCode + "-15",
+      description: { en: "Closed-period regression", ar: "اختبار فترة مقفلة" },
+      lines: [
+        { accountId: expense.id, debit: 1, credit: 0, currencyCode: book.functionalCurrency },
+        { accountId: asset.id, debit: 0, credit: 1, currencyCode: book.functionalCurrency },
+      ],
+    } }),
+  });
+  assert.equal(blockedJournal.status, 409, "Manual journal posting must be blocked in a closed period");
+
+  const blockedDepreciation = await request("/api/actions", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ action: "enterprise.depreciation_run", payload: { bookId: book.id, periodCode } }),
+  });
+  assert.equal(blockedDepreciation.status, 409, "Depreciation posting must be blocked in a closed period");
+
+  const reopenPeriod = await request("/api/actions", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ action: "enterprise.period_reopen", payload: { bookId: book.id, periodCode } }),
+  });
+  assert.equal(reopenPeriod.status, 200, "System administrator should reopen a closed period with an audit trail");
+
+  const reopenedJournal = await journalAction({
+    ...validJournal,
+    entryNumber: `JE-REOPENED-${Date.now()}`,
+    accountingDate: periodCode + "-16",
+  });
+  assert.equal(reopenedJournal.status, 200, "Manual journal posting should resume after an administrator reopens the period");
+
   console.log("[PASS] Journal balancing, account/date validation, duplicate protection, and depreciation posting/idempotency");
 }
 

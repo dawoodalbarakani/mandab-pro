@@ -63,12 +63,13 @@ export async function POST(req: NextRequest) {
     if (!assetExists) {
       return NextResponse.json({ ok: false, error: "Asset not found." }, { status: 404 });
     }
-    if (
-      actor.userId &&
-      (actor.role === "department_custodian" || actor.role === "biomedical_staff") &&
-      actor.departmentId !== assetExists.department_id
-    ) {
-      return NextResponse.json({ ok: false, error: "You can only upload documents for assets in your assigned department." }, { status: 403 });
+    const isDepartmentScopedRole = actor.role === "department_custodian" || actor.role === "biomedical_staff";
+    if (isDepartmentScopedRole || actor.departmentId !== null) {
+      // Enforce the boundary against the authoritative asset row, not a hydrated
+      // response projection. A missing department assignment must fail closed.
+      if (!actor.departmentId || assetExists.department_id !== actor.departmentId) {
+        return NextResponse.json({ ok: false, error: "You can only upload documents for assets in your assigned department." }, { status: 403 });
+      }
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
@@ -87,7 +88,19 @@ export async function POST(req: NextRequest) {
     const safeName = sanitizeFileName(file.name);
     const id = generateId("DOC");
 
-    runTransaction(db, () => {
+    const transactionError = runTransaction(db, () => {
+      // Recheck ownership after the file read, under the same write lock as the insert.
+      const currentAsset = db.prepare("SELECT department_id FROM assets WHERE id = ?").get(assetId) as
+        | { department_id: string }
+        | undefined;
+      if (!currentAsset) return { status: 404, error: "Asset not found." };
+      if (
+        (actor.role === "department_custodian" || actor.role === "biomedical_staff" || actor.departmentId !== null) &&
+        (!actor.departmentId || currentAsset.department_id !== actor.departmentId)
+      ) {
+        return { status: 403, error: "You can only upload documents for assets in your assigned department." };
+      }
+
       db.prepare(`
         INSERT INTO asset_documents (id, asset_id, file_name, mime_type, size_bytes, content, uploaded_by_en, uploaded_by_ar, uploaded_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -112,7 +125,11 @@ export async function POST(req: NextRequest) {
         `رفع المستند "${safeName}" للأصل ${assetId}.`,
         actor.displayName
       );
+      return null;
     });
+    if (transactionError) {
+      return NextResponse.json({ ok: false, error: transactionError.error }, { status: transactionError.status });
+    }
 
     return NextResponse.json({ ok: true, state: scopeStateForActor(readFullState(db), actor) });
   } catch (err) {

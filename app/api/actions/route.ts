@@ -94,6 +94,11 @@ function assertPerm(role: UserRole, perm: Permission): void {
   }
 }
 
+function assertAccountingPeriodOpen(db: ReturnType<typeof getDb>, bookId: string, accountingDate: string): void {
+  const periodCode = accountingDate.slice(0, 7);
+  const control = db.prepare("SELECT status FROM accounting_period_controls WHERE book_id = ? AND period_code = ?").get(bookId, periodCode) as { status: string } | undefined;
+  if (control?.status === "closed") throw new ApiError(409, "Accounting period " + periodCode + " is closed for book " + bookId + "; posting is blocked.");
+}
 function assertActorDepartmentScope(
   actorUserId: string | null,
   role: UserRole,
@@ -535,12 +540,13 @@ export async function POST(req: NextRequest) {
       case "asset.toggleDeactivate": {
         assertPerm(role, "asset:deactivate");
         const id = reqStr(payload, "id", 80);
-        const existing = db.prepare("SELECT status FROM assets WHERE id = ?").get(id) as
-          | { status: string }
-          | undefined;
-        if (!existing) throw new ApiError(404, "Asset not found.");
-        const nextStatus = existing.status === "deactivated" ? "active" : "deactivated";
         runTransaction(db, () => {
+          const existing = db.prepare("SELECT status FROM assets WHERE id = ?").get(id) as
+            | { status: string }
+            | undefined;
+          if (!existing) throw new ApiError(404, "Asset not found.");
+          if (existing.status === "retired") throw new ApiError(409, "Retired assets cannot be reactivated or deactivated; use a controlled disposal/reversal workflow.");
+          const nextStatus = existing.status === "deactivated" ? "active" : "deactivated";
           db.prepare("UPDATE assets SET status = ? WHERE id = ?").run(nextStatus, id);
           insertAuditLog(
             db,
@@ -572,10 +578,13 @@ export async function POST(req: NextRequest) {
         }
 
         runTransaction(db, () => {
-          const asset = db.prepare("SELECT id, department_id FROM assets WHERE id = ?").get(assetId) as
-            | { id: string; department_id: string }
+          const asset = db.prepare("SELECT id, department_id, status FROM assets WHERE id = ?").get(assetId) as
+            | { id: string; department_id: string; status: string }
             | undefined;
           if (!asset) throw new ApiError(404, "Asset not found.");
+          if (asset.status !== "active") throw new ApiError(409, "Only active assets can be assigned into custody.");
+          const openCustody = db.prepare("SELECT id FROM custody_records WHERE asset_id = ? AND status IN ('pending_ack', 'acknowledged', 'overdue') LIMIT 1").get(assetId);
+          if (openCustody) throw new ApiError(409, "This asset already has an open custody assignment; close it before reassignment.");
 
           let nameEn = "";
           let nameAr = "";
@@ -3790,6 +3799,38 @@ export async function POST(req: NextRequest) {
         break;
       }
 
+      case "enterprise.period_close": {
+        if (role !== "system_admin") throw new ApiError(403, "Only a system administrator can close accounting periods.");
+        const bookId = reqStr(payload, "bookId", 50);
+        const periodCode = reqStr(payload, "periodCode", 7);
+        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(periodCode)) throw new ApiError(400, "Accounting period must use YYYY-MM format.");
+        if (periodCode > new Date().toISOString().slice(0, 7)) throw new ApiError(400, "Future accounting periods cannot be closed.");
+        runTransaction(db, () => {
+          const book = db.prepare("SELECT id FROM accounting_books WHERE id = ? AND active = 1").get(bookId);
+          if (!book) throw new ApiError(404, "Active accounting book not found.");
+          const existing = db.prepare("SELECT status FROM accounting_period_controls WHERE book_id = ? AND period_code = ?").get(bookId, periodCode) as { status: string } | undefined;
+          if (existing?.status === "closed") throw new ApiError(409, "Accounting period is already closed.");
+          const now = new Date().toISOString();
+          db.prepare("INSERT INTO accounting_period_controls (id, book_id, period_code, status, closed_at, closed_by) VALUES (?, ?, ?, 'closed', ?, ?) ON CONFLICT(book_id, period_code) DO UPDATE SET status = 'closed', closed_at = excluded.closed_at, closed_by = excluded.closed_by, reopened_at = NULL, reopened_by = NULL").run(generateId("APC"), bookId, periodCode, now, actor.en);
+          insertAuditLog(db, role, "enterprise.period_close", "enterprise", bookId + ":" + periodCode, "Closed accounting period " + periodCode + " for book " + bookId + ".", "إقفال الفترة المحاسبية " + periodCode + " للدفتر " + bookId + ".", actor);
+        });
+        break;
+      }
+
+      case "enterprise.period_reopen": {
+        if (role !== "system_admin") throw new ApiError(403, "Only a system administrator can reopen accounting periods.");
+        const bookId = reqStr(payload, "bookId", 50);
+        const periodCode = reqStr(payload, "periodCode", 7);
+        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(periodCode)) throw new ApiError(400, "Accounting period must use YYYY-MM format.");
+        runTransaction(db, () => {
+          const control = db.prepare("SELECT status FROM accounting_period_controls WHERE book_id = ? AND period_code = ?").get(bookId, periodCode) as { status: string } | undefined;
+          if (!control || control.status !== "closed") throw new ApiError(409, "Accounting period is not closed.");
+          const now = new Date().toISOString();
+          db.prepare("UPDATE accounting_period_controls SET status = 'open', reopened_at = ?, reopened_by = ? WHERE book_id = ? AND period_code = ? AND status = 'closed'").run(now, actor.en, bookId, periodCode);
+          insertAuditLog(db, role, "enterprise.period_reopen", "enterprise", bookId + ":" + periodCode, "Reopened accounting period " + periodCode + " for book " + bookId + ".", "إعادة فتح الفترة المحاسبية " + periodCode + " للدفتر " + bookId + ".", actor);
+        });
+        break;
+      }
       case "enterprise.depreciation_run": {
         assertPerm(role, "enterprise:manage");
         const bookId = reqStr(payload, "bookId", 50);
@@ -3811,6 +3852,7 @@ export async function POST(req: NextRequest) {
           ).get(bookId) as { id: string; functional_currency: string; active: number } | undefined;
           if (!book) throw new ApiError(404, "Accounting book not found.");
           if (book.active !== 1) throw new ApiError(409, "The selected accounting book is inactive.");
+          assertAccountingPeriodOpen(db, bookId, periodEnd.toISOString().slice(0, 10));
 
           const currency = db.prepare(
             "SELECT code, active, minor_unit FROM currencies WHERE code = ?"
@@ -4182,6 +4224,9 @@ export async function POST(req: NextRequest) {
         }
 
         runTransaction(db, () => {
+          // Serialize the period-open check with journal insertion so a concurrent
+          // period close cannot slip between validation and posting.
+          assertAccountingPeriodOpen(db, bookId, accountingDate);
           const duplicate = db.prepare(
             "SELECT 1 FROM journal_entries WHERE entry_number = ?"
           ).get(entryNumber);
@@ -4947,6 +4992,7 @@ export async function POST(req: NextRequest) {
           const revId = generateId("JE");
           const revNum = `REV-${String(orig.entry_number)}`.slice(0, 50);
           const now = new Date().toISOString();
+          assertAccountingPeriodOpen(db, String(orig.book_id), now.slice(0, 10));
 
           db.prepare("UPDATE journal_entries SET status = 'reversed' WHERE id = ?").run(id);
           db.prepare(`

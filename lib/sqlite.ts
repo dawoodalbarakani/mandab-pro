@@ -697,6 +697,19 @@ CREATE TABLE IF NOT EXISTS journal_entries (
   created_at      TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS accounting_period_controls (
+  id TEXT PRIMARY KEY,
+  book_id TEXT NOT NULL REFERENCES accounting_books(id),
+  period_code TEXT NOT NULL CHECK (period_code GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]' AND substr(period_code, 6, 2) BETWEEN '01' AND '12'),
+  status TEXT NOT NULL CHECK (status IN ('open', 'closed')) DEFAULT 'closed',
+  closed_at TEXT NOT NULL,
+  closed_by TEXT NOT NULL,
+  reopened_at TEXT,
+  reopened_by TEXT,
+  UNIQUE(book_id, period_code)
+);
+CREATE INDEX IF NOT EXISTS idx_accounting_period_status ON accounting_period_controls(book_id, status, period_code);
+
 CREATE TABLE IF NOT EXISTS journal_lines (
   id                TEXT PRIMARY KEY,
   entry_id          TEXT NOT NULL REFERENCES journal_entries(id) ON DELETE CASCADE,

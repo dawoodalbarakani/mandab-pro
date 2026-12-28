@@ -186,6 +186,9 @@ async function main() {
     const scopedCookie = cookieFrom(scopedLogin.response);
     const loginPayload = await scopedLogin.response.json();
     assert.equal(loginPayload.token, undefined, "Session token must not be exposed in the login JSON response");
+    assert.equal(loginPayload.user.role, "biomedical_staff", "Login must preserve the department-scoped role");
+    assert.equal(loginPayload.user.departmentId, ownDepartmentId, "Login must preserve the assigned department");
+    assert.notEqual(otherAsset.departmentId, ownDepartmentId, "Cross-department upload fixture must target a different department");
 
     const custodianLogin = await request("/api/auth/login", {
       method: "POST",
@@ -273,6 +276,64 @@ async function main() {
     });
     assert.equal(forbiddenOwnDepartmentIssue.status, 403, "Department custodians without maintenance:manage must not create maintenance orders");
 
+    const crossDepartmentUpload = new FormData();
+    crossDepartmentUpload.append("assetId", otherAsset.id);
+    crossDepartmentUpload.append("file", new Blob(["%PDF-1.7\\n"], { type: "application/pdf" }), "other.pdf");
+    const forbiddenUpload = await request("/api/documents", {
+      method: "POST",
+      headers: { Cookie: scopedCookie },
+      body: crossDepartmentUpload,
+    });
+    if (forbiddenUpload.status !== 403) {
+      const uploadBody = await forbiddenUpload.response.json().catch(() => null);
+      const uploadState = uploadBody?.state;
+      console.error("[document-upload-regression]", JSON.stringify({
+        status: forbiddenUpload.status,
+        actor: { role: loginPayload.user.role, departmentId: loginPayload.user.departmentId, userId: loginPayload.user.id },
+        target: { id: otherAsset.id, departmentId: otherAsset.departmentId },
+        responseError: uploadBody?.error ?? null,
+        responseStateAssetCount: uploadState?.assets?.length ?? null,
+        responseStateContainsTarget: uploadState?.assets?.some((asset) => asset.id === otherAsset.id) ?? null,
+      }));
+    }
+    assert.equal(forbiddenUpload.status, 403, "Department users must not upload documents to other departments' assets");
+
+    const openCustodyAssets = new Set((initialState.custodyRecords || [])
+      .filter((record) => ["pending_ack", "acknowledged", "overdue"].includes(record.status))
+      .map((record) => record.assetId));
+    const custodyCandidates = initialState.assets.filter((asset) => asset.status === "active" && !openCustodyAssets.has(asset.id));
+    assert.ok(custodyCandidates.length >= 2, "Custody lifecycle regression requires two active assets without open custody records");
+    const custodyAction = (action, payload) => request("/api/actions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: adminCookie },
+      body: JSON.stringify({ action, payload }),
+    });
+    const custodyPayload = (assetId) => ({
+      assetId, assigneeType: "department", assigneeId: ownDepartmentId,
+      dueAckDate: new Date(Date.now() + 86400000).toISOString(),
+      conditionAtHandover: "good", notes: "CI custody lifecycle regression",
+    });
+    const firstCustody = await custodyAction("custody.assign", custodyPayload(custodyCandidates[0].id));
+    assert.equal(firstCustody.status, 200, "An active asset without open custody may be assigned");
+    const duplicateCustody = await custodyAction("custody.assign", custodyPayload(custodyCandidates[0].id));
+    assert.equal(duplicateCustody.status, 409, "An asset cannot receive a second open custody assignment");
+
+    const inactiveAssetId = custodyCandidates[1].id;
+    const deactivateForCustody = await custodyAction("asset.toggleDeactivate", { id: inactiveAssetId });
+    assert.equal(deactivateForCustody.status, 200, "CI should be able to deactivate a test asset");
+    const inactiveCustody = await custodyAction("custody.assign", custodyPayload(inactiveAssetId));
+    assert.equal(inactiveCustody.status, 409, "Inactive assets must not be assigned into custody");
+    const reactivateAfterCustody = await custodyAction("asset.toggleDeactivate", { id: inactiveAssetId });
+    assert.equal(reactivateAfterCustody.status, 200, "CI should restore the test asset after the inactive-custody assertion");
+    const forbiddenPeriodClose = await request("/api/actions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: scopedCookie },
+      body: JSON.stringify({
+        action: "enterprise.period_close",
+        payload: { bookId: initialState.accountingBooks.find((book) => book.active).id, periodCode: new Date().toISOString().slice(0, 7) },
+      }),
+    });
+    assert.equal(forbiddenPeriodClose.status, 403, "Non-administrator department users must not close accounting periods");
     const forbiddenTransfer = await request("/api/actions", {
       method: "POST",
       headers: { "Content-Type": "application/json", Cookie: scopedCookie },
@@ -293,15 +354,17 @@ async function main() {
     });
     assert.equal(spoofedPdf.status, 400, "PDF MIME spoofing must fail content signature validation");
 
-    const crossDepartmentUpload = new FormData();
-    crossDepartmentUpload.append("assetId", otherAsset.id);
-    crossDepartmentUpload.append("file", new Blob(["%PDF-1.7\\n"], { type: "application/pdf" }), "other.pdf");
-    const forbiddenUpload = await request("/api/documents", {
+    const validOwnUpload = new FormData();
+    validOwnUpload.append("assetId", ownAsset.id);
+    validOwnUpload.append("file", new Blob(["%PDF-1.7\\n"], { type: "application/pdf" }), "own-asset.pdf");
+    const acceptedUpload = await request("/api/documents", {
       method: "POST",
       headers: { Cookie: scopedCookie },
-      body: crossDepartmentUpload,
+      body: validOwnUpload,
     });
-    assert.equal(forbiddenUpload.status, 403, "Department users must not upload documents to other departments' assets");
+    assert.equal(acceptedUpload.status, 200, "Department users should upload documents to assets in their assigned department");
+
+
 
     const logout = await request("/api/auth/logout", {
       method: "POST",
