@@ -157,6 +157,13 @@ async function main() {
   });
   assert.equal(futureDepreciation.status, 400, "Future depreciation periods must not be posted");
 
+  const futurePeriodClose = await request("/api/actions", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ action: "enterprise.period_close", payload: { bookId: book.id, periodCode: futureCode } }),
+  });
+  assert.equal(futurePeriodClose.status, 400, "Future accounting periods must not be closed");
+
+
   const closePeriod = await request("/api/actions", {
     method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
     body: JSON.stringify({ action: "enterprise.period_close", payload: { bookId: book.id, periodCode } }),
