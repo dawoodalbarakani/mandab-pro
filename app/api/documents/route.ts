@@ -65,10 +65,9 @@ export async function POST(req: NextRequest) {
     }
     const isDepartmentScopedRole = actor.role === "department_custodian" || actor.role === "biomedical_staff";
     if (isDepartmentScopedRole || actor.departmentId !== null) {
-      // Reuse the same canonical scope projection as /api/state so upload authorization
-      // cannot drift from the department visibility enforced elsewhere.
-      const scopedAssets = scopeStateForActor(readFullState(db), actor).assets;
-      if (!scopedAssets.some((asset) => asset.id === assetId)) {
+      // Enforce the boundary against the authoritative asset row, not a hydrated
+      // response projection. A missing department assignment must fail closed.
+      if (!actor.departmentId || assetExists.department_id !== actor.departmentId) {
         return NextResponse.json({ ok: false, error: "You can only upload documents for assets in your assigned department." }, { status: 403 });
       }
     }
