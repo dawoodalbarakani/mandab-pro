@@ -354,6 +354,16 @@ async function main() {
     });
     assert.equal(spoofedPdf.status, 400, "PDF MIME spoofing must fail content signature validation");
 
+    const validOwnUpload = new FormData();
+    validOwnUpload.append("assetId", ownAsset.id);
+    validOwnUpload.append("file", new Blob(["%PDF-1.7\\n"], { type: "application/pdf" }), "own-asset.pdf");
+    const acceptedUpload = await request("/api/documents", {
+      method: "POST",
+      headers: { Cookie: scopedCookie },
+      body: validOwnUpload,
+    });
+    assert.equal(acceptedUpload.status, 200, "Department users should upload documents to assets in their assigned department");
+
 
 
     const logout = await request("/api/auth/logout", {
