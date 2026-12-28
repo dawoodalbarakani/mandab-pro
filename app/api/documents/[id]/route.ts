@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { resolveRequestActor } from "@/lib/auth";
+import { isDemoModeEnabled, resolveRequestActor } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
 import { getDb, insertAuditLog, readFullState, runTransaction } from "@/lib/sqlite";
 
@@ -11,7 +11,7 @@ export async function GET(
 ) {
   try {
     const db = getDb();
-    const actor = resolveRequestActor(db, req);
+    const actor = resolveRequestActor(db, req, isDemoModeEnabled() ? "asset_manager" : undefined);
     if (!actor) {
       return NextResponse.json(
         { ok: false, error: "Authentication required. Please sign in." },
@@ -35,6 +35,8 @@ export async function GET(
         "Content-Type": row.mime_type,
         "Content-Disposition": `attachment; filename="${safeName}"`,
         "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "no-store",
+        "Content-Security-Policy": "sandbox",
       },
     });
   } catch (err) {
