@@ -42,7 +42,7 @@ export function createSession(db: DatabaseSync, userId: string): { token: string
 export function extractBearerToken(req: NextRequest): string | null {
   const header = req.headers.get("authorization");
   if (!header) return null;
-  const match = header.match(/^Bearer\s+([a-f0-9]{32,128})$/i);
+  const match = header.match(/^Bearer\\s+([a-f0-9]{32,128})$/i);
   return match ? match[1] : null;
 }
 
@@ -80,8 +80,12 @@ export function getUserByToken(db: DatabaseSync, token: string | null): UserAcco
   };
 }
 
+/**
+ * Demo role impersonation is deliberately limited to explicitly enabled local development.
+ * Production builds always require a real session, even if the environment flag is mis-set.
+ */
 export function isDemoModeEnabled(): boolean {
-  return process.env.ALLOW_DEMO_MODE !== "false";
+  return process.env.NODE_ENV === "development" && process.env.ALLOW_DEMO_MODE === "true";
 }
 
 export interface ResolvedActor {
