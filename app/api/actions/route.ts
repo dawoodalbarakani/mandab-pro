@@ -3831,6 +3831,12 @@ export async function POST(req: NextRequest) {
           let assetCount = 0;
           const postedLines: { assetId: string; amount: number; method: string }[] = [];
 
+          // The run header must exist before detail rows because run_id is a foreign key.
+          db.prepare(`
+            INSERT INTO depreciation_runs (id, book_id, period_code, total_depreciation, assets_count, status, run_date, journal_entry_id)
+            VALUES (?, ?, ?, 0, 0, 'draft', ?, ?)
+          `).run(runId, bookId, periodCode, now, jeId);
+
           const insLine = db.prepare(`
             INSERT INTO depreciation_run_lines (
               id, run_id, asset_id, opening_book_value, depreciation_amount,
@@ -3931,9 +3937,10 @@ export async function POST(req: NextRequest) {
           const descEn = `Depreciation Run — ${periodCode}`;
           const descAr = `قيد الإهلاك للفترة ${periodCode}`;
           db.prepare(`
-            INSERT INTO depreciation_runs (id, book_id, period_code, total_depreciation, assets_count, status, run_date, journal_entry_id)
-            VALUES (?, ?, ?, ?, ?, 'posted', ?, ?)
-          `).run(runId, bookId, periodCode, totalDep, assetCount, now, jeId);
+            UPDATE depreciation_runs
+            SET total_depreciation = ?, assets_count = ?, status = 'posted'
+            WHERE id = ? AND status = 'draft'
+          `).run(totalDep, assetCount, runId);
 
           db.prepare(`
             INSERT INTO journal_entries (id, book_id, entry_number, accounting_date, description_en, description_ar, total_debit, total_credit, status, created_at)
