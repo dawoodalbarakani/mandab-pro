@@ -835,7 +835,7 @@ function WorkspaceShell() {
         </header>
 
         {/* Active View or Full-Screen CRUD Page */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-24 md:pb-8 max-w-[1440px] w-full mx-auto">
+        <main className="mandab-content flex-1 p-4 sm:p-6 lg:p-8 pb-24 md:pb-8 max-w-[1440px] w-full mx-auto">
           <AnimatePresence mode="wait">
             <motion.div
               key={
