@@ -123,6 +123,10 @@ function deductStockWithFefo(
   qty: number,
   explicitLotId?: string | null
 ): { avail: number; deductedBatches: DeductedBatch[] } {
+  if (!Number.isSafeInteger(qty) || qty <= 0) {
+    throw new ApiError(400, "Stock deduction quantity must be a positive whole number.");
+  }
+
   const todayStr = new Date().toISOString().slice(0, 10);
   const stockRow = db
     .prepare("SELECT quantity FROM warehouse_stock WHERE item_id = ? AND warehouse_id = ?")
@@ -144,11 +148,27 @@ function deductStockWithFefo(
     quarantined: number;
   }[];
 
-  const lockedQty = lots
-    .filter((l) => l.quarantined === 1 || (l.expiry_date !== null && l.expiry_date <= todayStr))
-    .reduce((acc, l) => acc + Number(l.quantity), 0);
+  const globalLotCount = db
+    .prepare("SELECT COUNT(*) AS count FROM supply_lots WHERE item_id = ?")
+    .get(itemId) as { count: number };
+  const lotTracked = Number(globalLotCount.count) > 0;
+  const totalLotQty = lots.reduce((sum, lot) => sum + Number(lot.quantity), 0);
 
-  const issuable = Math.max(0, avail - lockedQty);
+  if (lotTracked && totalLotQty !== avail) {
+    throw new ApiError(
+      409,
+      `Lot reconciliation required for item ${itemId} in warehouse ${whId}: warehouse balance is ${avail}, but lot balance is ${totalLotQty}. No stock was deducted.`
+    );
+  }
+
+  const lockedQty = lots
+    .filter((lot) => lot.quarantined === 1 || (lot.expiry_date !== null && lot.expiry_date <= todayStr))
+    .reduce((sum, lot) => sum + Number(lot.quantity), 0);
+  const activeLotQty = lots
+    .filter((lot) => lot.quarantined !== 1 && (lot.expiry_date === null || lot.expiry_date > todayStr))
+    .reduce((sum, lot) => sum + Number(lot.quantity), 0);
+  const issuable = lotTracked ? Math.min(Math.max(0, avail - lockedQty), activeLotQty) : avail;
+
   if (issuable < qty) {
     if (lockedQty > 0 && avail >= qty) {
       throw new ApiError(
@@ -162,17 +182,11 @@ function deductStockWithFefo(
     );
   }
 
-  db.prepare(`
-    INSERT INTO warehouse_stock (item_id, warehouse_id, quantity)
-    VALUES (?, ?, ?)
-    ON CONFLICT(item_id, warehouse_id) DO UPDATE SET quantity = excluded.quantity
-  `).run(itemId, whId, avail - qty);
-
   const deductedBatches: DeductedBatch[] = [];
   let remaining = qty;
 
   if (explicitLotId) {
-    const chosen = lots.find((l) => l.id === explicitLotId);
+    const chosen = lots.find((lot) => lot.id === explicitLotId);
     if (!chosen) {
       throw new ApiError(404, "Selected lot was not found in this warehouse.");
     }
@@ -182,31 +196,45 @@ function deductStockWithFefo(
     if (chosen.expiry_date !== null && chosen.expiry_date <= todayStr) {
       throw new ApiError(409, `Lot ${chosen.batch_number} is expired (${chosen.expiry_date}) and locked from issuance.`);
     }
-    if (chosen.quantity < qty) {
+    if (Number(chosen.quantity) < qty) {
       throw new ApiError(409, `Lot ${chosen.batch_number} only has ${chosen.quantity} unit(s) available.`);
     }
-    db.prepare("UPDATE supply_lots SET quantity = ? WHERE id = ?").run(chosen.quantity - qty, chosen.id);
+    db.prepare("UPDATE supply_lots SET quantity = ? WHERE id = ?").run(Number(chosen.quantity) - qty, chosen.id);
     deductedBatches.push({
       batchNumber: chosen.batch_number,
       expiryDate: chosen.expiry_date,
       taken: qty,
     });
-    return { avail, deductedBatches };
+    remaining = 0;
+  } else if (lotTracked) {
+    for (const lot of lots) {
+      if (remaining <= 0) break;
+      if (lot.quarantined === 1) continue;
+      if (lot.expiry_date !== null && lot.expiry_date <= todayStr) continue;
+      const take = Math.min(Number(lot.quantity), remaining);
+      if (take <= 0) continue;
+      db.prepare("UPDATE supply_lots SET quantity = ? WHERE id = ?").run(Number(lot.quantity) - take, lot.id);
+      deductedBatches.push({
+        batchNumber: lot.batch_number,
+        expiryDate: lot.expiry_date,
+        taken: take,
+      });
+      remaining -= take;
+    }
   }
 
-  for (const lot of lots) {
-    if (remaining <= 0) break;
-    if (lot.quarantined === 1) continue;
-    if (lot.expiry_date !== null && lot.expiry_date <= todayStr) continue;
-    const take = Math.min(lot.quantity, remaining);
-    db.prepare("UPDATE supply_lots SET quantity = ? WHERE id = ?").run(lot.quantity - take, lot.id);
-    deductedBatches.push({
-      batchNumber: lot.batch_number,
-      expiryDate: lot.expiry_date,
-      taken: take,
-    });
-    remaining -= take;
+  if (remaining !== 0) {
+    throw new ApiError(
+      409,
+      `Lot deduction could not satisfy the full quantity (${remaining} unit(s) remain). No stock was deducted.`
+    );
   }
+
+  db.prepare(`
+    INSERT INTO warehouse_stock (item_id, warehouse_id, quantity)
+    VALUES (?, ?, ?)
+    ON CONFLICT(item_id, warehouse_id) DO UPDATE SET quantity = excluded.quantity
+  `).run(itemId, whId, avail - qty);
 
   return { avail, deductedBatches };
 }
