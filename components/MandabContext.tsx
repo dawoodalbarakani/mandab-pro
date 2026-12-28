@@ -230,6 +230,7 @@ interface MandabContextValue {
   toggleAssetDeactivation: (id: string) => Promise<ActionResult>;
   bulkImportAssets: (rows: BulkAssetRow[]) => Promise<ActionResult>;
   uploadAssetDocument: (assetId: string, file: File) => Promise<ActionResult>;
+  downloadAssetDocument: (docId: string) => Promise<ActionResult>;
   deleteAssetDocument: (docId: string) => Promise<ActionResult>;
   createMaintenanceOrder: (input: {
     assetId: string;
@@ -1100,6 +1101,44 @@ export function MandabProvider({ children }: { children: React.ReactNode }) {
       }
     },
     [authToken, lang, notify, role]
+  );
+
+  const downloadAssetDocument: MandabContextValue["downloadAssetDocument"] = useCallback(
+    async (docId) => {
+      try {
+        const headers: Record<string, string> = {};
+        if (authToken) headers.Authorization = `Bearer ${authToken}`;
+        const res = await fetch(`/api/documents/${encodeURIComponent(docId)}`, {
+          method: "GET",
+          headers,
+          cache: "no-store",
+        });
+        if (!res.ok) {
+          const data = (await res.json().catch(() => ({}))) as { error?: string };
+          const message = data.error || "Document download failed.";
+          notify(message, "error");
+          return { ok: false, error: message };
+        }
+        const blob = await res.blob();
+        const disposition = res.headers.get("content-disposition") || "";
+        const fileNameMatch = disposition.match(/filename="([^"]+)"/i);
+        const fileName = fileNameMatch?.[1] || `document-${docId}`;
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+        return { ok: true };
+      } catch {
+        const message = "Document download request failed.";
+        notify(message, "error");
+        return { ok: false, error: message };
+      }
+    },
+    [authToken, notify]
   );
 
   const deleteAssetDocument: MandabContextValue["deleteAssetDocument"] = useCallback(
@@ -2065,6 +2104,7 @@ export function MandabProvider({ children }: { children: React.ReactNode }) {
     toggleAssetDeactivation,
     bulkImportAssets,
     uploadAssetDocument,
+    downloadAssetDocument,
     deleteAssetDocument,
     createMaintenanceOrder,
     updateMaintenanceStatus,
