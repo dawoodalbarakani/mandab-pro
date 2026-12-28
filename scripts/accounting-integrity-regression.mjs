@@ -1,0 +1,128 @@
+import assert from "node:assert/strict";
+
+const BASE = process.env.MANDAB_BASE_URL || "http://127.0.0.1:3000";
+const ADMIN_USERNAME = "ci-regression-admin";
+const ADMIN_PASSWORD = "A-Strong-Test-Password-123!";
+
+async function request(path, options = {}) {
+  const response = await fetch(`${BASE}${path}`, options);
+  return { status: response.status, response };
+}
+
+function sessionCookie(response) {
+  const value = response.headers.get("set-cookie") || "";
+  const match = value.match(/mandab_session=([^;]+)/);
+  assert.ok(match?.[1], "Expected an HttpOnly session cookie");
+  assert.match(value, /httponly/i);
+  return `mandab_session=${match[1]}`;
+}
+
+async function main() {
+  const login = await request("/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username: ADMIN_USERNAME, password: ADMIN_PASSWORD }),
+  });
+  assert.equal(login.status, 200, "CI administrator must sign in");
+  const cookie = sessionCookie(login.response);
+  const loginBody = await login.response.json();
+  assert.equal(loginBody.token, undefined, "Session token must not be exposed in JSON");
+
+  const stateResponse = await request("/api/state", { headers: { Cookie: cookie } });
+  assert.equal(stateResponse.status, 200);
+  const state = (await stateResponse.response.json()).state;
+  const book = state.accountingBooks.find((candidate) => candidate.active);
+  assert.ok(book, "Seeded active accounting book is required");
+  const expense = state.chartOfAccounts.find((account) => account.type === "expense" && account.isActive);
+  const asset = state.chartOfAccounts.find((account) => account.type === "asset" && account.isActive);
+  assert.ok(expense && asset, "Active expense and asset accounts are required");
+
+  const journalAction = async (payload) => request("/api/actions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ action: "enterprise.journal_entry_create", payload }),
+  });
+
+  const entryNumber = `CI-JE-${Date.now()}`;
+  const validJournal = {
+    bookId: book.id,
+    entryNumber,
+    accountingDate: new Date().toISOString().slice(0, 10),
+    description: { en: "CI balanced journal regression", ar: "اختبار القيد المتوازن" },
+    lines: [
+      { accountId: expense.id, debit: 125.25, credit: 0, currencyCode: book.functionalCurrency },
+      { accountId: asset.id, debit: 0, credit: 125.25, currencyCode: book.functionalCurrency },
+    ],
+  };
+
+  const unbalanced = await journalAction({
+    ...validJournal,
+    entryNumber: `${entryNumber}-UNBALANCED`,
+    lines: [
+      { accountId: expense.id, debit: 100, credit: 0, currencyCode: book.functionalCurrency },
+      { accountId: asset.id, debit: 0, credit: 99, currencyCode: book.functionalCurrency },
+    ],
+  });
+  assert.equal(unbalanced.status, 400, "Unbalanced journals must be rejected");
+
+  const invalidAccount = await journalAction({
+    ...validJournal,
+    entryNumber: `${entryNumber}-INVALID-ACCOUNT`,
+    lines: [
+      { accountId: "CI-NO-SUCH-ACCOUNT", debit: 100, credit: 0, currencyCode: book.functionalCurrency },
+      { accountId: asset.id, debit: 0, credit: 100, currencyCode: book.functionalCurrency },
+    ],
+  });
+  assert.equal(invalidAccount.status, 400, "Unknown chart-of-account references must be rejected");
+
+  const invalidDate = await journalAction({ ...validJournal, entryNumber: `${entryNumber}-INVALID-DATE`, accountingDate: "2026-02-31" });
+  assert.equal(invalidDate.status, 400, "Invalid calendar dates must be rejected");
+
+  const posted = await journalAction(validJournal);
+  assert.equal(posted.status, 200, "Balanced manual journal should post successfully");
+
+  const duplicate = await journalAction(validJournal);
+  assert.equal(duplicate.status, 409, "Duplicate journal entry numbers must be rejected");
+
+  const now = new Date();
+  const priorMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+  const periodCode = `${priorMonth.getUTCFullYear()}-${String(priorMonth.getUTCMonth() + 1).padStart(2, "0")}`;
+  const depreciation = await request("/api/actions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({
+      action: "enterprise.depreciation_run",
+      payload: { bookId: book.id, periodCode },
+    }),
+  });
+  assert.equal(depreciation.status, 200, "Eligible assets should produce a balanced depreciation run");
+
+  const duplicateDepreciation = await request("/api/actions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({
+      action: "enterprise.depreciation_run",
+      payload: { bookId: book.id, periodCode },
+    }),
+  });
+  assert.equal(duplicateDepreciation.status, 409, "A depreciation period must not be posted twice");
+
+  const futurePeriod = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 2, 1));
+  const futureCode = `${futurePeriod.getUTCFullYear()}-${String(futurePeriod.getUTCMonth() + 1).padStart(2, "0")}`;
+  const futureDepreciation = await request("/api/actions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({
+      action: "enterprise.depreciation_run",
+      payload: { bookId: book.id, periodCode: futureCode },
+    }),
+  });
+  assert.equal(futureDepreciation.status, 400, "Future depreciation periods must not be posted");
+
+  console.log("[PASS] Journal balancing, account/date validation, duplicate protection, and depreciation posting/idempotency");
+}
+
+main().catch((error) => {
+  console.error("[FAIL] Accounting regression checks", error);
+  process.exitCode = 1;
+});
