@@ -816,7 +816,7 @@ export async function POST(req: NextRequest) {
           const parsedExpiry = new Date(expiryDate);
           const today = new Date().toISOString().slice(0, 10);
           if (
-            !/^\\d{4}-\\d{2}-\\d{2}$/.test(expiryDate) ||
+            !/^\d{4}-\d{2}-\d{2}$/.test(expiryDate) ||
             Number.isNaN(parsedExpiry.getTime()) ||
             parsedExpiry.toISOString().slice(0, 10) !== expiryDate ||
             expiryDate <= today
@@ -944,7 +944,7 @@ export async function POST(req: NextRequest) {
             if (expiryDate) {
               const parsedExpiry = new Date(expiryDate);
               if (
-                !/^\\d{4}-\\d{2}-\\d{2}$/.test(expiryDate) ||
+                !/^\d{4}-\d{2}-\d{2}$/.test(expiryDate) ||
                 Number.isNaN(parsedExpiry.getTime()) ||
                 parsedExpiry.toISOString().slice(0, 10) !== expiryDate
               ) {
@@ -2702,7 +2702,7 @@ export async function POST(req: NextRequest) {
             const parsedExpiry = new Date(expiryDate);
             const today = new Date().toISOString().slice(0, 10);
             if (
-              !/^\\d{4}-\\d{2}-\\d{2}$/.test(expiryDate) ||
+              !/^\d{4}-\d{2}-\d{2}$/.test(expiryDate) ||
               Number.isNaN(parsedExpiry.getTime()) ||
               parsedExpiry.toISOString().slice(0, 10) !== expiryDate ||
               expiryDate <= today
@@ -3687,7 +3687,7 @@ export async function POST(req: NextRequest) {
         assertPerm(role, "enterprise:manage");
         const bookId = reqStr(payload, "bookId", 50);
         const periodCode = reqStr(payload, "periodCode", 7);
-        if (!/^\\d{4}-(0[1-9]|1[0-2])$/.test(periodCode)) {
+        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(periodCode)) {
           throw new ApiError(400, "Depreciation period must use YYYY-MM format.");
         }
         const [periodYear, periodMonth] = periodCode.split("-").map(Number);
@@ -3898,7 +3898,7 @@ export async function POST(req: NextRequest) {
         }
         const parsedDate = new Date(accountingDate);
         if (
-          !/^\\d{4}-\\d{2}-\\d{2}$/.test(accountingDate) ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(accountingDate) ||
           Number.isNaN(parsedDate.getTime()) ||
           parsedDate.toISOString().slice(0, 10) !== accountingDate
         ) {
