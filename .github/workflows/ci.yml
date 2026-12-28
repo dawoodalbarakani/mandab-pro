@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mandab-pro-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Dependency security audit
+        run: npm audit --audit-level=high
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check
+        run: npx tsc --noEmit
+
+      - name: Production build
+        run: npm run build
+        env:
+          NODE_ENV: production
+          ALLOW_DEMO_MODE: "false"
+          SQLITE_DB_PATH: ./data/mandab-ci.sqlite
+          NEXT_TELEMETRY_DISABLED: "1"
+
+      - name: Start production server
+        run: |
+          npm run start > /tmp/mandab-next.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl --max-time 5 --fail --silent http://127.0.0.1:3000/api/auth/me > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/mandab-next.log
+          exit 1
+        env:
+          NODE_ENV: production
+          ALLOW_DEMO_MODE: "false"
+          SQLITE_DB_PATH: ./data/mandab-ci.sqlite
+          INITIAL_ADMIN_SETUP_TOKEN: "ci-only-initial-setup-token-2026"
+
+      - name: Security regression tests
+        run: npm run test:security
+        env:
+          MANDAB_BASE_URL: http://127.0.0.1:3000
+          INITIAL_ADMIN_SETUP_TOKEN: "ci-only-initial-setup-token-2026"
+
+      - name: Inventory integrity regression tests
+        run: npm run test:inventory-integrity
+        env:
+          MANDAB_BASE_URL: http://127.0.0.1:3000
+
+      - name: Accounting integrity regression tests
+        run: npm run test:accounting-integrity
+        env:
+          MANDAB_BASE_URL: http://127.0.0.1:3000
+
+      - name: Inventory lot reconciliation report
+        run: npm run report:lot-reconciliation -- --strict
+        env:
+          SQLITE_DB_PATH: ./data/mandab-ci.sqlite

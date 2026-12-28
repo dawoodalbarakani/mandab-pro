@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { resolveRequestActor } from "@/lib/auth";
+import { isDemoModeEnabled, resolveRequestActor } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
 import { getDb, insertAuditLog, readFullState, runTransaction } from "@/lib/sqlite";
+import { scopeStateForActor } from "@/lib/state-scope";
 import { generateId } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -22,17 +23,22 @@ function sanitizeFileName(raw: string): string {
 
 export async function POST(req: NextRequest) {
   try {
-    const formData = await req.formData();
-    const demoRole = formData.get("role");
     const db = getDb();
-    const actor = resolveRequestActor(db, req, typeof demoRole === "string" ? demoRole : undefined);
-    if (!actor || !hasPermission(actor.role, "asset:edit")) {
+    const actor = resolveRequestActor(db, req, isDemoModeEnabled() ? "asset_manager" : undefined);
+    if (!actor) {
+      return NextResponse.json(
+        { ok: false, error: "Authentication required. Please sign in." },
+        { status: 401 }
+      );
+    }
+    if (!hasPermission(actor.role, "asset:edit")) {
       return NextResponse.json(
         { ok: false, error: "Your current role cannot upload asset documents." },
         { status: 403 }
       );
     }
 
+    const formData = await req.formData();
     const assetIdRaw = formData.get("assetId");
     const file = formData.get("file");
     const assetId = typeof assetIdRaw === "string" ? assetIdRaw.trim() : "";
@@ -53,12 +59,31 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const assetExists = db.prepare("SELECT 1 FROM assets WHERE id = ?").get(assetId);
+    const assetExists = db.prepare("SELECT department_id FROM assets WHERE id = ?").get(assetId) as { department_id: string } | undefined;
     if (!assetExists) {
       return NextResponse.json({ ok: false, error: "Asset not found." }, { status: 404 });
     }
+    if (
+      actor.userId &&
+      (actor.role === "department_custodian" || actor.role === "biomedical_staff") &&
+      actor.departmentId !== assetExists.department_id
+    ) {
+      return NextResponse.json({ ok: false, error: "You can only upload documents for assets in your assigned department." }, { status: 403 });
+    }
 
     const buffer = Buffer.from(await file.arrayBuffer());
+    const signatureValid =
+      (file.type === "application/pdf" && buffer.subarray(0, 5).toString("ascii") === "%PDF-") ||
+      (file.type === "image/png" && buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) ||
+      (file.type === "image/jpeg" && buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) ||
+      (file.type === "image/webp" && buffer.subarray(0, 4).toString("ascii") === "RIFF" && buffer.subarray(8, 12).toString("ascii") === "WEBP") ||
+      file.type === "text/plain";
+    if (!signatureValid) {
+      return NextResponse.json(
+        { ok: false, error: "File content does not match its declared type." },
+        { status: 400 }
+      );
+    }
     const safeName = sanitizeFileName(file.name);
     const id = generateId("DOC");
 
@@ -89,7 +114,7 @@ export async function POST(req: NextRequest) {
       );
     });
 
-    return NextResponse.json({ ok: true, state: readFullState(db) });
+    return NextResponse.json({ ok: true, state: scopeStateForActor(readFullState(db), actor) });
   } catch (err) {
     console.error("[POST /api/documents]", err);
     return NextResponse.json({ ok: false, error: "Document upload failed." }, { status: 500 });

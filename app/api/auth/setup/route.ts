@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createSession, hashPassword } from "@/lib/auth";
 import { getDb, insertAuditLog, readFullState, runTransaction } from "@/lib/sqlite";
@@ -10,6 +11,28 @@ export async function POST(req: NextRequest) {
     const body = (await req.json()) as Record<string, unknown>;
     const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
     const password = typeof body.password === "string" ? body.password : "";
+    const setupToken = typeof body.setupToken === "string" ? body.setupToken : "";
+    if (setupToken.length > 256) {
+      return NextResponse.json({ ok: false, error: "Invalid setup token." }, { status: 400 });
+    }
+    const expectedSetupToken = process.env.INITIAL_ADMIN_SETUP_TOKEN;
+    if (process.env.NODE_ENV === "production" && !expectedSetupToken) {
+      return NextResponse.json(
+        { ok: false, error: "Initial setup is disabled until INITIAL_ADMIN_SETUP_TOKEN is configured." },
+        { status: 503 }
+      );
+    }
+    if (expectedSetupToken) {
+      const provided = Buffer.from(setupToken);
+      const expected = Buffer.from(expectedSetupToken);
+      const valid = provided.length === expected.length && crypto.timingSafeEqual(provided, expected);
+      if (!valid) {
+        return NextResponse.json(
+          { ok: false, error: "A valid initial setup token is required." },
+          { status: 403 }
+        );
+      }
+    }
     const displayNameEn =
       typeof body.displayNameEn === "string" && body.displayNameEn.trim()
         ? body.displayNameEn.trim().slice(0, 100)
@@ -19,15 +42,15 @@ export async function POST(req: NextRequest) {
         ? body.displayNameAr.trim().slice(0, 100)
         : displayNameEn;
 
-    if (username.length < 3 || !/^[a-z0-9._-]+$/.test(username)) {
+    if (username.length < 3 || username.length > 128 || !/^[a-z0-9._-]+$/.test(username)) {
       return NextResponse.json(
         { ok: false, error: "Username must be at least 3 characters (letters, numbers, ., _, -)." },
         { status: 400 }
       );
     }
-    if (password.length <= 3) {
+    if (password.length < 12 || password.length > 256) {
       return NextResponse.json(
-        { ok: false, error: "Password must be longer than 3 characters." },
+        { ok: false, error: "Password must be between 12 and 256 characters." },
         { status: 400 }
       );
     }
@@ -87,7 +110,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "Setup failed." }, { status: 500 });
     }
     const { token, ...user } = result;
-    return NextResponse.json({ ok: true, token, user, state: readFullState(db) });
+    const response = NextResponse.json({ ok: true, user, state: readFullState(db) });
+    response.cookies.set("mandab_session", token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      path: "/",
+      maxAge: 7 * 24 * 60 * 60,
+    });
+    return response;
   } catch (err) {
     if (err instanceof Error && err.message === "ALREADY_INITIALIZED") {
       return NextResponse.json(

@@ -19,6 +19,7 @@ export default function AuthModal() {
   const [password, setPassword] = useState("");
   const [displayNameEn, setDisplayNameEn] = useState("");
   const [displayNameAr, setDisplayNameAr] = useState("");
+  const [setupToken, setSetupToken] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -37,11 +38,11 @@ export default function AuthModal() {
       );
       return;
     }
-    if (password.length <= 3) {
+    if (activeMode === "setup" ? password.length < 12 : password.length <= 3) {
       setError(
         lang === "ar"
-          ? "كلمة المرور يجب أن تكون أطول من 3 أحرف."
-          : "Password must be longer than 3 characters."
+          ? activeMode === "setup" ? "كلمة المرور الأولية يجب أن تكون 12 حرفاً على الأقل." : "كلمة المرور يجب أن تكون أطول من 3 أحرف."
+          : activeMode === "setup" ? "Initial password must be at least 12 characters." : "Password must be longer than 3 characters."
       );
       return;
     }
@@ -54,6 +55,7 @@ export default function AuthModal() {
             password,
             displayNameEn: displayNameEn.trim() || username.trim(),
             displayNameAr: displayNameAr.trim() || displayNameEn.trim() || username.trim(),
+            setupToken,
           })
         : await login(username.trim(), password);
     setSubmitting(false);
@@ -63,6 +65,7 @@ export default function AuthModal() {
     } else {
       setPassword("");
       setUsername("");
+      setSetupToken("");
     }
   };
 
@@ -91,7 +94,7 @@ export default function AuthModal() {
             <p className="text-xs text-slate-500 mt-0.5">
               {activeMode === "setup"
                 ? lang === "ar"
-                  ? "لا توجد حسابات مسجلة بعد. أنشئ حساب مدير النظام بكلمة مرور أطول من 3 أحرف."
+                  ? "لا توجد حسابات مسجلة بعد. أنشئ حساب مدير النظام بكلمة مرور من 12 حرفاً على الأقل."
                   : "No accounts exist yet. Create the initial System Admin (password > 3 chars)."
                 : lang === "ar"
                 ? "سجّل الدخول بحسابك المسجل في قاعدة بيانات SQLite."
@@ -160,7 +163,7 @@ export default function AuthModal() {
 
           <div>
             <label className="block text-xs font-medium text-slate-700 mb-1">
-              {lang === "ar" ? "كلمة المرور (أكثر من 3 أحرف)" : "Password (> 3 characters)"} *
+              {lang === "ar" ? "كلمة المرور (أكثر من 3 أحرف)" : "Password (at least 12 characters)"} *
             </label>
             <input
               required
@@ -173,7 +176,20 @@ export default function AuthModal() {
           </div>
 
           {activeMode === "setup" && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  {lang === "ar" ? "رمز التهيئة الأولية (إذا تم ضبطه على الخادم)" : "Initial Setup Token (if configured on server)"}
+                </label>
+                <input
+                  type="password"
+                  autoComplete="off"
+                  value={setupToken}
+                  onChange={(e) => setSetupToken(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-teal-700"
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">
                   {lang === "ar" ? "الاسم (إنجليزي)" : "Display Name (EN)"}
@@ -197,7 +213,8 @@ export default function AuthModal() {
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-teal-700"
                 />
               </div>
-            </div>
+              </div>
+            </>
           )}
         </div>
 

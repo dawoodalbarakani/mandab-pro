@@ -210,6 +210,7 @@ interface MandabContextValue {
     password: string;
     displayNameEn: string;
     displayNameAr: string;
+    setupToken: string;
   }) => Promise<ActionResult>;
   logout: () => Promise<void>;
   createUserAccount: (input: {
@@ -230,6 +231,7 @@ interface MandabContextValue {
   toggleAssetDeactivation: (id: string) => Promise<ActionResult>;
   bulkImportAssets: (rows: BulkAssetRow[]) => Promise<ActionResult>;
   uploadAssetDocument: (assetId: string, file: File) => Promise<ActionResult>;
+  downloadAssetDocument: (docId: string) => Promise<ActionResult>;
   deleteAssetDocument: (docId: string) => Promise<ActionResult>;
   createMaintenanceOrder: (input: {
     assetId: string;
@@ -293,6 +295,8 @@ interface MandabContextValue {
     toWarehouseId?: string;
     departmentId?: string;
     lotId?: string;
+    batchNumber?: string;
+    expiryDate?: string;
     reference: string;
     notes?: string;
   }) => Promise<ActionResult>;
@@ -679,27 +683,40 @@ export function MandabProvider({ children }: { children: React.ReactNode }) {
     }
 
     Promise.all([
-      fetch("/api/state", { cache: "no-store" }),
-      fetch("/api/auth/me", { cache: "no-store" }),
+      fetch("/api/state", { cache: "no-store", credentials: "same-origin" }),
+      fetch("/api/auth/me", { cache: "no-store", credentials: "same-origin" }),
     ])
       .then(async ([stateRes, authRes]) => {
-        if (!stateRes.ok) throw new Error("Failed to load SQLite state.");
-        const stateData = (await stateRes.json()) as { state?: MandabState };
-        if (!cancelled && stateData.state) {
-          setState(stateData.state);
-          setDbError(null);
-        }
+        let authData: {
+          hasUsers?: boolean;
+          demoModeEnabled?: boolean;
+          user?: UserAccount | null;
+        } = {};
         if (authRes.ok) {
-          const authData = (await authRes.json()) as {
-            hasUsers?: boolean;
-            demoModeEnabled?: boolean;
-          };
+          authData = (await authRes.json()) as typeof authData;
           if (!cancelled) {
             setHasUsers(Boolean(authData.hasUsers));
+            setCurrentUser(authData.user ?? null);
             if (typeof authData.demoModeEnabled === "boolean") {
               setDemoModeEnabled(authData.demoModeEnabled);
             }
           }
+        }
+
+        if (stateRes.status === 401) {
+          if (!cancelled) {
+            setDbError(null);
+            setAuthModalOpen(true);
+          }
+          return;
+        }
+        if (!stateRes.ok) throw new Error("Failed to load SQLite state.");
+
+        const stateData = (await stateRes.json()) as { state?: MandabState };
+        if (!cancelled && stateData.state) {
+          setState(stateData.state);
+          setDbError(null);
+          setAuthModalOpen(false);
         }
       })
       .catch(() => {
@@ -952,19 +969,23 @@ export function MandabProvider({ children }: { children: React.ReactNode }) {
         });
         const data = (await res.json()) as {
           ok?: boolean;
-          token?: string;
           user?: UserAccount;
           error?: string;
         };
-        if (!res.ok || !data.ok || !data.token || !data.user) {
+        if (!res.ok || !data.ok || !data.user) {
           const msg = data.error || "Sign-in failed.";
           notify(msg, "error");
           return { ok: false, error: msg };
         }
-        setAuthToken(data.token);
+        setAuthToken(null);
         setCurrentUser(data.user);
         setHasUsers(true);
         setAuthModalOpen(false);
+        const stateResponse = await fetch("/api/state", { cache: "no-store", credentials: "same-origin" });
+        if (stateResponse.ok) {
+          const stateData = (await stateResponse.json()) as { state?: MandabState };
+          if (stateData.state) setState(stateData.state);
+        }
         notify(
           lang === "ar"
             ? `أهلاً ${data.user.displayName.ar}`
@@ -989,17 +1010,16 @@ export function MandabProvider({ children }: { children: React.ReactNode }) {
         });
         const data = (await res.json()) as {
           ok?: boolean;
-          token?: string;
           user?: UserAccount;
           state?: MandabState;
           error?: string;
         };
-        if (!res.ok || !data.ok || !data.token || !data.user) {
+        if (!res.ok || !data.ok || !data.user) {
           const msg = data.error || "Account setup failed.";
           notify(msg, "error");
           return { ok: false, error: msg };
         }
-        setAuthToken(data.token);
+        setAuthToken(null);
         setCurrentUser(data.user);
         setHasUsers(true);
         if (data.state) setState(data.state);
@@ -1029,6 +1049,7 @@ export function MandabProvider({ children }: { children: React.ReactNode }) {
     }
     setAuthToken(null);
     setCurrentUser(null);
+    setAuthModalOpen(true);
     notify(lang === "ar" ? "تم تسجيل الخروج" : "Signed out", "info");
   }, [authHeaders, lang, notify]);
 
@@ -1100,6 +1121,44 @@ export function MandabProvider({ children }: { children: React.ReactNode }) {
       }
     },
     [authToken, lang, notify, role]
+  );
+
+  const downloadAssetDocument: MandabContextValue["downloadAssetDocument"] = useCallback(
+    async (docId) => {
+      try {
+        const headers: Record<string, string> = {};
+        if (authToken) headers.Authorization = `Bearer ${authToken}`;
+        const res = await fetch(`/api/documents/${encodeURIComponent(docId)}`, {
+          method: "GET",
+          headers,
+          cache: "no-store",
+        });
+        if (!res.ok) {
+          const data = (await res.json().catch(() => ({}))) as { error?: string };
+          const message = data.error || "Document download failed.";
+          notify(message, "error");
+          return { ok: false, error: message };
+        }
+        const blob = await res.blob();
+        const disposition = res.headers.get("content-disposition") || "";
+        const fileNameMatch = disposition.match(/filename="([^"]+)"/i);
+        const fileName = fileNameMatch?.[1] || `document-${docId}`;
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+        return { ok: true };
+      } catch {
+        const message = "Document download request failed.";
+        notify(message, "error");
+        return { ok: false, error: message };
+      }
+    },
+    [authToken, notify]
   );
 
   const deleteAssetDocument: MandabContextValue["deleteAssetDocument"] = useCallback(
@@ -2065,6 +2124,7 @@ export function MandabProvider({ children }: { children: React.ReactNode }) {
     toggleAssetDeactivation,
     bulkImportAssets,
     uploadAssetDocument,
+    downloadAssetDocument,
     deleteAssetDocument,
     createMaintenanceOrder,
     updateMaintenanceStatus,

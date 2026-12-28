@@ -14,7 +14,13 @@ export async function POST(req: NextRequest) {
     const body = (await req.json()) as Record<string, unknown>;
     const db = getDb();
     const actor = resolveRequestActor(db, req, body.demoRole);
-    if (!actor || !hasPermission(actor.role, "admin:manage")) {
+    if (!actor) {
+      return NextResponse.json(
+        { ok: false, error: "Authentication required. Please sign in." },
+        { status: 401 }
+      );
+    }
+    if (!hasPermission(actor.role, "admin:manage")) {
       return NextResponse.json(
         { ok: false, error: "Only System Administrators can create user accounts." },
         { status: 403 }
@@ -37,20 +43,29 @@ export async function POST(req: NextRequest) {
         ? body.departmentId.trim()
         : null;
 
-    if (username.length < 3 || !/^[a-z0-9._-]+$/.test(username)) {
+    if (username.length < 3 || username.length > 128 || !/^[a-z0-9._-]+$/.test(username)) {
       return NextResponse.json(
         { ok: false, error: "Username must be at least 3 characters (letters, numbers, ., _, -)." },
         { status: 400 }
       );
     }
-    if (password.length <= 3) {
+    if (password.length < 12 || password.length > 256) {
       return NextResponse.json(
-        { ok: false, error: "Password must be longer than 3 characters." },
+        { ok: false, error: "Password must be between 12 and 256 characters." },
         { status: 400 }
       );
     }
     if (!VALID_ROLES.has(roleRaw)) {
       return NextResponse.json({ ok: false, error: "Invalid role." }, { status: 400 });
+    }
+    if ((roleRaw === "department_custodian" || roleRaw === "biomedical_staff") && !departmentId) {
+      return NextResponse.json(
+        { ok: false, error: "A department must be assigned to department-scoped user roles." },
+        { status: 400 }
+      );
+    }
+    if (departmentId && !db.prepare("SELECT 1 FROM departments WHERE id = ?").get(departmentId)) {
+      return NextResponse.json({ ok: false, error: "Selected department does not exist." }, { status: 400 });
     }
 
     runTransaction(db, () => {

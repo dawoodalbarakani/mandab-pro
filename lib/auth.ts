@@ -41,9 +41,12 @@ export function createSession(db: DatabaseSync, userId: string): { token: string
 
 export function extractBearerToken(req: NextRequest): string | null {
   const header = req.headers.get("authorization");
-  if (!header) return null;
-  const match = header.match(/^Bearer\s+([a-f0-9]{32,128})$/i);
-  return match ? match[1] : null;
+  if (header) {
+    const match = header.match(/^Bearer\s+([a-f0-9]{32,128})$/i);
+    if (match) return match[1];
+  }
+  const cookieToken = req.cookies.get("mandab_session")?.value;
+  return cookieToken && /^[a-f0-9]{64}$/i.test(cookieToken) ? cookieToken : null;
 }
 
 export function getUserByToken(db: DatabaseSync, token: string | null): UserAccount | null {
@@ -80,13 +83,23 @@ export function getUserByToken(db: DatabaseSync, token: string | null): UserAcco
   };
 }
 
+/**
+ * Demo role impersonation is deliberately limited to explicitly enabled local development.
+ * Production builds always require a real session, even if the environment flag is mis-set.
+ */
 export function isDemoModeEnabled(): boolean {
-  return process.env.ALLOW_DEMO_MODE !== "false";
+  return process.env.NODE_ENV === "development" && process.env.ALLOW_DEMO_MODE === "true";
+}
+
+function isLoopbackRequest(req: NextRequest): boolean {
+  const hostname = req.nextUrl.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";
 }
 
 export interface ResolvedActor {
   authenticated: boolean;
   userId: string | null;
+  departmentId: string | null;
   role: UserRole;
   displayName: LocalizedText;
 }
@@ -103,12 +116,13 @@ export function resolveRequestActor(
     return {
       authenticated: true,
       userId: user.id,
+      departmentId: user.departmentId,
       role: user.role,
       displayName: user.displayName,
     };
   }
 
-  if (!isDemoModeEnabled()) return null;
+  if (!isDemoModeEnabled() || !isLoopbackRequest(req)) return null;
 
   const roleStr = typeof fallbackDemoRole === "string" ? fallbackDemoRole : "";
   if (!VALID_ROLES.has(roleStr)) return null;
@@ -116,6 +130,7 @@ export function resolveRequestActor(
   return {
     authenticated: false,
     userId: null,
+    departmentId: null,
     role,
     displayName: getRoleDefinition(role).sampleUser,
   };

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveRequestActor } from "@/lib/auth";
 import { getDb, insertAuditLog, readFullState, resetSqliteToSeed, runTransaction } from "@/lib/sqlite";
+import { scopeStateForActor } from "@/lib/state-scope";
 import { getRoleDefinition, hasPermission } from "@/lib/rbac";
 import {
   AssetCategory,
@@ -93,10 +94,47 @@ function assertPerm(role: UserRole, perm: Permission): void {
   }
 }
 
+function assertActorDepartmentScope(
+  actorUserId: string | null,
+  role: UserRole,
+  actorDepartmentId: string | null,
+  targetDepartmentId: string | null | undefined,
+  message: string
+): void {
+  if (
+    actorUserId &&
+    (role === "department_custodian" || role === "biomedical_staff") &&
+    (!actorDepartmentId || !targetDepartmentId || actorDepartmentId !== targetDepartmentId)
+  ) {
+    throw new ApiError(403, message);
+  }
+}
+
 interface DeductedBatch {
   batchNumber: string;
   expiryDate: string | null;
   taken: number;
+}
+
+function assertWarehouseLotBalance(
+  db: ReturnType<typeof getDb>,
+  itemId: string,
+  warehouseId: string
+): void {
+  const stockRow = db
+    .prepare("SELECT quantity FROM warehouse_stock WHERE item_id = ? AND warehouse_id = ?")
+    .get(itemId, warehouseId) as { quantity: number } | undefined;
+  const lotRow = db
+    .prepare("SELECT COALESCE(SUM(quantity), 0) AS quantity FROM supply_lots WHERE item_id = ? AND warehouse_id = ?")
+    .get(itemId, warehouseId) as { quantity: number };
+  const warehouseQty = Number(stockRow?.quantity ?? 0);
+  const lotQty = Number(lotRow.quantity);
+  if (warehouseQty !== lotQty) {
+    throw new ApiError(
+      409,
+      `Lot reconciliation required for item ${itemId} in warehouse ${warehouseId}: warehouse balance is ${warehouseQty}, but lot balance is ${lotQty}.`
+    );
+  }
 }
 
 function deductStockWithFefo(
@@ -106,6 +144,10 @@ function deductStockWithFefo(
   qty: number,
   explicitLotId?: string | null
 ): { avail: number; deductedBatches: DeductedBatch[] } {
+  if (!Number.isSafeInteger(qty) || qty <= 0) {
+    throw new ApiError(400, "Stock deduction quantity must be a positive whole number.");
+  }
+
   const todayStr = new Date().toISOString().slice(0, 10);
   const stockRow = db
     .prepare("SELECT quantity FROM warehouse_stock WHERE item_id = ? AND warehouse_id = ?")
@@ -127,11 +169,27 @@ function deductStockWithFefo(
     quarantined: number;
   }[];
 
-  const lockedQty = lots
-    .filter((l) => l.quarantined === 1 || (l.expiry_date !== null && l.expiry_date <= todayStr))
-    .reduce((acc, l) => acc + Number(l.quantity), 0);
+  const globalLotCount = db
+    .prepare("SELECT COUNT(*) AS count FROM supply_lots WHERE item_id = ?")
+    .get(itemId) as { count: number };
+  const lotTracked = Number(globalLotCount.count) > 0;
+  const totalLotQty = lots.reduce((sum, lot) => sum + Number(lot.quantity), 0);
 
-  const issuable = Math.max(0, avail - lockedQty);
+  if (lotTracked && totalLotQty !== avail) {
+    throw new ApiError(
+      409,
+      `Lot reconciliation required for item ${itemId} in warehouse ${whId}: warehouse balance is ${avail}, but lot balance is ${totalLotQty}. No stock was deducted.`
+    );
+  }
+
+  const lockedQty = lots
+    .filter((lot) => lot.quarantined === 1 || (lot.expiry_date !== null && lot.expiry_date <= todayStr))
+    .reduce((sum, lot) => sum + Number(lot.quantity), 0);
+  const activeLotQty = lots
+    .filter((lot) => lot.quarantined !== 1 && (lot.expiry_date === null || lot.expiry_date > todayStr))
+    .reduce((sum, lot) => sum + Number(lot.quantity), 0);
+  const issuable = lotTracked ? Math.min(Math.max(0, avail - lockedQty), activeLotQty) : avail;
+
   if (issuable < qty) {
     if (lockedQty > 0 && avail >= qty) {
       throw new ApiError(
@@ -145,17 +203,11 @@ function deductStockWithFefo(
     );
   }
 
-  db.prepare(`
-    INSERT INTO warehouse_stock (item_id, warehouse_id, quantity)
-    VALUES (?, ?, ?)
-    ON CONFLICT(item_id, warehouse_id) DO UPDATE SET quantity = excluded.quantity
-  `).run(itemId, whId, avail - qty);
-
   const deductedBatches: DeductedBatch[] = [];
   let remaining = qty;
 
   if (explicitLotId) {
-    const chosen = lots.find((l) => l.id === explicitLotId);
+    const chosen = lots.find((lot) => lot.id === explicitLotId);
     if (!chosen) {
       throw new ApiError(404, "Selected lot was not found in this warehouse.");
     }
@@ -165,31 +217,48 @@ function deductStockWithFefo(
     if (chosen.expiry_date !== null && chosen.expiry_date <= todayStr) {
       throw new ApiError(409, `Lot ${chosen.batch_number} is expired (${chosen.expiry_date}) and locked from issuance.`);
     }
-    if (chosen.quantity < qty) {
+    if (Number(chosen.quantity) < qty) {
       throw new ApiError(409, `Lot ${chosen.batch_number} only has ${chosen.quantity} unit(s) available.`);
     }
-    db.prepare("UPDATE supply_lots SET quantity = ? WHERE id = ?").run(chosen.quantity - qty, chosen.id);
+    db.prepare("UPDATE supply_lots SET quantity = ? WHERE id = ?").run(Number(chosen.quantity) - qty, chosen.id);
     deductedBatches.push({
       batchNumber: chosen.batch_number,
       expiryDate: chosen.expiry_date,
       taken: qty,
     });
-    return { avail, deductedBatches };
+    remaining = 0;
+  } else if (lotTracked) {
+    for (const lot of lots) {
+      if (remaining <= 0) break;
+      if (lot.quarantined === 1) continue;
+      if (lot.expiry_date !== null && lot.expiry_date <= todayStr) continue;
+      const take = Math.min(Number(lot.quantity), remaining);
+      if (take <= 0) continue;
+      db.prepare("UPDATE supply_lots SET quantity = ? WHERE id = ?").run(Number(lot.quantity) - take, lot.id);
+      deductedBatches.push({
+        batchNumber: lot.batch_number,
+        expiryDate: lot.expiry_date,
+        taken: take,
+      });
+      remaining -= take;
+    }
+  } else {
+    // Non-lot-tracked stock is deducted from the warehouse balance only.
+    remaining = 0;
   }
 
-  for (const lot of lots) {
-    if (remaining <= 0) break;
-    if (lot.quarantined === 1) continue;
-    if (lot.expiry_date !== null && lot.expiry_date <= todayStr) continue;
-    const take = Math.min(lot.quantity, remaining);
-    db.prepare("UPDATE supply_lots SET quantity = ? WHERE id = ?").run(lot.quantity - take, lot.id);
-    deductedBatches.push({
-      batchNumber: lot.batch_number,
-      expiryDate: lot.expiry_date,
-      taken: take,
-    });
-    remaining -= take;
+  if (remaining !== 0) {
+    throw new ApiError(
+      409,
+      `Lot deduction could not satisfy the full quantity (${remaining} unit(s) remain). No stock was deducted.`
+    );
   }
+
+  db.prepare(`
+    INSERT INTO warehouse_stock (item_id, warehouse_id, quantity)
+    VALUES (?, ?, ?)
+    ON CONFLICT(item_id, warehouse_id) DO UPDATE SET quantity = excluded.quantity
+  `).run(itemId, whId, avail - qty);
 
   return { avail, deductedBatches };
 }
@@ -208,6 +277,8 @@ export async function POST(req: NextRequest) {
     }
     const role = resolved.role;
     const actor = resolved.displayName;
+    const actorUserId = resolved.userId;
+    const actorDepartmentId = resolved.departmentId;
     const action = reqStr(body, "action", 64);
     const payload = asObj(body.payload ?? {});
     let extraResponse: Record<string, unknown> = {};
@@ -318,6 +389,13 @@ export async function POST(req: NextRequest) {
           | Record<string, unknown>
           | undefined;
         if (!existing) throw new ApiError(404, "Asset not found.");
+        assertActorDepartmentScope(
+          actorUserId,
+          role,
+          actorDepartmentId,
+          String(existing.department_id),
+          "You can only edit assets in your assigned department."
+        );
         const patch = asObj(payload.patch ?? {});
         const category = (optStr(patch, "category") || String(existing.category)) as AssetCategory;
         const condition = (optStr(patch, "condition") || String(existing.condition)) as AssetCondition;
@@ -366,10 +444,49 @@ export async function POST(req: NextRequest) {
           }
         }
 
+        assertActorDepartmentScope(
+          actorUserId,
+          role,
+          actorDepartmentId,
+          deptId,
+          "You cannot move an asset outside your assigned department."
+        );
+
         const cost =
           patch.acquisitionCost !== undefined
-            ? Math.max(0, reqNum(patch, "acquisitionCost"))
+            ? reqNum(patch, "acquisitionCost")
             : Number(existing.acquisition_cost);
+        if (!Number.isFinite(cost) || cost < 0 || cost > 1000000000000) {
+          throw new ApiError(400, "Acquisition cost must be a finite non-negative amount within the supported limit.");
+        }
+        const acquisitionDate = optStr(patch, "acquisitionDate", 10) || String(existing.acquisition_date);
+        const parsedAcquisitionDate = new Date(acquisitionDate);
+        if (
+          !/^\d{4}-\d{2}-\d{2}$/.test(acquisitionDate) ||
+          Number.isNaN(parsedAcquisitionDate.getTime()) ||
+          parsedAcquisitionDate.toISOString().slice(0, 10) !== acquisitionDate
+        ) {
+          throw new ApiError(400, "Acquisition date must be a valid YYYY-MM-DD date.");
+        }
+        const accountingReferenceCount = db.prepare(`
+          SELECT
+            (SELECT COUNT(*) FROM asset_book_settings WHERE asset_id = ?) +
+            (SELECT COUNT(*) FROM depreciation_run_lines WHERE asset_id = ?) +
+            (SELECT COUNT(*) FROM journal_lines WHERE asset_id = ?) AS cnt
+        `).get(id, id, id) as { cnt: number };
+        if (
+          Number(accountingReferenceCount.cnt) > 0 &&
+          (
+            category !== String(existing.category) ||
+            cost !== Number(existing.acquisition_cost) ||
+            acquisitionDate !== String(existing.acquisition_date)
+          )
+        ) {
+          throw new ApiError(
+            409,
+            "Asset category, acquisition cost, and acquisition date are locked after accounting setup or posting. Use a controlled revaluation/reclassification process."
+          );
+        }
 
         runTransaction(db, () => {
           db.prepare(`
@@ -388,7 +505,7 @@ export async function POST(req: NextRequest) {
             optStr(patch, "manufacturer", 120) || String(existing.manufacturer),
             optStr(patch, "model", 120) || String(existing.model),
             optStr(patch, "serialNumber", 100) || String(existing.serial_number),
-            optStr(patch, "acquisitionDate", 32) || String(existing.acquisition_date),
+            acquisitionDate,
             cost,
             optStr(patch, "warrantyUntil", 32) || String(existing.warranty_until),
             condition,
@@ -526,13 +643,25 @@ export async function POST(req: NextRequest) {
         assertPerm(role, "custody:acknowledge");
         const custodyId = reqStr(payload, "custodyId", 80);
         runTransaction(db, () => {
-          const rec = db.prepare("SELECT asset_id FROM custody_records WHERE id = ?").get(custodyId) as
-            | { asset_id: string }
+          const rec = db.prepare("SELECT asset_id, department_id, status FROM custody_records WHERE id = ?").get(custodyId) as
+            | { asset_id: string; department_id: string; status: string }
             | undefined;
           if (!rec) throw new ApiError(404, "Custody record not found.");
-          db.prepare(`
-            UPDATE custody_records SET status = 'acknowledged', acknowledged_date = ? WHERE id = ?
+          if (
+            actorUserId &&
+            role !== "system_admin" &&
+            role !== "asset_manager" &&
+            (!actorDepartmentId || actorDepartmentId !== rec.department_id)
+          ) {
+            throw new ApiError(403, "You can only acknowledge custody records in your assigned department.");
+          }
+          if (rec.status !== "pending_ack" && rec.status !== "overdue") {
+            throw new ApiError(409, "Only pending custody receipts can be acknowledged.");
+          }
+          const update = db.prepare(`
+            UPDATE custody_records SET status = 'acknowledged', acknowledged_date = ? WHERE id = ? AND status IN ('pending_ack', 'overdue')
           `).run(new Date().toISOString(), custodyId);
+          if (Number(update.changes) !== 1) throw new ApiError(409, "Custody record state changed; refresh and retry.");
           insertAuditLog(
             db,
             role,
@@ -556,10 +685,21 @@ export async function POST(req: NextRequest) {
           throw new ApiError(400, "Invalid condition.");
         }
         runTransaction(db, () => {
-          const rec = db.prepare("SELECT asset_id, notes FROM custody_records WHERE id = ?").get(custodyId) as
-            | { asset_id: string; notes: string | null }
+          const rec = db.prepare("SELECT asset_id, notes, department_id, status FROM custody_records WHERE id = ?").get(custodyId) as
+            | { asset_id: string; notes: string | null; department_id: string; status: string }
             | undefined;
           if (!rec) throw new ApiError(404, "Custody record not found.");
+          if (
+            actorUserId &&
+            role !== "system_admin" &&
+            role !== "asset_manager" &&
+            (!actorDepartmentId || actorDepartmentId !== rec.department_id)
+          ) {
+            throw new ApiError(403, "You can only return custody records in your assigned department.");
+          }
+          if (rec.status !== "acknowledged" && rec.status !== "pending_ack" && rec.status !== "overdue") {
+            throw new ApiError(409, "This custody record has already been returned or closed.");
+          }
           const mergedNotes = returnNotes
             ? `${rec.notes ? rec.notes + " | " : ""}${returnNotes}`
             : rec.notes;
@@ -620,9 +760,18 @@ export async function POST(req: NextRequest) {
 
         runTransaction(db, () => {
           const rec = db
-            .prepare("SELECT id, asset_id, status FROM custody_records WHERE id = ?")
-            .get(custodyId) as { id: string; asset_id: string; status: string } | undefined;
+            .prepare("SELECT id, asset_id, department_id, status FROM custody_records WHERE id = ?")
+            .get(custodyId) as { id: string; asset_id: string; department_id: string; status: string } | undefined;
           if (!rec) throw new ApiError(404, "Custody record not found.");
+          if (
+            actorUserId &&
+            role !== "system_admin" &&
+            role !== "asset_manager" &&
+            (!actorDepartmentId || actorDepartmentId !== rec.department_id)
+          ) {
+            throw new ApiError(403, "You can only sign custody receipts in your assigned department.");
+          }
+          if (rec.status === "returned") throw new ApiError(409, "Returned custody records cannot be edited.");
           const now = new Date().toISOString();
 
           db.prepare(`
@@ -687,7 +836,25 @@ export async function POST(req: NextRequest) {
         const batchNumber = optStr(payload, "batchNumber", 80) || "BT-NEW";
         const expiryDate = optStr(payload, "expiryDate", 32) || null;
         const initialWarehouseId = reqStr(payload, "initialWarehouseId", 80);
-        const initialQty = Math.max(0, Math.floor(reqNum(payload, "initialQty")));
+        const initialQty = Math.floor(reqNum(payload, "initialQty"));
+        if (!Number.isSafeInteger(initialQty) || initialQty < 0 || initialQty > 500000) {
+          throw new ApiError(400, "Initial stock must be between 0 and 500,000 units.");
+        }
+        if (initialQty > 0 && !db.prepare("SELECT 1 FROM warehouses WHERE id = ?").get(initialWarehouseId)) {
+          throw new ApiError(404, "Initial warehouse not found.");
+        }
+        if (initialQty > 0 && expiryDate) {
+          const parsedExpiry = new Date(expiryDate);
+          const today = new Date().toISOString().slice(0, 10);
+          if (
+            !/^\d{4}-\d{2}-\d{2}$/.test(expiryDate) ||
+            Number.isNaN(parsedExpiry.getTime()) ||
+            parsedExpiry.toISOString().slice(0, 10) !== expiryDate ||
+            expiryDate <= today
+          ) {
+            throw new ApiError(400, "Initial lot expiry must be a valid future YYYY-MM-DD date.");
+          }
+        }
 
         runTransaction(db, () => {
           const exists = db.prepare("SELECT 1 FROM supply_items WHERE id = ? OR sku = ?").get(sku, sku);
@@ -726,6 +893,25 @@ export async function POST(req: NextRequest) {
               initialQty,
               new Date().toISOString()
             );
+            const openingMovementId = generateId("MOV");
+            const openingTimestamp = new Date().toISOString();
+            db.prepare(`
+              INSERT INTO stock_movements (
+                id, item_id, type, quantity, delta, from_warehouse_id, to_warehouse_id,
+                department_id, reference, performed_by_en, performed_by_ar, performed_role, timestamp, notes
+              ) VALUES (?, ?, 'receipt', ?, NULL, NULL, ?, NULL, ?, ?, ?, ?, ?, ?)
+            `).run(
+              openingMovementId,
+              sku,
+              initialQty,
+              initialWarehouseId,
+              `OPENING-BALANCE-${sku}`,
+              actor.en,
+              actor.ar,
+              role,
+              openingTimestamp,
+              "Initial stock balance"
+            );
           }
           insertAuditLog(
             db,
@@ -745,6 +931,9 @@ export async function POST(req: NextRequest) {
         const type = reqStr(payload, "type", 32) as StockMovementType;
         if (!VALID_MOVE_TYPES.has(type)) throw new ApiError(400, "Invalid movement type.");
         assertPerm(role, type === "adjustment" ? "inventory:adjust" : "inventory:move");
+        if (role === "biomedical_staff" && type !== "issue") {
+          throw new ApiError(403, "Biomedical staff may issue parts to their assigned department but cannot receive, transfer, or adjust warehouse stock.");
+        }
 
         const itemId = reqStr(payload, "itemId", 80);
         const quantity = Math.max(0, Math.floor(Number(payload.quantity ?? 0)));
@@ -752,6 +941,15 @@ export async function POST(req: NextRequest) {
         const fromWh = optStr(payload, "fromWarehouseId", 80) || null;
         const toWh = optStr(payload, "toWarehouseId", 80) || null;
         const deptId = optStr(payload, "departmentId", 80) || null;
+        if (type === "issue" && role === "biomedical_staff") {
+          assertActorDepartmentScope(
+            actorUserId,
+            role,
+            actorDepartmentId,
+            deptId,
+            "You can only issue stock to your assigned department."
+          );
+        }
         const lotId = optStr(payload, "lotId", 80) || null;
         const movId = generateId("MOV");
         const reference = optStr(payload, "reference", 80) || movId;
@@ -762,6 +960,67 @@ export async function POST(req: NextRequest) {
             | { id: string; name_en: string; name_ar: string }
             | undefined;
           if (!item) throw new ApiError(404, "Supply item not found.");
+          if (type !== "adjustment" && (!Number.isSafeInteger(quantity) || quantity <= 0 || quantity > 500000)) {
+            throw new ApiError(400, "Movement quantity must be between 1 and 500,000 whole units.");
+          }
+          if (type === "adjustment" && (!Number.isSafeInteger(delta) || delta === 0 || Math.abs(delta) > 500000)) {
+            throw new ApiError(400, "Stock adjustment must be a non-zero whole number within 500,000 units.");
+          }
+          const lotCount = db.prepare("SELECT COUNT(*) AS count FROM supply_lots WHERE item_id = ?").get(itemId) as { count: number };
+          const lotTracked = Number(lotCount.count) > 0;
+          const todayStr = new Date().toISOString().slice(0, 10);
+
+          const addToLot = (warehouseId: string, batchNumber: string, expiryDate: string | null, addQty: number) => {
+            if (!batchNumber.trim()) throw new ApiError(400, "Batch number is required for lot-tracked stock.");
+            if (expiryDate) {
+              const parsedExpiry = new Date(expiryDate);
+              if (
+                !/^\d{4}-\d{2}-\d{2}$/.test(expiryDate) ||
+                Number.isNaN(parsedExpiry.getTime()) ||
+                parsedExpiry.toISOString().slice(0, 10) !== expiryDate
+              ) {
+                throw new ApiError(400, "Expiry date must use a valid YYYY-MM-DD date.");
+              }
+              if (expiryDate <= todayStr) throw new ApiError(409, "Expired batches cannot be received into available stock.");
+            }
+            const matches = db.prepare(
+              "SELECT id, expiry_date, quantity, quarantined FROM supply_lots WHERE item_id = ? AND warehouse_id = ? AND UPPER(batch_number) = UPPER(?)"
+            ).all(itemId, warehouseId, batchNumber) as {
+              id: string; expiry_date: string | null; quantity: number; quarantined: number;
+            }[];
+            if (matches.length > 1) {
+              throw new ApiError(409, `Duplicate lot records exist for batch ${batchNumber}; reconcile the batch before receiving more stock.`);
+            }
+            const existingLot = matches[0];
+            if (existingLot) {
+              if (existingLot.quarantined === 1) {
+                throw new ApiError(409, `Batch ${batchNumber} is quarantined and cannot receive available stock.`);
+              }
+              if (existingLot.expiry_date !== null && existingLot.expiry_date <= todayStr) {
+                throw new ApiError(409, `Batch ${batchNumber} is expired and cannot receive available stock.`);
+              }
+              if (expiryDate && existingLot.expiry_date && expiryDate !== existingLot.expiry_date) {
+                throw new ApiError(409, `Batch ${batchNumber} already has a different expiry date.`);
+              }
+              if (expiryDate && !existingLot.expiry_date) {
+                db.prepare("UPDATE supply_lots SET quantity = ?, expiry_date = ? WHERE id = ?").run(
+                  Number(existingLot.quantity) + addQty,
+                  expiryDate,
+                  existingLot.id
+                );
+              } else {
+                db.prepare("UPDATE supply_lots SET quantity = ? WHERE id = ?").run(
+                  Number(existingLot.quantity) + addQty,
+                  existingLot.id
+                );
+              }
+            } else {
+              db.prepare(`
+                INSERT INTO supply_lots (id, item_id, warehouse_id, batch_number, expiry_date, quantity, received_at, quarantined)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 0)
+              `).run(generateId("LOT"), itemId, warehouseId, batchNumber, expiryDate, addQty, new Date().toISOString());
+            }
+          };
 
           const getStock = (whId: string): number => {
             const row = db
@@ -780,6 +1039,24 @@ export async function POST(req: NextRequest) {
 
           if (type === "receipt" || type === "return") {
             if (!toWh || quantity <= 0) throw new ApiError(400, "Invalid warehouse or quantity.");
+            const receiptBatch = optStr(payload, "batchNumber", 80);
+            if (type === "receipt" && (lotTracked || Boolean(receiptBatch))) {
+              assertWarehouseLotBalance(db, itemId, toWh);
+              const batchNumber = reqStr(payload, "batchNumber", 80);
+              const expiryDate = optStr(payload, "expiryDate", 32) || null;
+              addToLot(toWh, batchNumber, expiryDate, quantity);
+            } else if (lotTracked && type === "return") {
+              assertWarehouseLotBalance(db, itemId, toWh);
+              const returnLotId = reqStr(payload, "lotId", 80);
+              const returnLot = db.prepare(
+                "SELECT id, quantity FROM supply_lots WHERE id = ? AND item_id = ? AND warehouse_id = ?"
+              ).get(returnLotId, itemId, toWh) as { id: string; quantity: number } | undefined;
+              if (!returnLot) throw new ApiError(404, "The return lot was not found for this item and warehouse.");
+              db.prepare("UPDATE supply_lots SET quantity = ? WHERE id = ?").run(
+                Number(returnLot.quantity) + quantity,
+                returnLot.id
+              );
+            }
             setStock(toWh, getStock(toWh) + quantity);
           } else if (type === "issue") {
             if (!fromWh || quantity <= 0) throw new ApiError(400, "Invalid warehouse or quantity.");
@@ -795,14 +1072,22 @@ export async function POST(req: NextRequest) {
               throw new ApiError(400, "Source and destination warehouses must be different.");
             }
             const { deductedBatches } = deductStockWithFefo(db, itemId, fromWh, quantity, lotId);
+            if (lotTracked) assertWarehouseLotBalance(db, itemId, toWh);
             setStock(toWh, getStock(toWh) + quantity);
             const nowIso = new Date().toISOString();
             for (const b of deductedBatches) {
-              const destLot = db
-                .prepare("SELECT id, quantity FROM supply_lots WHERE item_id = ? AND warehouse_id = ? AND batch_number = ? LIMIT 1")
-                .get(itemId, toWh, b.batchNumber) as { id: string; quantity: number } | undefined;
+              const destLots = db
+                .prepare("SELECT id, quantity, expiry_date, quarantined FROM supply_lots WHERE item_id = ? AND warehouse_id = ? AND UPPER(batch_number) = UPPER(?)")
+                .all(itemId, toWh, b.batchNumber) as { id: string; quantity: number; expiry_date: string | null; quarantined: number }[];
+              if (destLots.length > 1) {
+                throw new ApiError(409, `Duplicate destination lot records exist for batch ${b.batchNumber}.`);
+              }
+              const destLot = destLots[0];
               if (destLot) {
-                db.prepare("UPDATE supply_lots SET quantity = ? WHERE id = ?").run(destLot.quantity + b.taken, destLot.id);
+                if (destLot.quarantined === 1 || destLot.expiry_date !== b.expiryDate) {
+                  throw new ApiError(409, `Destination batch ${b.batchNumber} has incompatible quarantine or expiry metadata.`);
+                }
+                db.prepare("UPDATE supply_lots SET quantity = ? WHERE id = ?").run(Number(destLot.quantity) + b.taken, destLot.id);
               } else {
                 db.prepare(`
                   INSERT INTO supply_lots (id, item_id, warehouse_id, batch_number, expiry_date, quantity, received_at, quarantined)
@@ -813,9 +1098,19 @@ export async function POST(req: NextRequest) {
           } else if (type === "adjustment") {
             const targetWh = toWh || fromWh;
             if (!targetWh || delta === 0) throw new ApiError(400, "Invalid stock adjustment.");
-            const updated = getStock(targetWh) + delta;
-            if (updated < 0) throw new ApiError(409, "Stock quantity cannot become negative.");
-            setStock(targetWh, updated);
+            if (lotTracked && delta < 0) {
+              deductStockWithFefo(db, itemId, targetWh, Math.abs(delta));
+            } else if ((lotTracked || optStr(payload, "batchNumber", 80)) && delta > 0) {
+              assertWarehouseLotBalance(db, itemId, targetWh);
+              const batchNumber = reqStr(payload, "batchNumber", 80);
+              const expiryDate = optStr(payload, "expiryDate", 32) || null;
+              addToLot(targetWh, batchNumber, expiryDate, delta);
+              setStock(targetWh, getStock(targetWh) + delta);
+            } else {
+              const updated = getStock(targetWh) + delta;
+              if (updated < 0) throw new ApiError(409, "Stock quantity cannot become negative.");
+              setStock(targetWh, updated);
+            }
           }
 
           db.prepare(`
@@ -2222,8 +2517,17 @@ export async function POST(req: NextRequest) {
         const notes = optStr(payload, "notes", 500) || null;
 
         runTransaction(db, () => {
-          const exists = db.prepare("SELECT 1 FROM assets WHERE id = ?").get(assetId);
-          if (!exists) throw new ApiError(404, "Asset not found.");
+          const asset = db.prepare("SELECT department_id FROM assets WHERE id = ?").get(assetId) as
+            | { department_id: string }
+            | undefined;
+          if (!asset) throw new ApiError(404, "Asset not found.");
+          assertActorDepartmentScope(
+            actorUserId,
+            role,
+            actorDepartmentId,
+            asset.department_id,
+            "You can only manage maintenance for assets in your assigned department."
+          );
           const countRow = db.prepare("SELECT COUNT(*) as cnt FROM maintenance_orders").get() as { cnt: number };
           const id = `WO-${new Date().getFullYear()}-${String(countRow.cnt + 1).padStart(2, "0")}-${Math.floor(10 + Math.random() * 89)}`;
           const today = new Date().toISOString().slice(0, 10);
@@ -2258,9 +2562,19 @@ export async function POST(req: NextRequest) {
         if (!VALID_MAINT_STATUSES.has(status)) throw new ApiError(400, "Invalid status.");
         runTransaction(db, () => {
           const row = db
-            .prepare("SELECT asset_id FROM maintenance_orders WHERE id = ?")
-            .get(id) as { asset_id: string } | undefined;
+            .prepare(`SELECT m.asset_id, a.department_id
+              FROM maintenance_orders m
+              JOIN assets a ON a.id = m.asset_id
+              WHERE m.id = ?`)
+            .get(id) as { asset_id: string; department_id: string } | undefined;
           if (!row) throw new ApiError(404, "Work order not found.");
+          assertActorDepartmentScope(
+            actorUserId,
+            role,
+            actorDepartmentId,
+            row.department_id,
+            "You can only update maintenance orders in your assigned department."
+          );
           const completedDate = status === "completed" ? new Date().toISOString().slice(0, 10) : null;
           db.prepare("UPDATE maintenance_orders SET status = ?, completed_date = COALESCE(?, completed_date) WHERE id = ?").run(
             status,
@@ -2311,6 +2625,13 @@ export async function POST(req: NextRequest) {
             | { id: string; asset_id: string; status: string; department_id: string }
             | undefined;
           if (!order) throw new ApiError(404, "Maintenance work order not found.");
+          assertActorDepartmentScope(
+            actorUserId,
+            role,
+            actorDepartmentId,
+            order.department_id,
+            "You can only consume parts for maintenance in your assigned department."
+          );
           if (order.status === "completed") {
             throw new ApiError(409, "Cannot deduct spare parts on a completed work order.");
           }
@@ -2394,18 +2715,70 @@ export async function POST(req: NextRequest) {
         const warehouseId = reqStr(payload, "warehouseId", 80);
         const batchNumber = reqStr(payload, "batchNumber", 80);
         const expiryDate = optStr(payload, "expiryDate", 32) || null;
-        const quantity = Math.max(1, Math.floor(reqNum(payload, "quantity")));
+        const quantity = Math.floor(reqNum(payload, "quantity"));
+        if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 500000) {
+          throw new ApiError(400, "Lot quantity must be between 1 and 500,000.");
+        }
 
         runTransaction(db, () => {
           const item = db.prepare("SELECT name_en, name_ar FROM supply_items WHERE id = ?").get(itemId) as
             | { name_en: string; name_ar: string }
             | undefined;
           if (!item) throw new ApiError(404, "Supply item not found.");
-          const lotId = generateId("LOT");
-          db.prepare(`
-            INSERT INTO supply_lots (id, item_id, warehouse_id, batch_number, expiry_date, quantity, received_at, quarantined)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 0)
-          `).run(lotId, itemId, warehouseId, batchNumber, expiryDate, quantity, new Date().toISOString());
+          if (!db.prepare("SELECT 1 FROM warehouses WHERE id = ?").get(warehouseId)) {
+            throw new ApiError(404, "Warehouse not found.");
+          }
+          assertWarehouseLotBalance(db, itemId, warehouseId);
+          if (expiryDate) {
+            const parsedExpiry = new Date(expiryDate);
+            const today = new Date().toISOString().slice(0, 10);
+            if (
+              !/^\d{4}-\d{2}-\d{2}$/.test(expiryDate) ||
+              Number.isNaN(parsedExpiry.getTime()) ||
+              parsedExpiry.toISOString().slice(0, 10) !== expiryDate ||
+              expiryDate <= today
+            ) {
+              throw new ApiError(400, "Lot expiry must be a valid future YYYY-MM-DD date.");
+            }
+          }
+          const matchingLots = db.prepare(
+            "SELECT id, quantity, expiry_date, quarantined FROM supply_lots WHERE item_id = ? AND warehouse_id = ? AND UPPER(batch_number) = UPPER(?)"
+          ).all(itemId, warehouseId, batchNumber) as {
+            id: string; quantity: number; expiry_date: string | null; quarantined: number;
+          }[];
+          if (matchingLots.length > 1) {
+            throw new ApiError(409, "Duplicate lot records exist for this batch; reconcile before receiving more stock.");
+          }
+          const existingLot = matchingLots[0];
+          if (existingLot) {
+            if (existingLot.quarantined === 1) {
+              throw new ApiError(409, "This batch is quarantined and cannot receive available stock.");
+            }
+            if (existingLot.expiry_date !== null && existingLot.expiry_date <= new Date().toISOString().slice(0, 10)) {
+              throw new ApiError(409, "This batch is expired and cannot receive available stock.");
+            }
+            if (expiryDate && existingLot.expiry_date && expiryDate !== existingLot.expiry_date) {
+              throw new ApiError(409, "This batch already has a different expiry date.");
+            }
+            if (expiryDate && !existingLot.expiry_date) {
+              db.prepare("UPDATE supply_lots SET quantity = ?, expiry_date = ? WHERE id = ?").run(
+                Number(existingLot.quantity) + quantity,
+                expiryDate,
+                existingLot.id
+              );
+            } else {
+              db.prepare("UPDATE supply_lots SET quantity = ? WHERE id = ?").run(
+                Number(existingLot.quantity) + quantity,
+                existingLot.id
+              );
+            }
+          } else {
+            const lotId = generateId("LOT");
+            db.prepare(`
+              INSERT INTO supply_lots (id, item_id, warehouse_id, batch_number, expiry_date, quantity, received_at, quarantined)
+              VALUES (?, ?, ?, ?, ?, ?, ?, 0)
+            `).run(lotId, itemId, warehouseId, batchNumber, expiryDate, quantity, new Date().toISOString());
+          }
 
           const cur = db
             .prepare("SELECT quantity FROM warehouse_stock WHERE item_id = ? AND warehouse_id = ?")
@@ -2415,6 +2788,26 @@ export async function POST(req: NextRequest) {
             VALUES (?, ?, ?)
             ON CONFLICT(item_id, warehouse_id) DO UPDATE SET quantity = excluded.quantity
           `).run(itemId, warehouseId, (cur?.quantity ?? 0) + quantity);
+
+          const movementId = generateId("MOV");
+          const movementTime = new Date().toISOString();
+          db.prepare(`
+            INSERT INTO stock_movements (
+              id, item_id, type, quantity, delta, from_warehouse_id, to_warehouse_id,
+              department_id, reference, performed_by_en, performed_by_ar, performed_role, timestamp, notes
+            ) VALUES (?, ?, 'receipt', ?, NULL, NULL, ?, NULL, ?, ?, ?, ?, ?, ?)
+          `).run(
+            movementId,
+            itemId,
+            quantity,
+            warehouseId,
+            `LOT-RECEIPT-${batchNumber}`,
+            actor.en,
+            actor.ar,
+            role,
+            movementTime,
+            `Lot receipt ${batchNumber}`
+          );
 
           insertAuditLog(
             db,
@@ -2446,6 +2839,10 @@ export async function POST(req: NextRequest) {
             | undefined;
           if (!lot) throw new ApiError(404, "Supply lot not found.");
           const nextQ = explicitState !== null ? (explicitState ? 1 : 0) : lot.quarantined === 1 ? 0 : 1;
+          const todayStr = new Date().toISOString().slice(0, 10);
+          if (nextQ === 0 && lot.expiry_date !== null && lot.expiry_date <= todayStr) {
+            throw new ApiError(409, "Expired lots cannot be released from quarantine.");
+          }
           const nextReason =
             nextQ === 1
               ? reason ?? "Manual quality/expiry quarantine"
@@ -2654,10 +3051,18 @@ export async function POST(req: NextRequest) {
             throw new ApiError(409, "Only open purchase orders can be received.");
           }
 
-          const receivedQty =
-            payload.receivedQty !== undefined && Number(payload.receivedQty) > 0
-              ? Math.floor(Number(payload.receivedQty))
-              : Number(po.quantity);
+          const receivedQtyRaw = payload.receivedQty !== undefined
+            ? Number(payload.receivedQty)
+            : Number(po.quantity);
+          if (
+            !Number.isSafeInteger(receivedQtyRaw) ||
+            receivedQtyRaw < 1 ||
+            receivedQtyRaw > 500000 ||
+            receivedQtyRaw > Number(po.quantity)
+          ) {
+            throw new ApiError(400, "Received quantity must be a whole number from 1 up to the purchase order quantity (maximum 500,000).");
+          }
+          const receivedQty = receivedQtyRaw;
           const item = db
             .prepare("SELECT name_en, name_ar FROM supply_items WHERE id = ?")
             .get(po.item_id) as { name_en: string; name_ar: string } | undefined;
@@ -2665,6 +3070,56 @@ export async function POST(req: NextRequest) {
 
           const now = new Date().toISOString();
           const todayStr = now.slice(0, 10);
+          if (expiryDate) {
+            const parsedExpiry = new Date(expiryDate);
+            if (
+              !/^\d{4}-\d{2}-\d{2}$/.test(expiryDate) ||
+              Number.isNaN(parsedExpiry.getTime()) ||
+              parsedExpiry.toISOString().slice(0, 10) !== expiryDate ||
+              expiryDate <= todayStr
+            ) {
+              throw new ApiError(400, "Received lot expiry must be a valid future YYYY-MM-DD date.");
+            }
+          }
+
+          assertWarehouseLotBalance(db, po.item_id, po.warehouse_id);
+          const matchingLots = db.prepare(
+            "SELECT id, quantity, expiry_date, quarantined FROM supply_lots WHERE item_id = ? AND warehouse_id = ? AND UPPER(batch_number) = UPPER(?)"
+          ).all(po.item_id, po.warehouse_id, batchNumber) as {
+            id: string; quantity: number; expiry_date: string | null; quarantined: number;
+          }[];
+          if (matchingLots.length > 1) {
+            throw new ApiError(409, "Duplicate lot records exist for this batch; reconcile before receiving the purchase order.");
+          }
+          const existingLot = matchingLots[0];
+          if (existingLot) {
+            if (existingLot.quarantined === 1) {
+              throw new ApiError(409, "This batch is quarantined and cannot receive available stock.");
+            }
+            if (existingLot.expiry_date !== null && existingLot.expiry_date <= todayStr) {
+              throw new ApiError(409, "This batch is expired and cannot receive available stock.");
+            }
+            if (expiryDate && existingLot.expiry_date && expiryDate !== existingLot.expiry_date) {
+              throw new ApiError(409, "This batch already has a different expiry date.");
+            }
+            if (expiryDate && !existingLot.expiry_date) {
+              db.prepare("UPDATE supply_lots SET quantity = ?, expiry_date = ? WHERE id = ?").run(
+                Number(existingLot.quantity) + receivedQty,
+                expiryDate,
+                existingLot.id
+              );
+            } else {
+              db.prepare("UPDATE supply_lots SET quantity = ? WHERE id = ?").run(
+                Number(existingLot.quantity) + receivedQty,
+                existingLot.id
+              );
+            }
+          } else {
+            db.prepare(`
+              INSERT INTO supply_lots (id, item_id, warehouse_id, batch_number, expiry_date, quantity, received_at, quarantined)
+              VALUES (?, ?, ?, ?, ?, ?, ?, 0)
+            `).run(generateId("LOT"), po.item_id, po.warehouse_id, batchNumber, expiryDate, receivedQty, now);
+          }
 
           db.prepare(`
             UPDATE purchase_orders
@@ -2698,12 +3153,6 @@ export async function POST(req: NextRequest) {
             VALUES (?, ?, ?)
             ON CONFLICT(item_id, warehouse_id) DO UPDATE SET quantity = excluded.quantity
           `).run(po.item_id, po.warehouse_id, (curStock?.quantity ?? 0) + receivedQty);
-
-          const lotId = generateId("LOT");
-          db.prepare(`
-            INSERT INTO supply_lots (id, item_id, warehouse_id, batch_number, expiry_date, quantity, received_at, quarantined)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 0)
-          `).run(lotId, po.item_id, po.warehouse_id, batchNumber, expiryDate, receivedQty, now);
 
           const movId = generateId("MOV");
           db.prepare(`
@@ -2741,6 +3190,13 @@ export async function POST(req: NextRequest) {
       case "requisition.create": {
         assertPerm(role, "requisition:create");
         const departmentId = reqStr(payload, "departmentId", 80);
+        if (
+          actorUserId &&
+          (role === "department_custodian" || role === "biomedical_staff") &&
+          (!actorDepartmentId || actorDepartmentId !== departmentId)
+        ) {
+          throw new ApiError(403, "You can only submit requisitions for your assigned department.");
+        }
         const locationId = optStr(payload, "locationId", 80) || null;
         const itemId = reqStr(payload, "itemId", 80);
         const warehouseId = reqStr(payload, "warehouseId", 80);
@@ -2841,6 +3297,13 @@ export async function POST(req: NextRequest) {
         const targetItemId = optStr(payload, "itemId", 80) || null;
         const preferredDeptId = optStr(payload, "departmentId", 80) || null;
         const preferredWhId = optStr(payload, "warehouseId", 80) || null;
+        if (
+          actorUserId &&
+          (role === "department_custodian" || role === "biomedical_staff") &&
+          (!actorDepartmentId || (preferredDeptId && preferredDeptId !== actorDepartmentId))
+        ) {
+          throw new ApiError(403, "You can only generate requisitions for your assigned department.");
+        }
 
         let createdCount = 0;
 
@@ -2854,13 +3317,17 @@ export async function POST(req: NextRequest) {
             if (!whExists) throw new ApiError(404, "Selected warehouse not found.");
           }
 
-          const allDepts = db.prepare("SELECT id, code, name_en, name_ar FROM departments").all() as {
+          const departmentRows = db.prepare("SELECT id, code, name_en, name_ar FROM departments").all() as {
             id: string;
             code: string;
             name_en: string;
             name_ar: string;
           }[];
-          if (allDepts.length === 0) throw new ApiError(400, "No departments configured.");
+          const allDepts =
+            actorUserId && (role === "department_custodian" || role === "biomedical_staff")
+              ? departmentRows.filter((department) => department.id === actorDepartmentId)
+              : departmentRows;
+          if (allDepts.length === 0) throw new ApiError(400, "No departments configured for this user.");
 
           const allWarehouses = db.prepare("SELECT id FROM warehouses").all() as { id: string }[];
           if (allWarehouses.length === 0) throw new ApiError(400, "No warehouses configured.");
@@ -3028,8 +3495,11 @@ export async function POST(req: NextRequest) {
           if ((decision === "approved" || decision === "rejected") && currentStatus !== "pending") {
             throw new ApiError(409, "Only pending requisitions can be approved or rejected.");
           }
-          if (decision === "fulfilled" && (currentStatus !== "approved" || existingMovId !== null)) {
-            throw new ApiError(409, "This requisition has already had its inventory deducted or is not awaiting fulfillment.");
+          if (decision === "approved" && existingMovId !== null) {
+            throw new ApiError(409, "This requisition already has a recorded stock deduction.");
+          }
+          if (decision === "fulfilled" && currentStatus !== "approved") {
+            throw new ApiError(409, "Only approved requisitions can be marked as fulfilled.");
           }
 
           const now = new Date().toISOString();
@@ -3207,15 +3677,36 @@ export async function POST(req: NextRequest) {
         const fromCurrency = reqStr(payload, "fromCurrency", 10).toUpperCase();
         const toCurrency = optStr(payload, "toCurrency", 10).toUpperCase() || "YER";
         const rate = reqNum(payload, "rate");
-        if (rate <= 0) throw new ApiError(400, "Exchange rate must be positive.");
+        if (fromCurrency === toCurrency) {
+          throw new ApiError(400, "Source and target currencies must be different.");
+        }
+        if (!Number.isFinite(rate) || rate <= 0 || rate > 1000000000000) {
+          throw new ApiError(400, "Exchange rate must be a positive finite value within the supported limit.");
+        }
+        const fromExists = db.prepare(
+          "SELECT code FROM currencies WHERE code = ? AND active = 1"
+        ).get(fromCurrency);
+        const toExists = db.prepare(
+          "SELECT code FROM currencies WHERE code = ? AND active = 1"
+        ).get(toCurrency);
+        if (!fromExists || !toExists) {
+          throw new ApiError(400, "Both currencies must exist and be active before registering an exchange rate.");
+        }
         const source = optStr(payload, "source", 140) || "Commercial Central Rate";
         const id = generateId("XR");
+        const rateDate = new Date().toISOString().slice(0, 10);
 
         runTransaction(db, () => {
+          const duplicate = db.prepare(
+            "SELECT id FROM exchange_rates WHERE from_currency = ? AND to_currency = ? AND rate_date = ?"
+          ).get(fromCurrency, toCurrency, rateDate);
+          if (duplicate) {
+            throw new ApiError(409, "An exchange rate for this currency pair already exists for today.");
+          }
           db.prepare(`
             INSERT INTO exchange_rates (id, from_currency, to_currency, rate, rate_date, source, approval_status)
             VALUES (?, ?, ?, ?, ?, ?, 'approved')
-          `).run(id, fromCurrency, toCurrency, rate, new Date().toISOString().slice(0, 10), source);
+          `).run(id, fromCurrency, toCurrency, rate, rateDate, source);
           insertAuditLog(
             db,
             role,
@@ -3302,19 +3793,54 @@ export async function POST(req: NextRequest) {
       case "enterprise.depreciation_run": {
         assertPerm(role, "enterprise:manage");
         const bookId = reqStr(payload, "bookId", 50);
-        const periodCode = reqStr(payload, "periodCode", 20);
+        const periodCode = reqStr(payload, "periodCode", 7);
+        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(periodCode)) {
+          throw new ApiError(400, "Depreciation period must use YYYY-MM format.");
+        }
+        const [periodYear, periodMonth] = periodCode.split("-").map(Number);
+        const periodEnd = new Date(Date.UTC(periodYear, periodMonth, 0));
+        const today = new Date();
+        const currentPeriod = `${today.getUTCFullYear()}-${String(today.getUTCMonth() + 1).padStart(2, "0")}`;
+        if (periodCode > currentPeriod) {
+          throw new ApiError(400, "Future depreciation periods cannot be posted.");
+        }
 
         runTransaction(db, () => {
-          const existingRun = db
-            .prepare("SELECT id FROM depreciation_runs WHERE book_id = ? AND period_code = ? AND status = 'posted'")
-            .get(bookId, periodCode) as { id: string } | undefined;
+          const book = db.prepare(
+            "SELECT id, functional_currency, active FROM accounting_books WHERE id = ?"
+          ).get(bookId) as { id: string; functional_currency: string; active: number } | undefined;
+          if (!book) throw new ApiError(404, "Accounting book not found.");
+          if (book.active !== 1) throw new ApiError(409, "The selected accounting book is inactive.");
+
+          const currency = db.prepare(
+            "SELECT code, active, minor_unit FROM currencies WHERE code = ?"
+          ).get(book.functional_currency) as { code: string; active: number; minor_unit: number } | undefined;
+          if (
+            !currency ||
+            currency.active !== 1 ||
+            !Number.isInteger(currency.minor_unit) ||
+            currency.minor_unit < 0 ||
+            currency.minor_unit > 4
+          ) {
+            throw new ApiError(409, "The accounting book's functional currency is missing, inactive, or has invalid precision.");
+          }
+          const scale = 10 ** currency.minor_unit;
+          const roundMoney = (value: number) => Math.round((value + Number.EPSILON) * scale) / scale;
+
+          const existingRun = db.prepare(
+            "SELECT id FROM depreciation_runs WHERE book_id = ? AND period_code = ?"
+          ).get(bookId, periodCode) as { id: string } | undefined;
           if (existingRun) {
-            throw new ApiError(409, `A posted depreciation run for period ${periodCode} already exists in this book.`);
+            throw new ApiError(409, `A depreciation run already exists for period ${periodCode} in this book.`);
           }
 
-          const settings = db
-            .prepare("SELECT * FROM asset_book_settings WHERE book_id = ? AND current_book_value > residual_value")
-            .all(bookId) as {
+          const settings = db.prepare(`
+            SELECT s.*, a.category, a.status AS asset_status
+            FROM asset_book_settings s
+            INNER JOIN assets a ON a.id = s.asset_id
+            WHERE s.book_id = ? AND s.current_book_value > s.residual_value
+            ORDER BY s.asset_id
+          `).all(bookId) as {
             id: string;
             asset_id: string;
             book_id: string;
@@ -3323,16 +3849,36 @@ export async function POST(req: NextRequest) {
             useful_life_years: number;
             accumulated_depreciation: number;
             current_book_value: number;
+            start_date: string;
+            category: string;
+            asset_status: string;
           }[];
 
           if (settings.length === 0) {
             throw new ApiError(400, "No depreciable asset settings with remaining book value found for this book.");
           }
 
+          const policies = db.prepare(
+            "SELECT code, method, useful_life_years, rate_percent, effective_from FROM depreciation_policies WHERE book_id = ?"
+          ).all(bookId) as {
+            code: string; method: string; useful_life_years: number; rate_percent: number; effective_from: string;
+          }[];
+          const policyByCode = new Map(policies.map((policy) => [policy.code, policy]));
           const runId = generateId("RUN");
           const jeId = generateId("JE");
+          const now = new Date().toISOString();
           let totalDep = 0;
           let assetCount = 0;
+          const depreciationByAccount = new Map<string, {
+            expenseAccountId: string;
+            accumulatedAccountId: string;
+            amount: number;
+          }>();
+          // The run header must exist before detail rows because run_id is a foreign key.
+          db.prepare(`
+            INSERT INTO depreciation_runs (id, book_id, period_code, total_depreciation, assets_count, status, run_date, journal_entry_id)
+            VALUES (?, ?, ?, 0, 0, 'draft', ?, ?)
+          `).run(runId, bookId, periodCode, now, jeId);
 
           const insLine = db.prepare(`
             INSERT INTO depreciation_run_lines (
@@ -3347,52 +3893,131 @@ export async function POST(req: NextRequest) {
           `);
 
           for (const s of settings) {
-            const monthlyDepRaw = (s.depreciable_basis - s.residual_value) / (s.useful_life_years * 12);
-            const depAmount = Math.min(
-              Math.round(monthlyDepRaw * 100) / 100,
-              Math.max(0, s.current_book_value - s.residual_value)
-            );
-            if (depAmount <= 0) continue;
+            if (s.asset_status === "retired" || s.asset_status === "deactivated") continue;
+            const basis = Number(s.depreciable_basis);
+            const residual = Number(s.residual_value);
+            const opening = Number(s.current_book_value);
+            const accumulated = Number(s.accumulated_depreciation);
+            const life = Number(s.useful_life_years);
+            const startDate = new Date(`${s.start_date}T00:00:00.000Z`);
+            if (
+              !Number.isFinite(basis) || basis <= 0 ||
+              !Number.isFinite(residual) || residual < 0 || residual >= basis ||
+              !Number.isFinite(opening) || opening <= residual ||
+              !Number.isFinite(accumulated) || accumulated < 0 ||
+              accumulated > basis - residual + 1 / scale ||
+              opening > basis - accumulated + 1 / scale ||
+              !Number.isFinite(life) || life <= 0 ||
+              Number.isNaN(startDate.getTime()) ||
+              startDate.toISOString().slice(0, 10) !== s.start_date
+            ) {
+              throw new ApiError(409, `Invalid depreciation basis or dates for asset ${s.asset_id}; correct its book settings before posting.`);
+            }
+            if (s.start_date.slice(0, 7) > periodCode) continue;
 
-            const closing = Math.round((s.current_book_value - depAmount) * 100) / 100;
-            const accum = Math.round((s.accumulated_depreciation + depAmount) * 100) / 100;
-            totalDep += depAmount;
+            const categoryCode = s.category === "medical"
+              ? (bookId === "bk-tax" ? "POL-TAX-MED" : "POL-FIN-MED")
+              : s.category === "it_equipment"
+                ? (bookId === "bk-tax" ? "POL-TAX-IT" : "POL-FIN-IT")
+                : "";
+            const policy = categoryCode ? policyByCode.get(categoryCode) : undefined;
+            const method = policy?.method || "straight_line";
+            if (method !== "straight_line" && method !== "declining_balance") {
+              throw new ApiError(409, `Unsupported depreciation method for asset ${s.asset_id}: ${method}.`);
+            }
+            const usefulLife = Number(policy?.useful_life_years || life);
+            const effectiveFrom = policy?.effective_from || s.start_date;
+            if (effectiveFrom.slice(0, 7) > periodCode) continue;
+            if (!Number.isFinite(usefulLife) || usefulLife <= 0) {
+              throw new ApiError(409, `Invalid useful life for asset ${s.asset_id}.`);
+            }
+
+            const monthlyRate = policy && Number(policy.rate_percent) > 0
+              ? Number(policy.rate_percent) / 100 / 12
+              : 1 / (usefulLife * 12);
+            const rawAmount = method === "declining_balance"
+              ? opening * monthlyRate
+              : (basis - residual) / (usefulLife * 12);
+            const cap = Math.min(opening - residual, Math.max(0, basis - residual - accumulated));
+            const depAmount = roundMoney(Math.min(rawAmount, cap));
+            if (!Number.isFinite(depAmount) || depAmount < 0) {
+              throw new ApiError(409, `Calculated depreciation is invalid for asset ${s.asset_id}.`);
+            }
+            if (depAmount === 0) continue;
+
+            const closing = roundMoney(opening - depAmount);
+            const nextAccumulated = roundMoney(accumulated + depAmount);
+            if (closing < residual - 1 / scale || nextAccumulated > basis - residual + 1 / scale) {
+              throw new ApiError(409, `Depreciation would exceed the depreciable amount for asset ${s.asset_id}.`);
+            }
+            const accountMapping = s.category === "medical"
+              ? { expenseAccountId: "acc-6500", accumulatedAccountId: "acc-1590" }
+              : s.category === "it_equipment"
+                ? { expenseAccountId: "acc-6510", accumulatedAccountId: "acc-1591" }
+                : null;
+            if (!accountMapping) {
+              throw new ApiError(409, `No depreciation expense/accumulated account mapping is configured for asset category ${s.category} (asset ${s.asset_id}).`);
+            }
+            const mappingKey = `${accountMapping.expenseAccountId}:${accountMapping.accumulatedAccountId}`;
+            const mapped = depreciationByAccount.get(mappingKey);
+            depreciationByAccount.set(mappingKey, {
+              ...accountMapping,
+              amount: roundMoney((mapped?.amount ?? 0) + depAmount),
+            });
+
+            totalDep = roundMoney(totalDep + depAmount);
             assetCount += 1;
-
-            insLine.run(generateId("DRL"), runId, s.asset_id, s.current_book_value, depAmount, accum, closing, "straight_line");
-            updSetting.run(accum, closing, s.id);
+            insLine.run(generateId("DRL"), runId, s.asset_id, opening, depAmount, nextAccumulated, closing, method);
+            updSetting.run(nextAccumulated, closing, s.id);
           }
 
-          totalDep = Math.round(totalDep * 100) / 100;
+          if (assetCount === 0 || totalDep <= 0) {
+            throw new ApiError(400, "No eligible depreciation amount exists for the selected period.");
+          }
 
-          const isTax = bookId === "bk-tax";
-          const descEn = isTax
-            ? `Tax Statutory Depreciation Run — Law No. 17 / Period ${periodCode}`
-            : `Commercial Depreciation Schedule — IFRS / Period ${periodCode}`;
-          const descAr = isTax
-            ? `جدول الإهلاك الضريبي النظامي — قانون الضرائب رقم 17 للفترة ${periodCode}`
-            : `جدول الاستهلاك المالي التجاري — المعايير الدولية للفترة ${periodCode}`;
+          for (const mapping of depreciationByAccount.values()) {
+            const expenseAccount = db.prepare(
+              "SELECT id, type, is_active FROM chart_of_accounts WHERE id = ?"
+            ).get(mapping.expenseAccountId) as { id: string; type: string; is_active: number } | undefined;
+            const accumulatedAccount = db.prepare(
+              "SELECT id, type, is_active FROM chart_of_accounts WHERE id = ?"
+            ).get(mapping.accumulatedAccountId) as { id: string; type: string; is_active: number } | undefined;
+            if (!expenseAccount || expenseAccount.type !== "expense" || expenseAccount.is_active !== 1) {
+              throw new ApiError(409, `Configured depreciation expense account ${mapping.expenseAccountId} is missing, inactive, or not an expense account.`);
+            }
+            if (!accumulatedAccount || accumulatedAccount.type !== "asset" || accumulatedAccount.is_active !== 1) {
+              throw new ApiError(409, `Configured accumulated depreciation account ${mapping.accumulatedAccountId} is missing, inactive, or not an asset account.`);
+            }
+          }
 
+          const entryNum = `JE-${bookId.toUpperCase()}-DEP-${periodCode.replace("-", "")}`;
+          const descEn = `Depreciation Run — ${periodCode}`;
+          const descAr = `قيد الإهلاك للفترة ${periodCode}`;
           db.prepare(`
-            INSERT INTO depreciation_runs (id, book_id, period_code, total_depreciation, assets_count, status, run_date, journal_entry_id)
-            VALUES (?, ?, ?, ?, ?, 'posted', ?, ?)
-          `).run(runId, bookId, periodCode, totalDep, assetCount, new Date().toISOString(), jeId);
+            UPDATE depreciation_runs
+            SET total_depreciation = ?, assets_count = ?, status = 'posted'
+            WHERE id = ? AND status = 'draft'
+          `).run(totalDep, assetCount, runId);
 
-          const entryNum = `JE-${isTax ? "TAX" : "DEP"}-${periodCode.replace("-", "")}`;
           db.prepare(`
             INSERT INTO journal_entries (id, book_id, entry_number, accounting_date, description_en, description_ar, total_debit, total_credit, status, created_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'posted', ?)
-          `).run(jeId, bookId, entryNum, new Date().toISOString().slice(0, 10), descEn, descAr, totalDep, totalDep, new Date().toISOString());
+          `).run(jeId, bookId, entryNum, periodEnd.toISOString().slice(0, 10), descEn, descAr, totalDep, totalDep, now);
 
-          db.prepare(`
+          const insertJournalLine = db.prepare(`
             INSERT INTO journal_lines (id, entry_id, account_id, debit, credit, currency_code, functional_amount, branch_id)
-            VALUES (?, ?, 'acc-6500', ?, 0, 'YER', ?, 'br-sna-hq')
-          `).run(generateId("JEL"), jeId, totalDep, totalDep);
-
-          db.prepare(`
-            INSERT INTO journal_lines (id, entry_id, account_id, debit, credit, currency_code, functional_amount, branch_id)
-            VALUES (?, ?, 'acc-1590', 0, ?, 'YER', ?, 'br-sna-hq')
-          `).run(generateId("JEL"), jeId, totalDep, totalDep);
+            VALUES (?, ?, ?, ?, ?, ?, ?, NULL)
+          `);
+          for (const mapping of depreciationByAccount.values()) {
+            insertJournalLine.run(
+              generateId("JEL"), jeId, mapping.expenseAccountId, mapping.amount, 0,
+              book.functional_currency, mapping.amount
+            );
+            insertJournalLine.run(
+              generateId("JEL"), jeId, mapping.accumulatedAccountId, 0, mapping.amount,
+              book.functional_currency, mapping.amount
+            );
+          }
 
           insertAuditLog(
             db,
@@ -3400,8 +4025,8 @@ export async function POST(req: NextRequest) {
             "enterprise.depreciation_run",
             "enterprise",
             runId,
-            `Posted depreciation run for ${bookId} (${periodCode}): ${totalDep} YER across ${assetCount} assets. Generated balanced entry ${entryNum}.`,
-            `اعتماد دورة استهلاك ${bookId} (${periodCode}): ${totalDep} ريال يمني على ${assetCount} أصل. إنشاء القيد المتوازن ${entryNum}.`,
+            `Posted depreciation run for ${bookId} (${periodCode}): ${totalDep} ${book.functional_currency} across ${assetCount} assets. Generated balanced entry ${entryNum}.`,
+            `اعتماد دورة إهلاك ${bookId} (${periodCode}): ${totalDep} ${book.functional_currency} على ${assetCount} أصل. إنشاء القيد المتوازن ${entryNum}.`,
             actor
           );
         });
@@ -3412,46 +4037,156 @@ export async function POST(req: NextRequest) {
         assertPerm(role, "enterprise:manage");
         const bookId = reqStr(payload, "bookId", 50);
         const entryNumber = reqStr(payload, "entryNumber", 50);
-        const accountingDate = reqStr(payload, "accountingDate", 30);
+        const accountingDate = reqStr(payload, "accountingDate", 10);
         const descObj = asObj(payload.description);
         const descriptionEn = reqStr(descObj, "en", 200);
         const descriptionAr = optStr(descObj, "ar", 200) || descriptionEn;
         const rawLines = Array.isArray(payload.lines) ? (payload.lines as Record<string, unknown>[]) : [];
-        if (rawLines.length < 2) {
-          throw new ApiError(400, "Journal entry requires at least 2 lines (debit and credit).");
+
+        if (rawLines.length < 2 || rawLines.length > 200) {
+          throw new ApiError(400, "Journal entry must contain between 2 and 200 lines.");
+        }
+        const parsedDate = new Date(accountingDate);
+        if (
+          !/^\d{4}-\d{2}-\d{2}$/.test(accountingDate) ||
+          Number.isNaN(parsedDate.getTime()) ||
+          parsedDate.toISOString().slice(0, 10) !== accountingDate
+        ) {
+          throw new ApiError(400, "Accounting date must be a valid YYYY-MM-DD date.");
         }
 
-        let sumDebit = 0;
-        let sumCredit = 0;
-        const validatedLines = rawLines.map((l) => {
-          const accountId = reqStr(l, "accountId", 80);
-          const debit = Math.max(0, reqNum(l, "debit"));
-          const credit = Math.max(0, reqNum(l, "credit"));
-          const currencyCode = optStr(l, "currencyCode", 10) || "YER";
-          const functionalAmount = reqNum(l, "functionalAmount") || (debit > 0 ? debit : credit);
-          sumDebit += debit;
-          sumCredit += credit;
-          return {
-            accountId,
-            debit,
-            credit,
-            currencyCode,
-            functionalAmount,
-            branchId: optStr(l, "branchId", 80) || null,
-            assetId: optStr(l, "assetId", 80) || null,
-          };
+        const book = db.prepare(
+          "SELECT id, functional_currency, active FROM accounting_books WHERE id = ?"
+        ).get(bookId) as { id: string; functional_currency: string; active: number } | undefined;
+        if (!book) throw new ApiError(404, "Accounting book not found.");
+        if (book.active !== 1) throw new ApiError(409, "The selected accounting book is inactive.");
+        const functionalCurrency = db.prepare(
+          "SELECT code, active, minor_unit FROM currencies WHERE code = ?"
+        ).get(book.functional_currency) as { code: string; active: number; minor_unit: number } | undefined;
+        if (
+          !functionalCurrency ||
+          functionalCurrency.active !== 1 ||
+          !Number.isInteger(functionalCurrency.minor_unit) ||
+          functionalCurrency.minor_unit < 0 ||
+          functionalCurrency.minor_unit > 4
+        ) {
+          throw new ApiError(409, "The accounting book's functional currency is missing, inactive, or has invalid precision.");
+        }
+        const roundMoney = (value: number, minorUnit: number) => {
+          const scale = 10 ** minorUnit;
+          return Math.round((value + Number.EPSILON) * scale) / scale;
+        };
+
+        const validatedLines = rawLines.map((line, index) => {
+          const accountId = reqStr(line, "accountId", 80);
+          const currencyCode = optStr(line, "currencyCode", 10) || book.functional_currency;
+          const currency = db.prepare(
+            "SELECT code, active, minor_unit FROM currencies WHERE code = ?"
+          ).get(currencyCode) as { code: string; active: number; minor_unit: number } | undefined;
+          if (
+            !currency ||
+            currency.active !== 1 ||
+            !Number.isInteger(currency.minor_unit) ||
+            currency.minor_unit < 0 ||
+            currency.minor_unit > 4
+          ) {
+            throw new ApiError(400, `Journal line ${index + 1}: currency ${currencyCode} is missing, inactive, or has invalid precision.`);
+          }
+          const debitRaw = reqNum(line, "debit");
+          const creditRaw = reqNum(line, "credit");
+          if (debitRaw < 0 || creditRaw < 0) {
+            throw new ApiError(400, `Journal line ${index + 1}: debit and credit cannot be negative.`);
+          }
+          const debit = roundMoney(debitRaw, currency.minor_unit);
+          const credit = roundMoney(creditRaw, currency.minor_unit);
+          if ((debit > 0 && credit > 0) || (debit === 0 && credit === 0)) {
+            throw new ApiError(400, `Journal line ${index + 1}: enter either a debit or a credit, not both or neither.`);
+          }
+          if (
+            debitRaw > 1000000000000 ||
+            creditRaw > 1000000000000 ||
+            !Number.isFinite(debitRaw) ||
+            !Number.isFinite(creditRaw)
+          ) {
+            throw new ApiError(400, `Journal line ${index + 1}: amounts exceed the supported limit.`);
+          }
+          if (
+            Math.abs(debitRaw - debit) > 0.000001 ||
+            Math.abs(creditRaw - credit) > 0.000001
+          ) {
+            throw new ApiError(400, `Journal line ${index + 1}: amounts may have at most ${currency.minor_unit} decimal places.`);
+          }
+
+          const account = db.prepare(
+            "SELECT id, is_active FROM chart_of_accounts WHERE id = ?"
+          ).get(accountId) as { id: string; is_active: number } | undefined;
+          if (!account) throw new ApiError(400, `Journal line ${index + 1}: account ${accountId} does not exist.`);
+          if (account.is_active !== 1) throw new ApiError(409, `Journal line ${index + 1}: account ${accountId} is inactive.`);
+
+          const amount = debit > 0 ? debit : credit;
+          let exchangeRate = 1;
+          if (currencyCode !== book.functional_currency) {
+            const directRate = db.prepare(`
+              SELECT rate FROM exchange_rates
+              WHERE from_currency = ? AND to_currency = ? AND rate_date <= ? AND approval_status = 'approved'
+              ORDER BY rate_date DESC LIMIT 1
+            `).get(currencyCode, book.functional_currency, accountingDate) as { rate: number } | undefined;
+            if (directRate && Number(directRate.rate) > 0) {
+              exchangeRate = Number(directRate.rate);
+            } else {
+              const inverseRate = db.prepare(`
+                SELECT rate FROM exchange_rates
+                WHERE from_currency = ? AND to_currency = ? AND rate_date <= ? AND approval_status = 'approved'
+                ORDER BY rate_date DESC LIMIT 1
+              `).get(book.functional_currency, currencyCode, accountingDate) as { rate: number } | undefined;
+              if (!inverseRate || Number(inverseRate.rate) <= 0) {
+                throw new ApiError(400, `Journal line ${index + 1}: no approved exchange rate for ${currencyCode} on ${accountingDate}.`);
+              }
+              exchangeRate = 1 / Number(inverseRate.rate);
+            }
+          }
+          const functionalAmount = roundMoney(amount * exchangeRate, functionalCurrency.minor_unit);
+          if (!Number.isFinite(functionalAmount) || functionalAmount <= 0) {
+            throw new ApiError(400, `Journal line ${index + 1}: calculated functional amount is invalid.`);
+          }
+
+          const branchId = optStr(line, "branchId", 80) || null;
+          if (branchId) {
+            const branch = db.prepare(
+              "SELECT id FROM branches WHERE id = ? AND status = 'active'"
+            ).get(branchId);
+            if (!branch) throw new ApiError(400, `Journal line ${index + 1}: branch ${branchId} is missing or inactive.`);
+          }
+
+          const assetId = optStr(line, "assetId", 80) || null;
+          if (assetId && !db.prepare("SELECT 1 FROM assets WHERE id = ?").get(assetId)) {
+            throw new ApiError(400, `Journal line ${index + 1}: linked asset ${assetId} does not exist.`);
+          }
+
+          return { accountId, debit, credit, currencyCode, functionalAmount, branchId, assetId };
         });
 
-        sumDebit = Math.round(sumDebit * 100) / 100;
-        sumCredit = Math.round(sumCredit * 100) / 100;
-        if (Math.abs(sumDebit - sumCredit) > 0.01) {
+        const sumDebit = roundMoney(
+          validatedLines.reduce((sum, line) => sum + (line.debit > 0 ? line.functionalAmount : 0), 0),
+          functionalCurrency.minor_unit
+        );
+        const sumCredit = roundMoney(
+          validatedLines.reduce((sum, line) => sum + (line.credit > 0 ? line.functionalAmount : 0), 0),
+          functionalCurrency.minor_unit
+        );
+        if (sumDebit <= 0 || sumCredit <= 0 || Math.abs(sumDebit - sumCredit) > 0.000001) {
           throw new ApiError(
             400,
-            `Double-entry imbalance: Total debit (${sumDebit}) must equal total credit (${sumCredit}).`
+            `Functional-currency imbalance: debit (${sumDebit}) must equal credit (${sumCredit}) and be greater than zero.`
           );
         }
 
         runTransaction(db, () => {
+          const duplicate = db.prepare(
+            "SELECT 1 FROM journal_entries WHERE entry_number = ?"
+          ).get(entryNumber);
+          if (duplicate) throw new ApiError(409, "Journal entry number already exists.");
+
           const id = generateId("JE");
           db.prepare(`
             INSERT INTO journal_entries (id, book_id, entry_number, accounting_date, description_en, description_ar, total_debit, total_credit, status, created_at)
@@ -3481,8 +4216,8 @@ export async function POST(req: NextRequest) {
             "enterprise.journal_entry_create",
             "enterprise",
             id,
-            `Posted manual journal entry ${entryNumber} (Balanced: ${sumDebit} YER).`,
-            `ترحيل قيد يومية متوازن ${entryNumber} (المبلغ: ${sumDebit} ريال يمني).`,
+            `Posted manual journal entry ${entryNumber} (Balanced: ${sumDebit} ${book.functional_currency}).`,
+            `ترحيل قيد يومية متوازن ${entryNumber} (المبلغ: ${sumDebit} ${book.functional_currency}).`,
             actor
           );
         });
@@ -3493,17 +4228,29 @@ export async function POST(req: NextRequest) {
         assertPerm(role, "asset:deactivate");
         const id = reqStr(payload, "id", 80);
         runTransaction(db, () => {
-          const existing = db.prepare("SELECT id, name_en, name_ar FROM assets WHERE id = ?").get(id) as
-            | { id: string; name_en: string; name_ar: string }
+          const existing = db.prepare("SELECT id, name_en, name_ar, serial_number FROM assets WHERE id = ?").get(id) as
+            | { id: string; name_en: string; name_ar: string; serial_number: string }
             | undefined;
           if (!existing) throw new ApiError(404, "Asset not found.");
           const custodyRef = db.prepare("SELECT COUNT(*) as cnt FROM custody_records WHERE asset_id = ?").get(id) as { cnt: number };
           const depRef = db.prepare("SELECT COUNT(*) as cnt FROM depreciation_run_lines WHERE asset_id = ?").get(id) as { cnt: number };
           const jeRef = db.prepare("SELECT COUNT(*) as cnt FROM journal_lines WHERE asset_id = ?").get(id) as { cnt: number };
-          if (custodyRef.cnt > 0 || depRef.cnt > 0 || jeRef.cnt > 0) {
+          const documentRef = db.prepare("SELECT COUNT(*) as cnt FROM asset_documents WHERE asset_id = ?").get(id) as { cnt: number };
+          const maintenanceRef = db.prepare("SELECT COUNT(*) as cnt FROM maintenance_orders WHERE asset_id = ?").get(id) as { cnt: number };
+          const auditRef = db.prepare(
+            "SELECT (SELECT COUNT(*) FROM audit_items WHERE UPPER(code) IN (UPPER(?), UPPER(?))) + (SELECT COUNT(*) FROM annual_count_entries WHERE UPPER(code) IN (UPPER(?), UPPER(?))) AS cnt"
+          ).get(id, existing.serial_number, id, existing.serial_number) as { cnt: number };
+          if (
+            custodyRef.cnt > 0 ||
+            depRef.cnt > 0 ||
+            jeRef.cnt > 0 ||
+            documentRef.cnt > 0 ||
+            maintenanceRef.cnt > 0 ||
+            auditRef.cnt > 0
+          ) {
             throw new ApiError(
               409,
-              "This asset has linked custody, depreciation, or GL history and cannot be deleted. Deactivate it instead."
+              "This asset has linked custody, depreciation, GL, document, maintenance, or audit history and cannot be deleted. Deactivate it instead."
             );
           }
           db.prepare("DELETE FROM asset_book_settings WHERE asset_id = ?").run(id);
@@ -3578,10 +4325,25 @@ export async function POST(req: NextRequest) {
           const reqRef = db.prepare("SELECT COUNT(*) as cnt FROM requisitions WHERE item_id = ?").get(id) as { cnt: number };
           const poRef = db.prepare("SELECT COUNT(*) as cnt FROM purchase_orders WHERE item_id = ?").get(id) as { cnt: number };
           const partRef = db.prepare("SELECT COUNT(*) as cnt FROM maintenance_parts WHERE item_id = ?").get(id) as { cnt: number };
-          if (movRef.cnt > 0 || reqRef.cnt > 0 || poRef.cnt > 0 || partRef.cnt > 0) {
+          const lotRef = db.prepare("SELECT COUNT(*) as cnt FROM supply_lots WHERE item_id = ?").get(id) as { cnt: number };
+          const stockRef = db.prepare("SELECT COUNT(*) as cnt FROM warehouse_stock WHERE item_id = ? AND quantity > 0").get(id) as { cnt: number };
+          const locationRef = db.prepare("SELECT COUNT(*) as cnt FROM location_supplies WHERE item_id = ? AND quantity > 0").get(id) as { cnt: number };
+          const auditRef = db.prepare(
+            "SELECT (SELECT COUNT(*) FROM audit_items WHERE UPPER(code) IN (UPPER(?), UPPER(?))) + (SELECT COUNT(*) FROM annual_count_entries WHERE UPPER(code) IN (UPPER(?), UPPER(?))) AS cnt"
+          ).get(id, existing.sku, id, existing.sku) as { cnt: number };
+          if (
+            movRef.cnt > 0 ||
+            reqRef.cnt > 0 ||
+            poRef.cnt > 0 ||
+            partRef.cnt > 0 ||
+            lotRef.cnt > 0 ||
+            stockRef.cnt > 0 ||
+            locationRef.cnt > 0 ||
+            auditRef.cnt > 0
+          ) {
             throw new ApiError(
               409,
-              "This supply item has linked stock movements, requisitions, purchase orders, or maintenance history and cannot be deleted."
+              "This supply item has linked movements, stock lots/balances, requisitions, purchase orders, location allocations, maintenance, or audit history and cannot be deleted."
             );
           }
           db.prepare("DELETE FROM supply_items WHERE id = ?").run(id);
@@ -3818,16 +4580,64 @@ export async function POST(req: NextRequest) {
         const fromCurrency = (optStr(payload, "fromCurrency", 10) || String(existing.from_currency)).toUpperCase();
         const toCurrency = (optStr(payload, "toCurrency", 10) || String(existing.to_currency)).toUpperCase();
         const rate = payload.rate !== undefined ? reqNum(payload, "rate") : Number(existing.rate);
-        if (rate <= 0) throw new ApiError(400, "Exchange rate must be positive.");
+        if (fromCurrency === toCurrency) {
+          throw new ApiError(400, "Source and target currencies must be different.");
+        }
+        if (!Number.isFinite(rate) || rate <= 0 || rate > 1000000000000) {
+          throw new ApiError(400, "Exchange rate must be a positive finite value within the supported limit.");
+        }
+        const fromExists = db.prepare(
+          "SELECT code FROM currencies WHERE code = ? AND active = 1"
+        ).get(fromCurrency);
+        const toExists = db.prepare(
+          "SELECT code FROM currencies WHERE code = ? AND active = 1"
+        ).get(toCurrency);
+        if (!fromExists || !toExists) {
+          throw new ApiError(400, "Both currencies must exist and be active before updating an exchange rate.");
+        }
         const source = optStr(payload, "source", 140) || String(existing.source);
-        const rateDate = optStr(payload, "rateDate", 32) || String(existing.rate_date);
+        const rateDate = optStr(payload, "rateDate", 10) || String(existing.rate_date);
+        const parsedRateDate = new Date(rateDate);
+        if (
+          !/^\d{4}-\d{2}-\d{2}$/.test(rateDate) ||
+          Number.isNaN(parsedRateDate.getTime()) ||
+          parsedRateDate.toISOString().slice(0, 10) !== rateDate
+        ) {
+          throw new ApiError(400, "Exchange rate date must be a valid YYYY-MM-DD date.");
+        }
         const rawStatus = optStr(payload, "approvalStatus", 20);
-        const approvalStatus =
-          rawStatus === "pending" || rawStatus === "rejected" || rawStatus === "approved"
-            ? rawStatus
-            : String(existing.approval_status);
+        if (rawStatus && !["pending", "rejected", "approved"].includes(rawStatus)) {
+          throw new ApiError(400, "Invalid exchange-rate approval status.");
+        }
+        const approvalStatus = rawStatus || String(existing.approval_status);
 
         runTransaction(db, () => {
+          const duplicate = db.prepare(
+            "SELECT id FROM exchange_rates WHERE from_currency = ? AND to_currency = ? AND rate_date = ? AND id <> ?"
+          ).get(fromCurrency, toCurrency, rateDate, id);
+          if (duplicate) {
+            throw new ApiError(409, "Another exchange rate already exists for this currency pair and date.");
+          }
+          const potentiallyReferenced = db.prepare(`
+            SELECT COUNT(*) AS count
+            FROM journal_lines l
+            INNER JOIN journal_entries e ON e.id = l.entry_id
+            INNER JOIN accounting_books b ON b.id = e.book_id
+            WHERE e.accounting_date >= ?
+              AND (
+                (l.currency_code = ? AND b.functional_currency = ?) OR
+                (l.currency_code = ? AND b.functional_currency = ?)
+              )
+          `).get(
+            String(existing.rate_date),
+            String(existing.from_currency),
+            String(existing.to_currency),
+            String(existing.to_currency),
+            String(existing.from_currency)
+          ) as { count: number };
+          if (Number(potentiallyReferenced.count) > 0) {
+            throw new ApiError(409, "This exchange rate may substantiate posted journal entries and cannot be edited. Register a corrected rate with a new effective date.");
+          }
           db.prepare(`
             UPDATE exchange_rates
             SET from_currency = ?, to_currency = ?, rate = ?, rate_date = ?, source = ?, approval_status = ?
@@ -3851,10 +4661,30 @@ export async function POST(req: NextRequest) {
         assertPerm(role, "enterprise:manage");
         const id = reqStr(payload, "id", 80);
         runTransaction(db, () => {
-          const existing = db.prepare("SELECT from_currency, to_currency, rate FROM exchange_rates WHERE id = ?").get(id) as
-            | { from_currency: string; to_currency: string; rate: number }
+          const existing = db.prepare("SELECT from_currency, to_currency, rate, rate_date FROM exchange_rates WHERE id = ?").get(id) as
+            | { from_currency: string; to_currency: string; rate: number; rate_date: string }
             | undefined;
           if (!existing) throw new ApiError(404, "Exchange rate not found.");
+          const potentiallyReferenced = db.prepare(`
+            SELECT COUNT(*) AS count
+            FROM journal_lines l
+            INNER JOIN journal_entries e ON e.id = l.entry_id
+            INNER JOIN accounting_books b ON b.id = e.book_id
+            WHERE e.accounting_date >= ?
+              AND (
+                (l.currency_code = ? AND b.functional_currency = ?) OR
+                (l.currency_code = ? AND b.functional_currency = ?)
+              )
+          `).get(
+            existing.rate_date,
+            existing.from_currency,
+            existing.to_currency,
+            existing.to_currency,
+            existing.from_currency
+          ) as { count: number };
+          if (Number(potentiallyReferenced.count) > 0) {
+            throw new ApiError(409, "This exchange rate may be required to substantiate posted journal entries; retain it for the audit trail.");
+          }
           db.prepare("DELETE FROM exchange_rates WHERE id = ?").run(id);
           insertAuditLog(
             db,
@@ -4017,6 +4847,15 @@ export async function POST(req: NextRequest) {
             | { employee_code: string; name_en: string; name_ar: string }
             | undefined;
           if (!existing) throw new ApiError(404, "Person not found.");
+          const assetCustodyCount = db.prepare(
+            "SELECT COUNT(*) AS cnt FROM assets WHERE custodian_id = ?"
+          ).get(id) as { cnt: number };
+          const handoverCount = db.prepare(
+            "SELECT COUNT(*) AS cnt FROM custody_records WHERE assignee_type = 'employee' AND assignee_id = ?"
+          ).get(id) as { cnt: number };
+          if (assetCustodyCount.cnt > 0 || handoverCount.cnt > 0) {
+            throw new ApiError(409, "This person is referenced by active asset custody or custody history and cannot be deleted. Deactivate or reassign the person instead.");
+          }
           db.prepare("DELETE FROM people WHERE id = ?").run(id);
           insertAuditLog(
             db,
@@ -4297,15 +5136,23 @@ export async function POST(req: NextRequest) {
       }
 
       case "asset.scan_ping": {
+        assertPerm(role, "asset:edit");
         const assetId = reqStr(payload, "assetId", 80);
         const locEn = optStr(payload, "locationEn", 160);
         const locAr = optStr(payload, "locationAr", 160) || locEn;
         const now = new Date().toISOString();
         runTransaction(db, () => {
-          const existing = db.prepare("SELECT id, name_en, name_ar FROM assets WHERE id = ?").get(assetId) as
-            | { id: string; name_en: string; name_ar: string }
+          const existing = db.prepare("SELECT id, name_en, name_ar, department_id FROM assets WHERE id = ?").get(assetId) as
+            | { id: string; name_en: string; name_ar: string; department_id: string }
             | undefined;
           if (!existing) return;
+          assertActorDepartmentScope(
+            actorUserId,
+            role,
+            actorDepartmentId,
+            existing.department_id,
+            "You can only scan assets in your assigned department."
+          );
           db.prepare(`
             UPDATE assets
             SET last_seen_at = ?,
@@ -4328,6 +5175,13 @@ export async function POST(req: NextRequest) {
             | Record<string, unknown>
             | undefined;
           if (!existing) throw new ApiError(404, "Target asset not found.");
+          assertActorDepartmentScope(
+            actorUserId,
+            role,
+            actorDepartmentId,
+            String(existing.department_id),
+            "You can only relink QR tags for assets in your assigned department."
+          );
           if (assetId === newTag) return;
           const conflict = db.prepare("SELECT id FROM assets WHERE id = ?").get(newTag);
           if (conflict) {
@@ -4373,6 +5227,13 @@ export async function POST(req: NextRequest) {
         const deptId = reqStr(payload, "departmentId", 80);
         const dept = db.prepare("SELECT * FROM departments WHERE id = ?").get(deptId) as Record<string, unknown> | undefined;
         if (!dept) throw new ApiError(400, "Selected department does not exist.");
+        assertActorDepartmentScope(
+          actorUserId,
+          role,
+          actorDepartmentId,
+          deptId,
+          "You can only onboard assets into your assigned department."
+        );
 
         const room = optStr(payload, "room", 80) || "Floor Area";
         const serialNumber = optStr(payload, "serialNumber", 100) || `SN-${scannedTag}`;
@@ -4428,6 +5289,7 @@ export async function POST(req: NextRequest) {
       }
 
       case "asset.report_issue": {
+        assertPerm(role, "maintenance:manage");
         const assetId = reqStr(payload, "assetId", 80);
         const titleEn = reqStr(payload, "titleEn", 200);
         const titleAr = optStr(payload, "titleAr", 200) || titleEn;
@@ -4439,6 +5301,13 @@ export async function POST(req: NextRequest) {
         runTransaction(db, () => {
           const asset = db.prepare("SELECT * FROM assets WHERE id = ?").get(assetId) as Record<string, unknown> | undefined;
           if (!asset) throw new ApiError(404, "Asset not found.");
+          assertActorDepartmentScope(
+            actorUserId,
+            role,
+            actorDepartmentId,
+            String(asset.department_id),
+            "You can only report issues for assets in your assigned department."
+          );
 
           db.prepare(`
             INSERT INTO maintenance_orders (
@@ -4483,7 +5352,7 @@ export async function POST(req: NextRequest) {
         throw new ApiError(400, "Unsupported action.");
     }
 
-    const updatedState = readFullState(db);
+    const updatedState = scopeStateForActor(readFullState(db), resolved);
     return NextResponse.json({ ok: true, ...extraResponse, state: updatedState });
   } catch (err) {
     if (err instanceof ApiError) {

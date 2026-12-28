@@ -3,11 +3,15 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev -p 3000 -H 0.0.0.0",
+    "dev": "next dev -p 3000 -H 127.0.0.1",
     "build": "next build",
     "start": "next start -p 3000 -H 0.0.0.0",
     "lint": "eslint . --ext .ts,.tsx",
-    "test:integrity": "node scripts/verify-integrity.mjs"
+    "test:integrity": "node scripts/verify-integrity.mjs",
+    "test:security": "node scripts/security-regression.mjs",
+    "report:lot-reconciliation": "node scripts/report-lot-reconciliation.mjs",
+    "test:inventory-integrity": "node scripts/inventory-integrity-regression.mjs",
+    "test:accounting-integrity": "node scripts/accounting-integrity-regression.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.511.0",
