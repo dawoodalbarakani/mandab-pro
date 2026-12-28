@@ -3495,6 +3495,9 @@ export async function POST(req: NextRequest) {
           if ((decision === "approved" || decision === "rejected") && currentStatus !== "pending") {
             throw new ApiError(409, "Only pending requisitions can be approved or rejected.");
           }
+          if (decision === "approved" && existingMovId !== null) {
+            throw new ApiError(409, "This requisition already has a recorded stock deduction.");
+          }
           if (decision === "fulfilled" && currentStatus !== "approved") {
             throw new ApiError(409, "Only approved requisitions can be marked as fulfilled.");
           }
