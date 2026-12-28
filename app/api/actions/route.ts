@@ -5136,6 +5136,7 @@ export async function POST(req: NextRequest) {
       }
 
       case "asset.scan_ping": {
+        assertPerm(role, "asset:edit");
         const assetId = reqStr(payload, "assetId", 80);
         const locEn = optStr(payload, "locationEn", 160);
         const locAr = optStr(payload, "locationAr", 160) || locEn;
@@ -5288,6 +5289,7 @@ export async function POST(req: NextRequest) {
       }
 
       case "asset.report_issue": {
+        assertPerm(role, "maintenance:manage");
         const assetId = reqStr(payload, "assetId", 80);
         const titleEn = reqStr(payload, "titleEn", 200);
         const titleAr = optStr(payload, "titleAr", 200) || titleEn;
