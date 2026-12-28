@@ -273,6 +273,33 @@ async function main() {
     });
     assert.equal(forbiddenOwnDepartmentIssue.status, 403, "Department custodians without maintenance:manage must not create maintenance orders");
 
+    const openCustodyAssets = new Set((initialState.custodyRecords || [])
+      .filter((record) => ["pending_ack", "acknowledged", "overdue"].includes(record.status))
+      .map((record) => record.assetId));
+    const custodyCandidates = initialState.assets.filter((asset) => asset.status === "active" && !openCustodyAssets.has(asset.id));
+    assert.ok(custodyCandidates.length >= 2, "Custody lifecycle regression requires two active assets without open custody records");
+    const custodyAction = (action, payload) => request("/api/actions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: adminCookie },
+      body: JSON.stringify({ action, payload }),
+    });
+    const custodyPayload = (assetId) => ({
+      assetId, assigneeType: "department", assigneeId: ownDepartmentId,
+      dueAckDate: new Date(Date.now() + 86400000).toISOString(),
+      conditionAtHandover: "good", notes: "CI custody lifecycle regression",
+    });
+    const firstCustody = await custodyAction("custody.assign", custodyPayload(custodyCandidates[0].id));
+    assert.equal(firstCustody.status, 200, "An active asset without open custody may be assigned");
+    const duplicateCustody = await custodyAction("custody.assign", custodyPayload(custodyCandidates[0].id));
+    assert.equal(duplicateCustody.status, 409, "An asset cannot receive a second open custody assignment");
+
+    const inactiveAssetId = custodyCandidates[1].id;
+    const deactivateForCustody = await custodyAction("asset.deactivate", { id: inactiveAssetId });
+    assert.equal(deactivateForCustody.status, 200, "CI should be able to deactivate a test asset");
+    const inactiveCustody = await custodyAction("custody.assign", custodyPayload(inactiveAssetId));
+    assert.equal(inactiveCustody.status, 409, "Inactive assets must not be assigned into custody");
+    const reactivateAfterCustody = await custodyAction("asset.deactivate", { id: inactiveAssetId });
+    assert.equal(reactivateAfterCustody.status, 200, "CI should restore the test asset after the inactive-custody assertion");
     const forbiddenTransfer = await request("/api/actions", {
       method: "POST",
       headers: { "Content-Type": "application/json", Cookie: scopedCookie },
