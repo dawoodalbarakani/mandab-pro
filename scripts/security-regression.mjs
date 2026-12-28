@@ -36,6 +36,20 @@ async function main() {
     "Production bootstrap must reject missing setup credentials"
   );
 
+  const oversizedPassword = await request("/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username: "bounded-input-user", password: "x".repeat(257) }),
+  });
+  assert.equal(oversizedPassword.status, 400, "Oversized passwords must be rejected before password hashing");
+
+  const oversizedUsername = await request("/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username: "u".repeat(129), password: "A-Strong-Test-Password-123!" }),
+  });
+  assert.equal(oversizedUsername.status, 400, "Oversized usernames must be rejected");
+
   const throttleUsername = "rate-limit-regression-user";
   for (let attempt = 0; attempt < 8; attempt += 1) {
     const failedLogin = await request("/api/auth/login", {
