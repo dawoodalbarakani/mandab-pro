@@ -963,12 +963,14 @@ export async function POST(req: NextRequest) {
 
           if (type === "receipt" || type === "return") {
             if (!toWh || quantity <= 0) throw new ApiError(400, "Invalid warehouse or quantity.");
-            if (lotTracked) assertWarehouseLotBalance(db, itemId, toWh);
-            if (lotTracked && type === "receipt") {
+            const receiptBatch = optStr(payload, "batchNumber", 80);
+            if (lotTracked && type === "receipt" || type === "receipt" && receiptBatch) {
+              assertWarehouseLotBalance(db, itemId, toWh);
               const batchNumber = reqStr(payload, "batchNumber", 80);
               const expiryDate = optStr(payload, "expiryDate", 32) || null;
               addToLot(toWh, batchNumber, expiryDate, quantity);
             } else if (lotTracked && type === "return") {
+              assertWarehouseLotBalance(db, itemId, toWh);
               const returnLotId = reqStr(payload, "lotId", 80);
               const returnLot = db.prepare(
                 "SELECT id, quantity FROM supply_lots WHERE id = ? AND item_id = ? AND warehouse_id = ?"
@@ -1022,7 +1024,7 @@ export async function POST(req: NextRequest) {
             if (!targetWh || delta === 0) throw new ApiError(400, "Invalid stock adjustment.");
             if (lotTracked && delta < 0) {
               deductStockWithFefo(db, itemId, targetWh, Math.abs(delta));
-            } else if (lotTracked && delta > 0) {
+            } else if ((lotTracked || optStr(payload, "batchNumber", 80)) && delta > 0) {
               assertWarehouseLotBalance(db, itemId, targetWh);
               const batchNumber = reqStr(payload, "batchNumber", 80);
               const expiryDate = optStr(payload, "expiryDate", 32) || null;
