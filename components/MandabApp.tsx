@@ -606,9 +606,9 @@ function WorkspaceShell() {
   );
 
   return (
-    <div className="min-h-screen flex bg-[var(--background)] text-[var(--foreground)] transition-colors duration-150">
+    <div className="mandab-shell min-h-screen flex bg-[var(--background)] text-[var(--foreground)] transition-colors duration-150">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:block w-64 shrink-0 border-e border-[var(--border)] sticky top-0 h-screen no-print">
+      <aside className="mandab-sidebar hidden lg:block w-64 shrink-0 border-e border-[var(--border)] sticky top-0 h-screen no-print">
         {renderSidebarContent()}
       </aside>
 
@@ -639,7 +639,7 @@ function WorkspaceShell() {
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Bar — Desktop/Tablet Fluent 2 translucent Acrylic header (hidden on mobile-first < md) */}
-        <header className="hidden md:flex h-14 sm:h-15 bg-[var(--surface)]/92 backdrop-blur-md border-b border-[var(--border)] shadow-[var(--shadow-2)] px-3 sm:px-6 items-center justify-between gap-2 sticky top-0 z-30 no-print transition-colors">
+        <header className="mandab-topbar hidden md:flex h-14 sm:h-15 bg-[var(--surface)]/92 backdrop-blur-md border-b border-[var(--border)] shadow-[var(--shadow-2)] px-3 sm:px-6 items-center justify-between gap-2 sticky top-0 z-30 no-print transition-colors">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
