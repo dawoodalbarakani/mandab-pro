@@ -175,7 +175,10 @@ async function main() {
     body: JSON.stringify({ action: "enterprise.journal_entry_create", payload: {
       bookId: book.id, entryNumber: "JE-CLOSED-" + Date.now(), accountingDate: periodCode + "-15",
       description: { en: "Closed-period regression", ar: "اختبار فترة مقفلة" },
-      lines: [{ accountId: "acc-6500", debit: 1, credit: 0 }, { accountId: "acc-3000", debit: 0, credit: 1 }],
+      lines: [
+        { accountId: expense.id, debit: 1, credit: 0, currencyCode: book.functionalCurrency },
+        { accountId: asset.id, debit: 0, credit: 1, currencyCode: book.functionalCurrency },
+      ],
     } }),
   });
   assert.equal(blockedJournal.status, 409, "Manual journal posting must be blocked in a closed period");
