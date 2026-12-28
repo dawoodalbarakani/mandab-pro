@@ -1048,6 +1048,7 @@ export function MandabProvider({ children }: { children: React.ReactNode }) {
     }
     setAuthToken(null);
     setCurrentUser(null);
+    setAuthModalOpen(true);
     notify(lang === "ar" ? "تم تسجيل الخروج" : "Signed out", "info");
   }, [authHeaders, lang, notify]);
 
