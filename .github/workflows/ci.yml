@@ -69,3 +69,8 @@ jobs:
         env:
           MANDAB_BASE_URL: http://127.0.0.1:3000
           INITIAL_ADMIN_SETUP_TOKEN: "ci-only-initial-setup-token-2026"
+
+      - name: Inventory lot reconciliation report
+        run: npm run report:lot-reconciliation
+        env:
+          SQLITE_DB_PATH: ./data/mandab-ci.sqlite
