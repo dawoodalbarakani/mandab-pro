@@ -42,7 +42,7 @@ export function createSession(db: DatabaseSync, userId: string): { token: string
 export function extractBearerToken(req: NextRequest): string | null {
   const header = req.headers.get("authorization");
   if (!header) return null;
-  const match = header.match(/^Bearer\\s+([a-f0-9]{32,128})$/i);
+  const match = header.match(/^Bearer\s+([a-f0-9]{32,128})$/i);
   return match ? match[1] : null;
 }
 
