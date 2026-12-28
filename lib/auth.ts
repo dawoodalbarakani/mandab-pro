@@ -94,6 +94,7 @@ export function isDemoModeEnabled(): boolean {
 export interface ResolvedActor {
   authenticated: boolean;
   userId: string | null;
+  departmentId: string | null;
   role: UserRole;
   displayName: LocalizedText;
 }
@@ -110,6 +111,7 @@ export function resolveRequestActor(
     return {
       authenticated: true,
       userId: user.id,
+      departmentId: user.departmentId,
       role: user.role,
       displayName: user.displayName,
     };
@@ -123,6 +125,7 @@ export function resolveRequestActor(
   return {
     authenticated: false,
     userId: null,
+    departmentId: null,
     role,
     displayName: getRoleDefinition(role).sampleUser,
   };
