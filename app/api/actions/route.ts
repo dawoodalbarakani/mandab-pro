@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveRequestActor } from "@/lib/auth";
 import { getDb, insertAuditLog, readFullState, resetSqliteToSeed, runTransaction } from "@/lib/sqlite";
+import { scopeStateForActor } from "@/lib/state-scope";
 import { getRoleDefinition, hasPermission } from "@/lib/rbac";
 import {
   AssetCategory,
@@ -4601,7 +4602,7 @@ export async function POST(req: NextRequest) {
         throw new ApiError(400, "Unsupported action.");
     }
 
-    const updatedState = readFullState(db);
+    const updatedState = scopeStateForActor(readFullState(db), resolved);
     return NextResponse.json({ ok: true, ...extraResponse, state: updatedState });
   } catch (err) {
     if (err instanceof ApiError) {
