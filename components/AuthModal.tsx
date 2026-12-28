@@ -38,11 +38,11 @@ export default function AuthModal() {
       );
       return;
     }
-    if (password.length <= 3) {
+    if (activeMode === "setup" ? password.length < 12 : password.length <= 3) {
       setError(
         lang === "ar"
-          ? "كلمة المرور يجب أن تكون أطول من 3 أحرف."
-          : "Password must be longer than 3 characters."
+          ? activeMode === "setup" ? "كلمة المرور الأولية يجب أن تكون 12 حرفاً على الأقل." : "كلمة المرور يجب أن تكون أطول من 3 أحرف."
+          : activeMode === "setup" ? "Initial password must be at least 12 characters." : "Password must be longer than 3 characters."
       );
       return;
     }
@@ -93,7 +93,7 @@ export default function AuthModal() {
             <p className="text-xs text-slate-500 mt-0.5">
               {activeMode === "setup"
                 ? lang === "ar"
-                  ? "لا توجد حسابات مسجلة بعد. أنشئ حساب مدير النظام بكلمة مرور أطول من 3 أحرف."
+                  ? "لا توجد حسابات مسجلة بعد. أنشئ حساب مدير النظام بكلمة مرور من 12 حرفاً على الأقل."
                   : "No accounts exist yet. Create the initial System Admin (password > 3 chars)."
                 : lang === "ar"
                 ? "سجّل الدخول بحسابك المسجل في قاعدة بيانات SQLite."
@@ -162,7 +162,7 @@ export default function AuthModal() {
 
           <div>
             <label className="block text-xs font-medium text-slate-700 mb-1">
-              {lang === "ar" ? "كلمة المرور (أكثر من 3 أحرف)" : "Password (> 3 characters)"} *
+              {lang === "ar" ? "كلمة المرور (أكثر من 3 أحرف)" : "Password (at least 12 characters)"} *
             </label>
             <input
               required
