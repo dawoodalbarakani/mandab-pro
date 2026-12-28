@@ -55,8 +55,10 @@ jobs:
           NODE_ENV: production
           ALLOW_DEMO_MODE: "false"
           SQLITE_DB_PATH: /tmp/mandab-ci.sqlite
+          INITIAL_ADMIN_SETUP_TOKEN: "ci-only-initial-setup-token-2026"
 
       - name: Security regression tests
         run: npm run test:security
         env:
           MANDAB_BASE_URL: http://127.0.0.1:3000
+          INITIAL_ADMIN_SETUP_TOKEN: "ci-only-initial-setup-token-2026"
