@@ -454,8 +454,39 @@ export async function POST(req: NextRequest) {
 
         const cost =
           patch.acquisitionCost !== undefined
-            ? Math.max(0, reqNum(patch, "acquisitionCost"))
+            ? reqNum(patch, "acquisitionCost")
             : Number(existing.acquisition_cost);
+        if (!Number.isFinite(cost) || cost < 0 || cost > 1000000000000) {
+          throw new ApiError(400, "Acquisition cost must be a finite non-negative amount within the supported limit.");
+        }
+        const acquisitionDate = optStr(patch, "acquisitionDate", 10) || String(existing.acquisition_date);
+        const parsedAcquisitionDate = new Date(acquisitionDate);
+        if (
+          !/^\d{4}-\d{2}-\d{2}$/.test(acquisitionDate) ||
+          Number.isNaN(parsedAcquisitionDate.getTime()) ||
+          parsedAcquisitionDate.toISOString().slice(0, 10) !== acquisitionDate
+        ) {
+          throw new ApiError(400, "Acquisition date must be a valid YYYY-MM-DD date.");
+        }
+        const accountingReferenceCount = db.prepare(`
+          SELECT
+            (SELECT COUNT(*) FROM asset_book_settings WHERE asset_id = ?) +
+            (SELECT COUNT(*) FROM depreciation_run_lines WHERE asset_id = ?) +
+            (SELECT COUNT(*) FROM journal_lines WHERE asset_id = ?) AS cnt
+        `).get(id, id, id) as { cnt: number };
+        if (
+          Number(accountingReferenceCount.cnt) > 0 &&
+          (
+            category !== String(existing.category) ||
+            cost !== Number(existing.acquisition_cost) ||
+            acquisitionDate !== String(existing.acquisition_date)
+          )
+        ) {
+          throw new ApiError(
+            409,
+            "Asset category, acquisition cost, and acquisition date are locked after accounting setup or posting. Use a controlled revaluation/reclassification process."
+          );
+        }
 
         runTransaction(db, () => {
           db.prepare(`
@@ -474,7 +505,7 @@ export async function POST(req: NextRequest) {
             optStr(patch, "manufacturer", 120) || String(existing.manufacturer),
             optStr(patch, "model", 120) || String(existing.model),
             optStr(patch, "serialNumber", 100) || String(existing.serial_number),
-            optStr(patch, "acquisitionDate", 32) || String(existing.acquisition_date),
+            acquisitionDate,
             cost,
             optStr(patch, "warrantyUntil", 32) || String(existing.warranty_until),
             condition,
