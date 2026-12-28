@@ -3783,6 +3783,8 @@ export async function POST(req: NextRequest) {
               !Number.isFinite(residual) || residual < 0 || residual >= basis ||
               !Number.isFinite(opening) || opening <= residual ||
               !Number.isFinite(accumulated) || accumulated < 0 ||
+              accumulated > basis - residual + 1 / scale ||
+              opening > basis - accumulated + 1 / scale ||
               !Number.isFinite(life) || life <= 0 ||
               Number.isNaN(startDate.getTime()) ||
               startDate.toISOString().slice(0, 10) !== s.start_date
@@ -3798,6 +3800,9 @@ export async function POST(req: NextRequest) {
                 : "";
             const policy = categoryCode ? policyByCode.get(categoryCode) : undefined;
             const method = policy?.method || "straight_line";
+            if (method !== "straight_line" && method !== "declining_balance") {
+              throw new ApiError(409, `Unsupported depreciation method for asset ${s.asset_id}: ${method}.`);
+            }
             const usefulLife = Number(policy?.useful_life_years || life);
             const effectiveFrom = policy?.effective_from || s.start_date;
             if (effectiveFrom.slice(0, 7) > periodCode) continue;
@@ -3941,10 +3946,18 @@ export async function POST(req: NextRequest) {
             throw new ApiError(400, `Journal line ${index + 1}: enter either a debit or a credit, not both or neither.`);
           }
           if (
+            debitRaw > 1000000000000 ||
+            creditRaw > 1000000000000 ||
+            !Number.isFinite(debitRaw) ||
+            !Number.isFinite(creditRaw)
+          ) {
+            throw new ApiError(400, `Journal line ${index + 1}: amounts exceed the supported limit.`);
+          }
+          if (
             Math.abs(debitRaw - debit) > 0.000001 ||
             Math.abs(creditRaw - credit) > 0.000001
           ) {
-            throw new ApiError(400, `Journal line ${index + 1}: amounts may have at most two decimal places.`);
+            throw new ApiError(400, `Journal line ${index + 1}: amounts may have at most ${currency.minor_unit} decimal places.`);
           }
 
           const account = db.prepare(
