@@ -273,7 +273,7 @@ export default function LabelPrintStudioModal() {
   return (
     <>
       {/* Print-only CSS */}
-      <style jsx global>{`
+      <style>{`
         @media print {
           body * {
             visibility: hidden !important;
