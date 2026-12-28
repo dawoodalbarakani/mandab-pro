@@ -54,7 +54,10 @@ export async function DELETE(
     const demoRole = req.nextUrl.searchParams.get("role") ?? undefined;
     const db = getDb();
     const actor = resolveRequestActor(db, req, demoRole);
-    if (!actor || !hasPermission(actor.role, "asset:edit")) {
+    if (!actor) {
+      return NextResponse.json({ ok: false, error: "Authentication required. Please sign in." }, { status: 401 });
+    }
+    if (!hasPermission(actor.role, "asset:edit")) {
       return NextResponse.json({ ok: false, error: "Permission denied." }, { status: 403 });
     }
 
