@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createSession, hashPassword } from "@/lib/auth";
 import { getDb, insertAuditLog, readFullState, runTransaction } from "@/lib/sqlite";
@@ -10,6 +11,25 @@ export async function POST(req: NextRequest) {
     const body = (await req.json()) as Record<string, unknown>;
     const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
     const password = typeof body.password === "string" ? body.password : "";
+    const setupToken = typeof body.setupToken === "string" ? body.setupToken : "";
+    const expectedSetupToken = process.env.INITIAL_ADMIN_SETUP_TOKEN;
+    if (process.env.NODE_ENV === "production" && !expectedSetupToken) {
+      return NextResponse.json(
+        { ok: false, error: "Initial setup is disabled until INITIAL_ADMIN_SETUP_TOKEN is configured." },
+        { status: 503 }
+      );
+    }
+    if (expectedSetupToken) {
+      const provided = Buffer.from(setupToken);
+      const expected = Buffer.from(expectedSetupToken);
+      const valid = provided.length === expected.length && crypto.timingSafeEqual(provided, expected);
+      if (!valid) {
+        return NextResponse.json(
+          { ok: false, error: "A valid initial setup token is required." },
+          { status: 403 }
+        );
+      }
+    }
     const displayNameEn =
       typeof body.displayNameEn === "string" && body.displayNameEn.trim()
         ? body.displayNameEn.trim().slice(0, 100)
