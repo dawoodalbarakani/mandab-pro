@@ -186,6 +186,9 @@ async function main() {
     const scopedCookie = cookieFrom(scopedLogin.response);
     const loginPayload = await scopedLogin.response.json();
     assert.equal(loginPayload.token, undefined, "Session token must not be exposed in the login JSON response");
+    assert.equal(loginPayload.user.role, "biomedical_staff", "Login must preserve the department-scoped role");
+    assert.equal(loginPayload.user.departmentId, ownDepartmentId, "Login must preserve the assigned department");
+    assert.notEqual(otherAsset.departmentId, ownDepartmentId, "Cross-department upload fixture must target a different department");
 
     const custodianLogin = await request("/api/auth/login", {
       method: "POST",
