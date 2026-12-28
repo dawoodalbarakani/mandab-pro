@@ -14,7 +14,13 @@ export async function POST(req: NextRequest) {
     const body = (await req.json()) as Record<string, unknown>;
     const db = getDb();
     const actor = resolveRequestActor(db, req, body.demoRole);
-    if (!actor || !hasPermission(actor.role, "admin:manage")) {
+    if (!actor) {
+      return NextResponse.json(
+        { ok: false, error: "Authentication required. Please sign in." },
+        { status: 401 }
+      );
+    }
+    if (!hasPermission(actor.role, "admin:manage")) {
       return NextResponse.json(
         { ok: false, error: "Only System Administrators can create user accounts." },
         { status: 403 }
