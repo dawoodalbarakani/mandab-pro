@@ -93,6 +93,22 @@ function assertPerm(role: UserRole, perm: Permission): void {
   }
 }
 
+function assertActorDepartmentScope(
+  actorUserId: string | null,
+  role: UserRole,
+  actorDepartmentId: string | null,
+  targetDepartmentId: string | null | undefined,
+  message: string
+): void {
+  if (
+    actorUserId &&
+    (role === "department_custodian" || role === "biomedical_staff") &&
+    (!actorDepartmentId || !targetDepartmentId || actorDepartmentId !== targetDepartmentId)
+  ) {
+    throw new ApiError(403, message);
+  }
+}
+
 interface DeductedBatch {
   batchNumber: string;
   expiryDate: string | null;
@@ -320,6 +336,13 @@ export async function POST(req: NextRequest) {
           | Record<string, unknown>
           | undefined;
         if (!existing) throw new ApiError(404, "Asset not found.");
+        assertActorDepartmentScope(
+          actorUserId,
+          role,
+          actorDepartmentId,
+          String(existing.department_id),
+          "You can only edit assets in your assigned department."
+        );
         const patch = asObj(payload.patch ?? {});
         const category = (optStr(patch, "category") || String(existing.category)) as AssetCategory;
         const condition = (optStr(patch, "condition") || String(existing.condition)) as AssetCondition;
@@ -367,6 +390,14 @@ export async function POST(req: NextRequest) {
             if (!optStr(patch, "room", 60)) roomStr = locRow.code;
           }
         }
+
+        assertActorDepartmentScope(
+          actorUserId,
+          role,
+          actorDepartmentId,
+          deptId,
+          "You cannot move an asset outside your assigned department."
+        );
 
         const cost =
           patch.acquisitionCost !== undefined
@@ -786,6 +817,15 @@ export async function POST(req: NextRequest) {
         const fromWh = optStr(payload, "fromWarehouseId", 80) || null;
         const toWh = optStr(payload, "toWarehouseId", 80) || null;
         const deptId = optStr(payload, "departmentId", 80) || null;
+        if (type === "issue" && role === "biomedical_staff") {
+          assertActorDepartmentScope(
+            actorUserId,
+            role,
+            actorDepartmentId,
+            deptId,
+            "You can only issue stock to your assigned department."
+          );
+        }
         const lotId = optStr(payload, "lotId", 80) || null;
         const movId = generateId("MOV");
         const reference = optStr(payload, "reference", 80) || movId;
@@ -2256,8 +2296,17 @@ export async function POST(req: NextRequest) {
         const notes = optStr(payload, "notes", 500) || null;
 
         runTransaction(db, () => {
-          const exists = db.prepare("SELECT 1 FROM assets WHERE id = ?").get(assetId);
-          if (!exists) throw new ApiError(404, "Asset not found.");
+          const asset = db.prepare("SELECT department_id FROM assets WHERE id = ?").get(assetId) as
+            | { department_id: string }
+            | undefined;
+          if (!asset) throw new ApiError(404, "Asset not found.");
+          assertActorDepartmentScope(
+            actorUserId,
+            role,
+            actorDepartmentId,
+            asset.department_id,
+            "You can only manage maintenance for assets in your assigned department."
+          );
           const countRow = db.prepare("SELECT COUNT(*) as cnt FROM maintenance_orders").get() as { cnt: number };
           const id = `WO-${new Date().getFullYear()}-${String(countRow.cnt + 1).padStart(2, "0")}-${Math.floor(10 + Math.random() * 89)}`;
           const today = new Date().toISOString().slice(0, 10);
@@ -2292,9 +2341,19 @@ export async function POST(req: NextRequest) {
         if (!VALID_MAINT_STATUSES.has(status)) throw new ApiError(400, "Invalid status.");
         runTransaction(db, () => {
           const row = db
-            .prepare("SELECT asset_id FROM maintenance_orders WHERE id = ?")
-            .get(id) as { asset_id: string } | undefined;
+            .prepare(`SELECT m.asset_id, a.department_id
+              FROM maintenance_orders m
+              JOIN assets a ON a.id = m.asset_id
+              WHERE m.id = ?`)
+            .get(id) as { asset_id: string; department_id: string } | undefined;
           if (!row) throw new ApiError(404, "Work order not found.");
+          assertActorDepartmentScope(
+            actorUserId,
+            role,
+            actorDepartmentId,
+            row.department_id,
+            "You can only update maintenance orders in your assigned department."
+          );
           const completedDate = status === "completed" ? new Date().toISOString().slice(0, 10) : null;
           db.prepare("UPDATE maintenance_orders SET status = ?, completed_date = COALESCE(?, completed_date) WHERE id = ?").run(
             status,
@@ -2345,6 +2404,13 @@ export async function POST(req: NextRequest) {
             | { id: string; asset_id: string; status: string; department_id: string }
             | undefined;
           if (!order) throw new ApiError(404, "Maintenance work order not found.");
+          assertActorDepartmentScope(
+            actorUserId,
+            role,
+            actorDepartmentId,
+            order.department_id,
+            "You can only consume parts for maintenance in your assigned department."
+          );
           if (order.status === "completed") {
             throw new ApiError(409, "Cannot deduct spare parts on a completed work order.");
           }
