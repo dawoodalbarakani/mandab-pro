@@ -4,12 +4,16 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./legacy": "./src/legacy.ts"
   },
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "prettier --check src"
+  },
+  "dependencies": {
+    "@mandab/domain": "workspace:*"
   },
   "devDependencies": {
     "vitest": "^3.2.4",

@@ -1,5 +1,5 @@
-import Dashboard from './dashboard';
-export const dynamic = 'force-dynamic';
-export default function Page() {
-  return <Dashboard />;
+import MandabApp from '@/components/MandabApp';
+
+export default function Home() {
+  return <MandabApp />;
 }

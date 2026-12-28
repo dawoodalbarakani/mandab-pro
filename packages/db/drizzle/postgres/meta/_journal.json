@@ -8,6 +8,13 @@
       "when": 1798332818220,
       "tag": "0000_worthless_lady_deathstrike",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798445078940,
+      "tag": "0003_legacy_persistence",
+      "breakpoints": true
     }
   ]
 }

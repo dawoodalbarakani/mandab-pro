@@ -1,0 +1,5 @@
+{
+  "name": "MANDAB Pro",
+  "description": "Bilingual (Arabic RTL / English LTR) hospital asset, custody, and inventory management platform with QR/barcode labeling, physical audits, and role-based access control.",
+  "requestFramePermissions": ["camera"]
+}

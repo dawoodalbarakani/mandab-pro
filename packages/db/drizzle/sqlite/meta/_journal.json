@@ -22,6 +22,13 @@
       "when": 1798332665756,
       "tag": "0002_cool_mastermind",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798445078939,
+      "tag": "0003_legacy_persistence",
+      "breakpoints": true
     }
   ]
 }

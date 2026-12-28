@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { resolveDatabaseConfig } from './config';
 import { createInventoryService } from './inventory';
+import { createLegacyAuthRepository } from './legacy-auth';
 
 export { resolveDatabaseConfig } from './config';
 export type { DatabaseConfig, DatabaseDialect } from './config';
@@ -15,15 +16,17 @@ export async function createDatabase() {
       const filePath = isAbsolute(config.url) ? config.url : resolve(process.cwd(), config.url);
       mkdirSync(dirname(filePath), { recursive: true });
     }
-    const [{ default: SQLite }, { drizzle }, schema] = await Promise.all([
+    const [{ default: SQLite }, { drizzle }, schema, legacySchema] = await Promise.all([
       import('better-sqlite3'),
       import('drizzle-orm/better-sqlite3'),
       import('./schema/sqlite'),
+      import('./schema/legacy-sqlite'),
     ]);
     const client = new SQLite(config.url);
     client.pragma('foreign_keys = ON');
     client.pragma('journal_mode = WAL');
     const db = drizzle(client, { schema });
+    const legacyDb = drizzle(client, { schema: legacySchema });
     const hasHospitalPermission = async (
       hospitalId: string,
       userId: string,
@@ -59,17 +62,22 @@ export async function createDatabase() {
       db,
       hasHospitalPermission,
       inventory: createInventoryService(db, schema, 'sqlite'),
-      close: () => client.close(),
+      legacyAuth: createLegacyAuthRepository(legacyDb, legacySchema),
+      close: () => {
+        client.close();
+      },
     };
   }
 
-  const [{ Pool }, { drizzle }, schema] = await Promise.all([
+  const [{ Pool }, { drizzle }, schema, legacySchema] = await Promise.all([
     import('pg'),
     import('drizzle-orm/node-postgres'),
     import('./schema/postgres'),
+    import('./schema/legacy-postgres'),
   ]);
   const client = new Pool({ connectionString: config.url });
   const db = drizzle(client, { schema });
+  const legacyDb = drizzle(client, { schema: legacySchema });
   const hasHospitalPermission = async (
     hospitalId: string,
     userId: string,
@@ -99,7 +107,10 @@ export async function createDatabase() {
     db,
     hasHospitalPermission,
     inventory: createInventoryService(db, schema, 'postgresql'),
-    close: () => client.end(),
+    legacyAuth: createLegacyAuthRepository(legacyDb, legacySchema),
+    close: async () => {
+      await client.end();
+    },
   };
 }
 
@@ -111,3 +122,5 @@ export type {
 } from './inventory';
 
 export { normalizeStockMovementInput } from './inventory';
+
+export { createLegacyAuthRepository } from './legacy-auth';

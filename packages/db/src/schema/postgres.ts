@@ -755,3 +755,5 @@ export const auditDispositions = pgTable(
     check('audit_dispositions_reason_check', sql`length(trim(reason)) between 1 and 500`),
   ],
 );
+
+export * from './legacy-postgres';

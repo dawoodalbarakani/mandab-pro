@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev -p 3000 -H 0.0.0.0",
     "build": "next build",
-    "start": "next start",
+    "start": "next start -p 3000 -H 0.0.0.0",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
@@ -15,16 +15,22 @@
     "@mandab/domain": "workspace:*",
     "@mandab/i18n": "workspace:*",
     "@mandab/ui": "workspace:*",
+    "lucide-react": "^0.511.0",
+    "motion": "^12.15.0",
     "next": "15.5.9",
+    "qrcode": "^1.5.4",
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "@mandab/db": "workspace:*"
   },
   "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.7",
     "@types/node": "^22.19.1",
+    "@types/qrcode": "^1.5.5",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
     "typescript": "^5.9.3",
+    "tailwindcss": "^4.1.7",
     "vitest": "^3.2.4"
   }
 }

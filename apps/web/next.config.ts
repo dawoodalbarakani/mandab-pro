@@ -7,6 +7,7 @@ const nextConfig: NextConfig = {
     '@mandab/ui',
     '@mandab/db',
   ],
+  serverExternalPackages: ['better-sqlite3', 'pg'],
   experimental: { cpus: 2, workerThreads: false },
 };
 export default nextConfig;
