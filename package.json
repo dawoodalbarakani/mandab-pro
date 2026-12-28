@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start -p 3000 -H 0.0.0.0",
     "lint": "eslint . --ext .ts,.tsx",
-    "test:integrity": "node scripts/verify-integrity.mjs"
+    "test:integrity": "node scripts/verify-integrity.mjs",
+    "test:security": "node scripts/security-regression.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.511.0",
