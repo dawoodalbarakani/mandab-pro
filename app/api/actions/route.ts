@@ -3781,10 +3781,16 @@ export async function POST(req: NextRequest) {
           const currency = db.prepare(
             "SELECT code, active, minor_unit FROM currencies WHERE code = ?"
           ).get(book.functional_currency) as { code: string; active: number; minor_unit: number } | undefined;
-          if (!currency || currency.active !== 1) {
-            throw new ApiError(409, "The accounting book's functional currency is missing or inactive.");
+          if (
+            !currency ||
+            currency.active !== 1 ||
+            !Number.isInteger(currency.minor_unit) ||
+            currency.minor_unit < 0 ||
+            currency.minor_unit > 4
+          ) {
+            throw new ApiError(409, "The accounting book's functional currency is missing, inactive, or has invalid precision.");
           }
-          const scale = 10 ** Math.max(0, Math.min(4, Number(currency.minor_unit)));
+          const scale = 10 ** currency.minor_unit;
           const roundMoney = (value: number) => Math.round((value + Number.EPSILON) * scale) / scale;
 
           const existingRun = db.prepare(
@@ -3829,6 +3835,11 @@ export async function POST(req: NextRequest) {
           const now = new Date().toISOString();
           let totalDep = 0;
           let assetCount = 0;
+          const depreciationByAccount = new Map<string, {
+            expenseAccountId: string;
+            accumulatedAccountId: string;
+            amount: number;
+          }>();
           // The run header must exist before detail rows because run_id is a foreign key.
           db.prepare(`
             INSERT INTO depreciation_runs (id, book_id, period_code, total_depreciation, assets_count, status, run_date, journal_entry_id)
