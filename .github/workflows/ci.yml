@@ -84,3 +84,7 @@ jobs:
         run: npm run report:lot-reconciliation -- --strict
         env:
           SQLITE_DB_PATH: ./data/mandab-ci.sqlite
+
+      - name: Application server diagnostics
+        if: failure()
+        run: cat /tmp/mandab-next.log || true
