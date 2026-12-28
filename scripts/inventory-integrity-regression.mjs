@@ -201,6 +201,50 @@ async function main() {
   });
   assert.equal(expiredLot.status, 400, "Expired lots must not be received into available inventory");
 
+  const createPo = await action(cookie, "po.create", {
+    supplierName: { en: "CI Test Supplier", ar: "مورد اختبار" },
+    itemId,
+    warehouseId: sourceWarehouse,
+    quantity: 2,
+    unitCost: 2,
+  });
+  assert.equal(createPo.status, 200, "CI purchase order should be created");
+  state = await getState(cookie);
+  const testPo = state.purchaseOrders.find(
+    (po) => po.itemId === itemId && po.warehouseId === sourceWarehouse &&
+      po.supplierName.en === "CI Test Supplier" && po.status === "ordered"
+  );
+  assert.ok(testPo, "Created purchase order must be present in state");
+  const poReceipt = await action(cookie, "po.receive", {
+    id: testPo.id,
+    batchNumber: "CI-PO-BATCH",
+    expiryDate: futureExpiry,
+    receivedQty: 2,
+  });
+  assert.equal(poReceipt.status, 200, "Purchase order receipt should reconcile warehouse and lot balances");
+
+  const createOversizePo = await action(cookie, "po.create", {
+    supplierName: { en: "CI Oversize Supplier", ar: "مورد اختبار كمية زائدة" },
+    itemId,
+    warehouseId: sourceWarehouse,
+    quantity: 1,
+    unitCost: 2,
+  });
+  assert.equal(createOversizePo.status, 200);
+  state = await getState(cookie);
+  const oversizePo = state.purchaseOrders.find(
+    (po) => po.itemId === itemId && po.warehouseId === sourceWarehouse &&
+      po.supplierName.en === "CI Oversize Supplier" && po.status === "ordered"
+  );
+  assert.ok(oversizePo);
+  const oversizeReceipt = await action(cookie, "po.receive", {
+    id: oversizePo.id,
+    batchNumber: "CI-PO-OVERSIZE",
+    expiryDate: futureExpiry,
+    receivedQty: 2,
+  });
+  assert.equal(oversizeReceipt.status, 400, "Purchase orders must reject receipts above the ordered quantity");
+
   state = await getState(cookie);
   for (const warehouseId of [sourceWarehouse, destinationWarehouse]) {
     assert.equal(
@@ -216,7 +260,7 @@ async function main() {
   );
   assert.equal(adjustmentBatchRows.length, 1, "Duplicate batch receipt must not create duplicate lot rows");
 
-  console.log("[PASS] FEFO, insufficient-stock rollback, receipt, transfer, return, adjustments, duplicate batch and expiry guards");
+  console.log("[PASS] FEFO, receipts, PO receipt bounds, transfer, return, adjustments, duplicate batch and expiry guards");
 }
 
 main().catch((error) => {
