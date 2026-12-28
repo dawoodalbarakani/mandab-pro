@@ -1009,7 +1009,7 @@ export async function POST(req: NextRequest) {
           if (type === "receipt" || type === "return") {
             if (!toWh || quantity <= 0) throw new ApiError(400, "Invalid warehouse or quantity.");
             const receiptBatch = optStr(payload, "batchNumber", 80);
-            if (lotTracked && type === "receipt" || type === "receipt" && receiptBatch) {
+            if (type === "receipt" && (lotTracked || Boolean(receiptBatch))) {
               assertWarehouseLotBalance(db, itemId, toWh);
               const batchNumber = reqStr(payload, "batchNumber", 80);
               const expiryDate = optStr(payload, "expiryDate", 32) || null;
