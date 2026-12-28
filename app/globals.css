@@ -528,7 +528,7 @@ body {
   .mandab-content {
     padding-inline: 0.875rem;
   }
-  .mandab-content :where(table) {
+  .mandab-content :where([class*="overflow-x-auto"] table) {
     min-width: 40rem;
   }
   .mandab-content :where([class*="overflow-x-auto"]) {
