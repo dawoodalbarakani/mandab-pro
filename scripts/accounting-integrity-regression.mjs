@@ -116,6 +116,24 @@ async function main() {
     }),
   });
   assert.equal(depreciation.status, 200, "Eligible assets should produce a balanced depreciation run");
+  const postDepreciationStateResponse = await request("/api/state", { headers: { Cookie: cookie } });
+  assert.equal(postDepreciationStateResponse.status, 200);
+  const postDepreciationState = (await postDepreciationStateResponse.response.json()).state;
+  const postedRun = postDepreciationState.depreciationRuns.find(
+    (run) => run.bookId === book.id && run.periodCode === periodCode && run.status === "posted"
+  );
+  assert.ok(postedRun, "Posted depreciation run must be persisted");
+  const depreciationEntry = postDepreciationState.journalEntries.find(
+    (entry) => entry.id === postedRun.journalEntryId
+  );
+  assert.ok(depreciationEntry, "Depreciation run must link to its journal entry");
+  assert.equal(depreciationEntry.totalDebit, depreciationEntry.totalCredit, "Depreciation journal header must balance");
+  assert.ok(depreciationEntry.lines.length >= 2, "Depreciation journal must contain debit and credit lines");
+  const allowedDepreciationAccounts = new Set(["acc-6500", "acc-1590", "acc-6510", "acc-1591"]);
+  assert.ok(
+    depreciationEntry.lines.every((line) => allowedDepreciationAccounts.has(line.accountId)),
+    "Depreciation must use category-specific configured ledger accounts"
+  );
 
   const duplicateDepreciation = await request("/api/actions", {
     method: "POST",
