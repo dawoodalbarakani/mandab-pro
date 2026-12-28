@@ -966,16 +966,15 @@ export function MandabProvider({ children }: { children: React.ReactNode }) {
         });
         const data = (await res.json()) as {
           ok?: boolean;
-          token?: string;
           user?: UserAccount;
           error?: string;
         };
-        if (!res.ok || !data.ok || !data.token || !data.user) {
+        if (!res.ok || !data.ok || !data.user) {
           const msg = data.error || "Sign-in failed.";
           notify(msg, "error");
           return { ok: false, error: msg };
         }
-        setAuthToken(data.token);
+        setAuthToken(null);
         setCurrentUser(data.user);
         setHasUsers(true);
         setAuthModalOpen(false);
@@ -1008,17 +1007,16 @@ export function MandabProvider({ children }: { children: React.ReactNode }) {
         });
         const data = (await res.json()) as {
           ok?: boolean;
-          token?: string;
           user?: UserAccount;
           state?: MandabState;
           error?: string;
         };
-        if (!res.ok || !data.ok || !data.token || !data.user) {
+        if (!res.ok || !data.ok || !data.user) {
           const msg = data.error || "Account setup failed.";
           notify(msg, "error");
           return { ok: false, error: msg };
         }
-        setAuthToken(data.token);
+        setAuthToken(null);
         setCurrentUser(data.user);
         setHasUsers(true);
         if (data.state) setState(data.state);
