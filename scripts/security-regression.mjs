@@ -340,6 +340,18 @@ async function main() {
       headers: { Cookie: scopedCookie },
       body: crossDepartmentUpload,
     });
+    if (forbiddenUpload.status !== 403) {
+      const uploadBody = await forbiddenUpload.response.json().catch(() => null);
+      const uploadState = uploadBody?.state;
+      console.error("[document-upload-regression]", JSON.stringify({
+        status: forbiddenUpload.status,
+        actor: { role: loginPayload.user.role, departmentId: loginPayload.user.departmentId, userId: loginPayload.user.id },
+        target: { id: otherAsset.id, departmentId: otherAsset.departmentId },
+        responseError: uploadBody?.error ?? null,
+        responseStateAssetCount: uploadState?.assets?.length ?? null,
+        responseStateContainsTarget: uploadState?.assets?.some((asset) => asset.id === otherAsset.id) ?? null,
+      }));
+    }
     assert.equal(forbiddenUpload.status, 403, "Department users must not upload documents to other departments' assets");
 
     const logout = await request("/api/auth/logout", {
