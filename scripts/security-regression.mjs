@@ -300,6 +300,15 @@ async function main() {
     assert.equal(inactiveCustody.status, 409, "Inactive assets must not be assigned into custody");
     const reactivateAfterCustody = await custodyAction("asset.deactivate", { id: inactiveAssetId });
     assert.equal(reactivateAfterCustody.status, 200, "CI should restore the test asset after the inactive-custody assertion");
+    const forbiddenPeriodClose = await request("/api/actions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: scopedCookie },
+      body: JSON.stringify({
+        action: "enterprise.period_close",
+        payload: { bookId: initialState.accountingBooks.find((book) => book.active).id, periodCode: new Date().toISOString().slice(0, 7) },
+      }),
+    });
+    assert.equal(forbiddenPeriodClose.status, 403, "Non-administrator department users must not close accounting periods");
     const forbiddenTransfer = await request("/api/actions", {
       method: "POST",
       headers: { "Content-Type": "application/json", Cookie: scopedCookie },
