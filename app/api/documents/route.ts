@@ -64,11 +64,25 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "Asset not found." }, { status: 404 });
     }
     const isDepartmentScopedRole = actor.role === "department_custodian" || actor.role === "biomedical_staff";
+    const persistedActor = actor.userId
+      ? db.prepare("SELECT department_id FROM users WHERE id = ?").get(actor.userId) as { department_id: string | null } | undefined
+      : undefined;
+    const actorDepartmentId = persistedActor?.department_id ?? null;
+    console.info("[documents:scope-regression]", JSON.stringify({
+      actorRole: actor.role,
+      actorDepartmentId: actor.departmentId,
+      persistedDepartmentId: actorDepartmentId,
+      assetDepartmentId: assetExists.department_id,
+      assetId,
+    }));
     if (
-      (isDepartmentScopedRole || actor.departmentId !== null) &&
-      actor.departmentId !== assetExists.department_id
+      isDepartmentScopedRole ||
+      actor.departmentId !== null ||
+      actorDepartmentId !== null
     ) {
-      return NextResponse.json({ ok: false, error: "You can only upload documents for assets in your assigned department." }, { status: 403 });
+      if (!actorDepartmentId || actorDepartmentId !== assetExists.department_id) {
+        return NextResponse.json({ ok: false, error: "You can only upload documents for assets in your assigned department." }, { status: 403 });
+      }
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
