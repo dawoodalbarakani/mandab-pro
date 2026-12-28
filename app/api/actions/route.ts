@@ -2751,6 +2751,10 @@ export async function POST(req: NextRequest) {
             | undefined;
           if (!lot) throw new ApiError(404, "Supply lot not found.");
           const nextQ = explicitState !== null ? (explicitState ? 1 : 0) : lot.quarantined === 1 ? 0 : 1;
+          const todayStr = new Date().toISOString().slice(0, 10);
+          if (nextQ === 0 && lot.expiry_date !== null && lot.expiry_date <= todayStr) {
+            throw new ApiError(409, "Expired lots cannot be released from quarantine.");
+          }
           const nextReason =
             nextQ === 1
               ? reason ?? "Manual quality/expiry quarantine"
