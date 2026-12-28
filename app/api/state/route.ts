@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isDemoModeEnabled, resolveRequestActor } from "@/lib/auth";
 import { getDb, readFullState } from "@/lib/sqlite";
+import { scopeStateForActor } from "@/lib/state-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,7 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const state = readFullState(db);
+    const state = scopeStateForActor(readFullState(db), actor);
     return NextResponse.json({ state }, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
     console.error("[SQLite GET /api/state]", err);
