@@ -276,6 +276,28 @@ async function main() {
     });
     assert.equal(forbiddenOwnDepartmentIssue.status, 403, "Department custodians without maintenance:manage must not create maintenance orders");
 
+    const crossDepartmentUpload = new FormData();
+    crossDepartmentUpload.append("assetId", otherAsset.id);
+    crossDepartmentUpload.append("file", new Blob(["%PDF-1.7\\n"], { type: "application/pdf" }), "other.pdf");
+    const forbiddenUpload = await request("/api/documents", {
+      method: "POST",
+      headers: { Cookie: scopedCookie },
+      body: crossDepartmentUpload,
+    });
+    if (forbiddenUpload.status !== 403) {
+      const uploadBody = await forbiddenUpload.response.json().catch(() => null);
+      const uploadState = uploadBody?.state;
+      console.error("[document-upload-regression]", JSON.stringify({
+        status: forbiddenUpload.status,
+        actor: { role: loginPayload.user.role, departmentId: loginPayload.user.departmentId, userId: loginPayload.user.id },
+        target: { id: otherAsset.id, departmentId: otherAsset.departmentId },
+        responseError: uploadBody?.error ?? null,
+        responseStateAssetCount: uploadState?.assets?.length ?? null,
+        responseStateContainsTarget: uploadState?.assets?.some((asset) => asset.id === otherAsset.id) ?? null,
+      }));
+    }
+    assert.equal(forbiddenUpload.status, 403, "Department users must not upload documents to other departments' assets");
+
     const openCustodyAssets = new Set((initialState.custodyRecords || [])
       .filter((record) => ["pending_ack", "acknowledged", "overdue"].includes(record.status))
       .map((record) => record.assetId));
@@ -332,27 +354,7 @@ async function main() {
     });
     assert.equal(spoofedPdf.status, 400, "PDF MIME spoofing must fail content signature validation");
 
-    const crossDepartmentUpload = new FormData();
-    crossDepartmentUpload.append("assetId", otherAsset.id);
-    crossDepartmentUpload.append("file", new Blob(["%PDF-1.7\\n"], { type: "application/pdf" }), "other.pdf");
-    const forbiddenUpload = await request("/api/documents", {
-      method: "POST",
-      headers: { Cookie: scopedCookie },
-      body: crossDepartmentUpload,
-    });
-    if (forbiddenUpload.status !== 403) {
-      const uploadBody = await forbiddenUpload.response.json().catch(() => null);
-      const uploadState = uploadBody?.state;
-      console.error("[document-upload-regression]", JSON.stringify({
-        status: forbiddenUpload.status,
-        actor: { role: loginPayload.user.role, departmentId: loginPayload.user.departmentId, userId: loginPayload.user.id },
-        target: { id: otherAsset.id, departmentId: otherAsset.departmentId },
-        responseError: uploadBody?.error ?? null,
-        responseStateAssetCount: uploadState?.assets?.length ?? null,
-        responseStateContainsTarget: uploadState?.assets?.some((asset) => asset.id === otherAsset.id) ?? null,
-      }));
-    }
-    assert.equal(forbiddenUpload.status, 403, "Department users must not upload documents to other departments' assets");
+
 
     const logout = await request("/api/auth/logout", {
       method: "POST",
