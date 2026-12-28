@@ -540,13 +540,13 @@ export async function POST(req: NextRequest) {
       case "asset.toggleDeactivate": {
         assertPerm(role, "asset:deactivate");
         const id = reqStr(payload, "id", 80);
-        const existing = db.prepare("SELECT status FROM assets WHERE id = ?").get(id) as
-          | { status: string }
-          | undefined;
-        if (!existing) throw new ApiError(404, "Asset not found.");
-        if (existing.status === "retired") throw new ApiError(409, "Retired assets cannot be reactivated or deactivated; use a controlled disposal/reversal workflow.");
-        const nextStatus = existing.status === "deactivated" ? "active" : "deactivated";
         runTransaction(db, () => {
+          const existing = db.prepare("SELECT status FROM assets WHERE id = ?").get(id) as
+            | { status: string }
+            | undefined;
+          if (!existing) throw new ApiError(404, "Asset not found.");
+          if (existing.status === "retired") throw new ApiError(409, "Retired assets cannot be reactivated or deactivated; use a controlled disposal/reversal workflow.");
+          const nextStatus = existing.status === "deactivated" ? "active" : "deactivated";
           db.prepare("UPDATE assets SET status = ? WHERE id = ?").run(nextStatus, id);
           insertAuditLog(
             db,
