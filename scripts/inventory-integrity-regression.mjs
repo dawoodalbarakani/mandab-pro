@@ -116,6 +116,23 @@ async function main() {
     reference: "CI-RECEIPT",
   });
   assert.equal(receipt.status, 200, "Lot-tracked receipt should add both warehouse and lot quantity");
+  state = await getState(cookie);
+  const receiptLot = state.supplyLots.find(
+    (lot) => lot.itemId === itemId &&
+      lot.warehouseId === sourceWarehouse &&
+      lot.batchNumber === "CI-RECEIPT-BATCH"
+  );
+  assert.ok(receiptLot, "Receipt should create the requested batch");
+  const explicitLotIssue = await action(cookie, "inventory.move", {
+    type: "issue",
+    itemId,
+    quantity: 1,
+    fromWarehouseId: sourceWarehouse,
+    departmentId,
+    lotId: receiptLot.id,
+    reference: "CI-EXPLICIT-LOT-ISSUE",
+  });
+  assert.equal(explicitLotIssue.status, 200, "Explicit lot issue should deduct from the selected lot");
 
   const transfer = await action(cookie, "inventory.move", {
     type: "transfer",
@@ -127,8 +144,8 @@ async function main() {
   });
   assert.equal(transfer.status, 200, "Lot-tracked transfer should move both warehouse and batch balances");
   state = await getState(cookie);
-  assert.equal(stockFor(state, itemId, sourceWarehouse), 5);
-  assert.equal(lotBalance(state, itemId, sourceWarehouse), 5);
+  assert.equal(stockFor(state, itemId, sourceWarehouse), 4);
+  assert.equal(lotBalance(state, itemId, sourceWarehouse), 4);
   assert.equal(stockFor(state, itemId, destinationWarehouse), 2);
   assert.equal(lotBalance(state, itemId, destinationWarehouse), 2);
 
