@@ -24,7 +24,13 @@ export async function POST(req: NextRequest) {
   try {
     const db = getDb();
     const actor = resolveRequestActor(db, req, isDemoModeEnabled() ? "asset_manager" : undefined);
-    if (!actor || !hasPermission(actor.role, "asset:edit")) {
+    if (!actor) {
+      return NextResponse.json(
+        { ok: false, error: "Authentication required. Please sign in." },
+        { status: 401 }
+      );
+    }
+    if (!hasPermission(actor.role, "asset:edit")) {
       return NextResponse.json(
         { ok: false, error: "Your current role cannot upload asset documents." },
         { status: 403 }
