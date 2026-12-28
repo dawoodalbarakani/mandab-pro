@@ -3796,46 +3796,125 @@ export async function POST(req: NextRequest) {
         assertPerm(role, "enterprise:manage");
         const bookId = reqStr(payload, "bookId", 50);
         const entryNumber = reqStr(payload, "entryNumber", 50);
-        const accountingDate = reqStr(payload, "accountingDate", 30);
+        const accountingDate = reqStr(payload, "accountingDate", 10);
         const descObj = asObj(payload.description);
         const descriptionEn = reqStr(descObj, "en", 200);
         const descriptionAr = optStr(descObj, "ar", 200) || descriptionEn;
         const rawLines = Array.isArray(payload.lines) ? (payload.lines as Record<string, unknown>[]) : [];
-        if (rawLines.length < 2) {
-          throw new ApiError(400, "Journal entry requires at least 2 lines (debit and credit).");
+
+        if (rawLines.length < 2 || rawLines.length > 200) {
+          throw new ApiError(400, "Journal entry must contain between 2 and 200 lines.");
+        }
+        const parsedDate = new Date(accountingDate);
+        if (
+          !/^\\d{4}-\\d{2}-\\d{2}$/.test(accountingDate) ||
+          Number.isNaN(parsedDate.getTime()) ||
+          parsedDate.toISOString().slice(0, 10) !== accountingDate
+        ) {
+          throw new ApiError(400, "Accounting date must be a valid YYYY-MM-DD date.");
         }
 
-        let sumDebit = 0;
-        let sumCredit = 0;
-        const validatedLines = rawLines.map((l) => {
-          const accountId = reqStr(l, "accountId", 80);
-          const debit = Math.max(0, reqNum(l, "debit"));
-          const credit = Math.max(0, reqNum(l, "credit"));
-          const currencyCode = optStr(l, "currencyCode", 10) || "YER";
-          const functionalAmount = reqNum(l, "functionalAmount") || (debit > 0 ? debit : credit);
-          sumDebit += debit;
-          sumCredit += credit;
-          return {
-            accountId,
-            debit,
-            credit,
-            currencyCode,
-            functionalAmount,
-            branchId: optStr(l, "branchId", 80) || null,
-            assetId: optStr(l, "assetId", 80) || null,
-          };
+        const book = db.prepare(
+          "SELECT id, functional_currency, active FROM accounting_books WHERE id = ?"
+        ).get(bookId) as { id: string; functional_currency: string; active: number } | undefined;
+        if (!book) throw new ApiError(404, "Accounting book not found.");
+        if (book.active !== 1) throw new ApiError(409, "The selected accounting book is inactive.");
+
+        const validatedLines = rawLines.map((line, index) => {
+          const accountId = reqStr(line, "accountId", 80);
+          const debitRaw = reqNum(line, "debit");
+          const creditRaw = reqNum(line, "credit");
+          if (debitRaw < 0 || creditRaw < 0) {
+            throw new ApiError(400, `Journal line ${index + 1}: debit and credit cannot be negative.`);
+          }
+          const debit = Math.round(debitRaw * 100) / 100;
+          const credit = Math.round(creditRaw * 100) / 100;
+          if ((debit > 0 && credit > 0) || (debit === 0 && credit === 0)) {
+            throw new ApiError(400, `Journal line ${index + 1}: enter either a debit or a credit, not both or neither.`);
+          }
+          if (
+            Math.abs(debitRaw - debit) > 0.000001 ||
+            Math.abs(creditRaw - credit) > 0.000001
+          ) {
+            throw new ApiError(400, `Journal line ${index + 1}: amounts may have at most two decimal places.`);
+          }
+
+          const account = db.prepare(
+            "SELECT id, is_active FROM chart_of_accounts WHERE id = ?"
+          ).get(accountId) as { id: string; is_active: number } | undefined;
+          if (!account) throw new ApiError(400, `Journal line ${index + 1}: account ${accountId} does not exist.`);
+          if (account.is_active !== 1) throw new ApiError(409, `Journal line ${index + 1}: account ${accountId} is inactive.`);
+
+          const currencyCode = optStr(line, "currencyCode", 10) || book.functional_currency;
+          const currency = db.prepare(
+            "SELECT code, active FROM currencies WHERE code = ?"
+          ).get(currencyCode) as { code: string; active: number } | undefined;
+          if (!currency || currency.active !== 1) {
+            throw new ApiError(400, `Journal line ${index + 1}: currency ${currencyCode} is missing or inactive.`);
+          }
+
+          const amount = debit > 0 ? debit : credit;
+          let exchangeRate = 1;
+          if (currencyCode !== book.functional_currency) {
+            const directRate = db.prepare(`
+              SELECT rate FROM exchange_rates
+              WHERE from_currency = ? AND to_currency = ? AND rate_date <= ? AND approval_status = 'approved'
+              ORDER BY rate_date DESC LIMIT 1
+            `).get(currencyCode, book.functional_currency, accountingDate) as { rate: number } | undefined;
+            if (directRate && Number(directRate.rate) > 0) {
+              exchangeRate = Number(directRate.rate);
+            } else {
+              const inverseRate = db.prepare(`
+                SELECT rate FROM exchange_rates
+                WHERE from_currency = ? AND to_currency = ? AND rate_date <= ? AND approval_status = 'approved'
+                ORDER BY rate_date DESC LIMIT 1
+              `).get(book.functional_currency, currencyCode, accountingDate) as { rate: number } | undefined;
+              if (!inverseRate || Number(inverseRate.rate) <= 0) {
+                throw new ApiError(400, `Journal line ${index + 1}: no approved exchange rate for ${currencyCode} on ${accountingDate}.`);
+              }
+              exchangeRate = 1 / Number(inverseRate.rate);
+            }
+          }
+          const functionalAmount = Math.round(amount * exchangeRate * 100) / 100;
+          if (!Number.isFinite(functionalAmount) || functionalAmount <= 0) {
+            throw new ApiError(400, `Journal line ${index + 1}: calculated functional amount is invalid.`);
+          }
+
+          const branchId = optStr(line, "branchId", 80) || null;
+          if (branchId) {
+            const branch = db.prepare(
+              "SELECT id FROM branches WHERE id = ? AND status = 'active'"
+            ).get(branchId);
+            if (!branch) throw new ApiError(400, `Journal line ${index + 1}: branch ${branchId} is missing or inactive.`);
+          }
+
+          const assetId = optStr(line, "assetId", 80) || null;
+          if (assetId && !db.prepare("SELECT 1 FROM assets WHERE id = ?").get(assetId)) {
+            throw new ApiError(400, `Journal line ${index + 1}: linked asset ${assetId} does not exist.`);
+          }
+
+          return { accountId, debit, credit, currencyCode, functionalAmount, branchId, assetId };
         });
 
-        sumDebit = Math.round(sumDebit * 100) / 100;
-        sumCredit = Math.round(sumCredit * 100) / 100;
-        if (Math.abs(sumDebit - sumCredit) > 0.01) {
+        const sumDebit = Math.round(
+          validatedLines.reduce((sum, line) => sum + (line.debit > 0 ? line.functionalAmount : 0), 0) * 100
+        ) / 100;
+        const sumCredit = Math.round(
+          validatedLines.reduce((sum, line) => sum + (line.credit > 0 ? line.functionalAmount : 0), 0) * 100
+        ) / 100;
+        if (sumDebit <= 0 || sumCredit <= 0 || Math.abs(sumDebit - sumCredit) > 0.01) {
           throw new ApiError(
             400,
-            `Double-entry imbalance: Total debit (${sumDebit}) must equal total credit (${sumCredit}).`
+            `Functional-currency imbalance: debit (${sumDebit}) must equal credit (${sumCredit}) and be greater than zero.`
           );
         }
 
         runTransaction(db, () => {
+          const duplicate = db.prepare(
+            "SELECT 1 FROM journal_entries WHERE entry_number = ?"
+          ).get(entryNumber);
+          if (duplicate) throw new ApiError(409, "Journal entry number already exists.");
+
           const id = generateId("JE");
           db.prepare(`
             INSERT INTO journal_entries (id, book_id, entry_number, accounting_date, description_en, description_ar, total_debit, total_credit, status, created_at)
@@ -3865,8 +3944,8 @@ export async function POST(req: NextRequest) {
             "enterprise.journal_entry_create",
             "enterprise",
             id,
-            `Posted manual journal entry ${entryNumber} (Balanced: ${sumDebit} YER).`,
-            `ترحيل قيد يومية متوازن ${entryNumber} (المبلغ: ${sumDebit} ريال يمني).`,
+            `Posted manual journal entry ${entryNumber} (Balanced: ${sumDebit} ${book.functional_currency}).`,
+            `ترحيل قيد يومية متوازن ${entryNumber} (المبلغ: ${sumDebit} ${book.functional_currency}).`,
             actor
           );
         });
