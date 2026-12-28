@@ -4,7 +4,8 @@ CREATE TABLE IF NOT EXISTS legacy_buildings (
   name_en    TEXT NOT NULL,
   name_ar    TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT (now()::text)
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_floors (
   id          TEXT PRIMARY KEY,
   building_id TEXT NOT NULL REFERENCES legacy_buildings(id) ON DELETE CASCADE,
@@ -13,7 +14,8 @@ CREATE TABLE IF NOT EXISTS legacy_floors (
   name_ar     TEXT NOT NULL,
   sort_order  INTEGER NOT NULL DEFAULT 0,
   UNIQUE(building_id, code)
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_departments (
   id           TEXT PRIMARY KEY,
   code         TEXT NOT NULL UNIQUE,
@@ -28,7 +30,8 @@ CREATE TABLE IF NOT EXISTS legacy_departments (
   head_name_en TEXT NOT NULL,
   head_name_ar TEXT NOT NULL,
   created_at   TEXT NOT NULL DEFAULT (now()::text)
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_facility_locations (
   id            TEXT PRIMARY KEY,
   code          TEXT NOT NULL UNIQUE,
@@ -38,7 +41,8 @@ CREATE TABLE IF NOT EXISTS legacy_facility_locations (
   name_en       TEXT NOT NULL,
   name_ar       TEXT NOT NULL,
   type          TEXT NOT NULL CHECK (type IN ('room', 'bay', 'zone', 'storage', 'office')) DEFAULT 'room'
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_warehouses (
   id              TEXT PRIMARY KEY,
   code            TEXT NOT NULL UNIQUE,
@@ -50,7 +54,8 @@ CREATE TABLE IF NOT EXISTS legacy_warehouses (
   manager_name_en TEXT NOT NULL,
   manager_name_ar TEXT NOT NULL,
   created_at      TEXT NOT NULL DEFAULT (now()::text)
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_staff (
   id            TEXT PRIMARY KEY,
   employee_code TEXT NOT NULL UNIQUE,
@@ -68,7 +73,8 @@ CREATE TABLE IF NOT EXISTS legacy_staff (
     'biomedical_staff',
     'auditor'
   ))
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_assets (
   id                    TEXT PRIMARY KEY,
   category              TEXT NOT NULL CHECK (category IN ('medical', 'non_medical', 'it_equipment', 'furniture')),
@@ -103,7 +109,8 @@ CREATE TABLE IF NOT EXISTS legacy_assets (
   is_kit                INTEGER NOT NULL DEFAULT 0,
   kit_components_json   TEXT,
   parent_kit_id         TEXT
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_custody_records (
   id                    TEXT PRIMARY KEY,
   asset_id              TEXT NOT NULL REFERENCES legacy_assets(id),
@@ -129,17 +136,8 @@ CREATE TABLE IF NOT EXISTS legacy_custody_records (
   signoff_signature     TEXT,
   signed_at             TEXT,
   checklist_json        TEXT
-);--> statement-breakpoint
-CREATE TABLE IF NOT EXISTS legacy_location_supplies (
-  id          TEXT PRIMARY KEY,
-  location_id TEXT NOT NULL REFERENCES legacy_facility_locations(id) ON DELETE CASCADE,
-  item_id     TEXT NOT NULL REFERENCES legacy_supply_items(id) ON DELETE CASCADE,
-  quantity    INTEGER NOT NULL CHECK (quantity >= 0),
-  par_level   INTEGER NOT NULL CHECK (par_level >= 0) DEFAULT 0,
-  notes       TEXT,
-  updated_at  TEXT NOT NULL,
-  UNIQUE(location_id, item_id)
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_supply_items (
   id           TEXT PRIMARY KEY,
   sku          TEXT NOT NULL UNIQUE,
@@ -152,13 +150,26 @@ CREATE TABLE IF NOT EXISTS legacy_supply_items (
   batch_number TEXT NOT NULL,
   expiry_date  TEXT,
   unit_cost    DOUBLE PRECISION NOT NULL CHECK (unit_cost >= 0)
-);--> statement-breakpoint
+);
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS legacy_location_supplies (
+  id          TEXT PRIMARY KEY,
+  location_id TEXT NOT NULL REFERENCES legacy_facility_locations(id) ON DELETE CASCADE,
+  item_id     TEXT NOT NULL REFERENCES legacy_supply_items(id) ON DELETE CASCADE,
+  quantity    INTEGER NOT NULL CHECK (quantity >= 0),
+  par_level   INTEGER NOT NULL CHECK (par_level >= 0) DEFAULT 0,
+  notes       TEXT,
+  updated_at  TEXT NOT NULL,
+  UNIQUE(location_id, item_id)
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_warehouse_stock (
   item_id      TEXT NOT NULL REFERENCES legacy_supply_items(id) ON DELETE CASCADE,
   warehouse_id TEXT NOT NULL REFERENCES legacy_warehouses(id) ON DELETE CASCADE,
   quantity     INTEGER NOT NULL CHECK (quantity >= 0),
   PRIMARY KEY (item_id, warehouse_id)
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_stock_movements (
   id                TEXT PRIMARY KEY,
   item_id           TEXT NOT NULL REFERENCES legacy_supply_items(id),
@@ -174,7 +185,8 @@ CREATE TABLE IF NOT EXISTS legacy_stock_movements (
   performed_role    TEXT NOT NULL,
   timestamp         TEXT NOT NULL,
   notes             TEXT
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_audit_sessions (
   id            TEXT PRIMARY KEY,
   title_en      TEXT NOT NULL,
@@ -192,7 +204,8 @@ CREATE TABLE IF NOT EXISTS legacy_audit_sessions (
   approved_by_ar TEXT,
   approved_at   TEXT,
   approval_note TEXT
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_audit_items (
   id                   TEXT PRIMARY KEY,
   session_id           TEXT NOT NULL REFERENCES legacy_audit_sessions(id) ON DELETE CASCADE,
@@ -211,7 +224,8 @@ CREATE TABLE IF NOT EXISTS legacy_audit_items (
   counted_by_ar        TEXT NOT NULL,
   timestamp            TEXT NOT NULL,
   notes                TEXT
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_audit_logs (
   id            TEXT PRIMARY KEY,
   timestamp     TEXT NOT NULL,
@@ -223,7 +237,8 @@ CREATE TABLE IF NOT EXISTS legacy_audit_logs (
   entity_id     TEXT NOT NULL,
   summary_en    TEXT NOT NULL,
   summary_ar    TEXT NOT NULL
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_users (
   id              TEXT PRIMARY KEY,
   username        TEXT NOT NULL UNIQUE,
@@ -242,13 +257,15 @@ CREATE TABLE IF NOT EXISTS legacy_users (
   department_id   TEXT REFERENCES legacy_departments(id),
   active          INTEGER NOT NULL DEFAULT 1,
   created_at      TEXT NOT NULL DEFAULT (now()::text)
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_sessions (
   token_hash TEXT PRIMARY KEY,
   user_id    TEXT NOT NULL REFERENCES legacy_users(id) ON DELETE CASCADE,
   expires_at TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT (now()::text)
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_asset_documents (
   id             TEXT PRIMARY KEY,
   asset_id       TEXT NOT NULL REFERENCES legacy_assets(id) ON DELETE CASCADE,
@@ -259,7 +276,8 @@ CREATE TABLE IF NOT EXISTS legacy_asset_documents (
   uploaded_by_en TEXT NOT NULL,
   uploaded_by_ar TEXT NOT NULL,
   uploaded_at    TEXT NOT NULL
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_maintenance_orders (
   id             TEXT PRIMARY KEY,
   asset_id       TEXT NOT NULL REFERENCES legacy_assets(id) ON DELETE CASCADE,
@@ -274,7 +292,8 @@ CREATE TABLE IF NOT EXISTS legacy_maintenance_orders (
   cost           DOUBLE PRECISION NOT NULL DEFAULT 0 CHECK (cost >= 0),
   notes          TEXT,
   created_at     TEXT NOT NULL
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_supply_lots (
   id                TEXT PRIMARY KEY,
   item_id           TEXT NOT NULL REFERENCES legacy_supply_items(id) ON DELETE CASCADE,
@@ -285,7 +304,8 @@ CREATE TABLE IF NOT EXISTS legacy_supply_lots (
   received_at       TEXT NOT NULL,
   quarantined       INTEGER NOT NULL DEFAULT 0,
   quarantine_reason TEXT
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_maintenance_parts (
   id                   TEXT PRIMARY KEY,
   order_id             TEXT NOT NULL REFERENCES legacy_maintenance_orders(id) ON DELETE CASCADE,
@@ -297,7 +317,8 @@ CREATE TABLE IF NOT EXISTS legacy_maintenance_parts (
   added_by_en          TEXT NOT NULL,
   added_by_ar          TEXT NOT NULL,
   created_at           TEXT NOT NULL
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_purchase_orders (
   id               TEXT PRIMARY KEY,
   supplier_name_en TEXT NOT NULL,
@@ -319,7 +340,8 @@ CREATE TABLE IF NOT EXISTS legacy_purchase_orders (
   notes            TEXT,
   created_at       TEXT NOT NULL,
   updated_at       TEXT NOT NULL
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_requisitions (
   id                  TEXT PRIMARY KEY,
   department_id       TEXT NOT NULL REFERENCES legacy_departments(id),
@@ -341,21 +363,8 @@ CREATE TABLE IF NOT EXISTS legacy_requisitions (
   deducted_movement_id TEXT,
   created_at          TEXT NOT NULL,
   updated_at          TEXT NOT NULL
-);--> statement-breakpoint
-CREATE INDEX IF NOT EXISTS legacy_idx_assets_dept ON legacy_assets(department_id);--> statement-breakpoint
-CREATE INDEX IF NOT EXISTS legacy_idx_custody_asset ON legacy_custody_records(asset_id);--> statement-breakpoint
-CREATE INDEX IF NOT EXISTS legacy_idx_movements_item ON legacy_stock_movements(item_id);--> statement-breakpoint
-CREATE INDEX IF NOT EXISTS legacy_idx_audit_items_session ON legacy_audit_items(session_id);--> statement-breakpoint
-CREATE INDEX IF NOT EXISTS legacy_idx_audit_logs_ts ON legacy_audit_logs(timestamp DESC);--> statement-breakpoint
-CREATE INDEX IF NOT EXISTS legacy_idx_maint_asset ON legacy_maintenance_orders(asset_id);--> statement-breakpoint
-CREATE INDEX IF NOT EXISTS legacy_idx_maint_parts_order ON legacy_maintenance_parts(order_id);--> statement-breakpoint
-CREATE INDEX IF NOT EXISTS legacy_idx_lots_item ON legacy_supply_lots(item_id);--> statement-breakpoint
-CREATE INDEX IF NOT EXISTS legacy_idx_req_status ON legacy_requisitions(status);--> statement-breakpoint
-CREATE INDEX IF NOT EXISTS legacy_idx_po_status ON legacy_purchase_orders(status);--> statement-breakpoint
-CREATE INDEX IF NOT EXISTS legacy_idx_floors_building ON legacy_floors(building_id);--> statement-breakpoint
-CREATE INDEX IF NOT EXISTS legacy_idx_locations_dept ON legacy_facility_locations(department_id);--> statement-breakpoint
-CREATE INDEX IF NOT EXISTS legacy_idx_locations_floor ON legacy_facility_locations(floor_id);--> statement-breakpoint
-CREATE INDEX IF NOT EXISTS legacy_idx_loc_supplies_loc ON legacy_location_supplies(location_id);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_organizations (
   id                       TEXT PRIMARY KEY,
   code                     TEXT NOT NULL UNIQUE,
@@ -371,7 +380,8 @@ CREATE TABLE IF NOT EXISTS legacy_organizations (
   timezone                 TEXT NOT NULL DEFAULT 'Asia/Aden',
   status                   TEXT NOT NULL DEFAULT 'active',
   created_at               TEXT NOT NULL DEFAULT (now()::text)
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_branches (
   id              TEXT PRIMARY KEY,
   organization_id TEXT NOT NULL,
@@ -385,21 +395,24 @@ CREATE TABLE IF NOT EXISTS legacy_branches (
   is_headquarters INTEGER NOT NULL DEFAULT 0,
   status          TEXT NOT NULL DEFAULT 'active',
   created_at      TEXT NOT NULL DEFAULT (now()::text)
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_countries (
   code          TEXT PRIMARY KEY,
   name_en       TEXT NOT NULL,
   name_ar       TEXT NOT NULL,
   phone_code    TEXT NOT NULL,
   currency_code TEXT NOT NULL
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_cities (
   id           TEXT PRIMARY KEY,
   country_code TEXT NOT NULL,
   code         TEXT NOT NULL UNIQUE,
   name_en      TEXT NOT NULL,
   name_ar      TEXT NOT NULL
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_currencies (
   code          TEXT PRIMARY KEY,
   name_en       TEXT NOT NULL,
@@ -409,7 +422,8 @@ CREATE TABLE IF NOT EXISTS legacy_currencies (
   minor_unit    INTEGER NOT NULL DEFAULT 2,
   is_functional INTEGER NOT NULL DEFAULT 0,
   active        INTEGER NOT NULL DEFAULT 1
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_exchange_rates (
   id              TEXT PRIMARY KEY,
   from_currency   TEXT NOT NULL,
@@ -418,20 +432,23 @@ CREATE TABLE IF NOT EXISTS legacy_exchange_rates (
   rate_date       TEXT NOT NULL,
   source          TEXT NOT NULL,
   approval_status TEXT NOT NULL DEFAULT 'approved'
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_languages (
   code       TEXT PRIMARY KEY,
   name_en    TEXT NOT NULL,
   name_ar    TEXT NOT NULL,
   direction  TEXT NOT NULL CHECK(direction IN ('rtl', 'ltr')),
   is_default INTEGER NOT NULL DEFAULT 0
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_timezones (
   code       TEXT PRIMARY KEY,
   name_en    TEXT NOT NULL,
   name_ar    TEXT NOT NULL,
   offset_str TEXT NOT NULL
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_asset_categories_efam (
   id                  TEXT PRIMARY KEY,
   code                TEXT NOT NULL UNIQUE,
@@ -440,7 +457,8 @@ CREATE TABLE IF NOT EXISTS legacy_asset_categories_efam (
   parent_id           TEXT,
   useful_life_years   DOUBLE PRECISION NOT NULL DEFAULT 5,
   depreciation_method TEXT NOT NULL DEFAULT 'straight_line'
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_asset_classes_efam (
   id                  TEXT PRIMARY KEY,
   category_id         TEXT NOT NULL,
@@ -448,13 +466,15 @@ CREATE TABLE IF NOT EXISTS legacy_asset_classes_efam (
   name_en             TEXT NOT NULL,
   name_ar             TEXT NOT NULL,
   default_useful_life DOUBLE PRECISION NOT NULL DEFAULT 5
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_asset_conditions_efam (
   code           TEXT PRIMARY KEY,
   name_en        TEXT NOT NULL,
   name_ar        TEXT NOT NULL,
   is_operational INTEGER NOT NULL DEFAULT 1
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_cost_centers (
   id           TEXT PRIMARY KEY,
   branch_id    TEXT NOT NULL,
@@ -462,7 +482,8 @@ CREATE TABLE IF NOT EXISTS legacy_cost_centers (
   name_en      TEXT NOT NULL,
   name_ar      TEXT NOT NULL,
   manager_name TEXT NOT NULL
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_people (
   id            TEXT PRIMARY KEY,
   employee_code TEXT NOT NULL UNIQUE,
@@ -475,7 +496,8 @@ CREATE TABLE IF NOT EXISTS legacy_people (
   title_en      TEXT NOT NULL,
   title_ar      TEXT NOT NULL,
   status        TEXT NOT NULL DEFAULT 'active'
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_companies (
   id             TEXT PRIMARY KEY,
   code           TEXT NOT NULL UNIQUE,
@@ -489,7 +511,8 @@ CREATE TABLE IF NOT EXISTS legacy_companies (
   city_ar        TEXT NOT NULL,
   country_code   TEXT NOT NULL DEFAULT 'YE',
   status         TEXT NOT NULL DEFAULT 'active'
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_accounting_books (
   id                  TEXT PRIMARY KEY,
   code                TEXT NOT NULL CHECK (code IN ('FINANCIAL', 'TAX')),
@@ -498,7 +521,8 @@ CREATE TABLE IF NOT EXISTS legacy_accounting_books (
   framework           TEXT NOT NULL,
   functional_currency TEXT NOT NULL DEFAULT 'YER',
   active              INTEGER NOT NULL DEFAULT 1
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_depreciation_policies (
   id                TEXT PRIMARY KEY,
   book_id           TEXT NOT NULL,
@@ -509,7 +533,8 @@ CREATE TABLE IF NOT EXISTS legacy_depreciation_policies (
   useful_life_years DOUBLE PRECISION NOT NULL,
   rate_percent      DOUBLE PRECISION NOT NULL,
   effective_from    TEXT NOT NULL
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_asset_book_settings (
   id                       TEXT PRIMARY KEY,
   asset_id                 TEXT NOT NULL,
@@ -521,7 +546,8 @@ CREATE TABLE IF NOT EXISTS legacy_asset_book_settings (
   current_book_value       DOUBLE PRECISION NOT NULL,
   start_date               TEXT NOT NULL,
   UNIQUE(asset_id, book_id)
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_depreciation_runs (
   id                 TEXT PRIMARY KEY,
   book_id            TEXT NOT NULL,
@@ -531,7 +557,8 @@ CREATE TABLE IF NOT EXISTS legacy_depreciation_runs (
   status             TEXT NOT NULL DEFAULT 'draft',
   run_date           TEXT NOT NULL,
   journal_entry_id   TEXT
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_depreciation_run_lines (
   id                       TEXT PRIMARY KEY,
   run_id                   TEXT NOT NULL REFERENCES legacy_depreciation_runs(id) ON DELETE CASCADE,
@@ -541,7 +568,8 @@ CREATE TABLE IF NOT EXISTS legacy_depreciation_run_lines (
   accumulated_depreciation DOUBLE PRECISION NOT NULL,
   closing_book_value       DOUBLE PRECISION NOT NULL,
   method_applied           TEXT NOT NULL
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_chart_of_accounts (
   id        TEXT PRIMARY KEY,
   code      TEXT NOT NULL UNIQUE,
@@ -549,7 +577,8 @@ CREATE TABLE IF NOT EXISTS legacy_chart_of_accounts (
   name_ar   TEXT NOT NULL,
   type      TEXT NOT NULL CHECK (type IN ('asset', 'liability', 'equity', 'revenue', 'expense')),
   is_active INTEGER NOT NULL DEFAULT 1
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_journal_entries (
   id              TEXT PRIMARY KEY,
   book_id         TEXT NOT NULL,
@@ -561,7 +590,8 @@ CREATE TABLE IF NOT EXISTS legacy_journal_entries (
   total_credit    DOUBLE PRECISION NOT NULL,
   status          TEXT NOT NULL DEFAULT 'posted',
   created_at      TEXT NOT NULL DEFAULT (now()::text)
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_journal_lines (
   id                TEXT PRIMARY KEY,
   entry_id          TEXT NOT NULL REFERENCES legacy_journal_entries(id) ON DELETE CASCADE,
@@ -572,7 +602,8 @@ CREATE TABLE IF NOT EXISTS legacy_journal_lines (
   functional_amount DOUBLE PRECISION NOT NULL,
   branch_id         TEXT,
   asset_id          TEXT
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_annual_campaigns (
   id               TEXT PRIMARY KEY,
   fiscal_year      INTEGER NOT NULL,
@@ -587,7 +618,8 @@ CREATE TABLE IF NOT EXISTS legacy_annual_campaigns (
   started_at       TEXT NOT NULL,
   completed_at     TEXT,
   notes            TEXT
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_annual_count_entries (
   id                   TEXT PRIMARY KEY,
   campaign_id          TEXT NOT NULL REFERENCES legacy_annual_campaigns(id) ON DELETE CASCADE,
@@ -611,7 +643,8 @@ CREATE TABLE IF NOT EXISTS legacy_annual_count_entries (
   timestamp            TEXT NOT NULL,
   notes                TEXT,
   UNIQUE(campaign_id, code)
-);--> statement-breakpoint
+);
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS legacy_system_settings (
   id                              TEXT PRIMARY KEY,
   default_language                TEXT NOT NULL CHECK (default_language IN ('en', 'ar')) DEFAULT 'ar',
@@ -634,11 +667,46 @@ CREATE TABLE IF NOT EXISTS legacy_system_settings (
   session_timeout_minutes         INTEGER NOT NULL DEFAULT 480,
   audit_log_retention_days        INTEGER NOT NULL DEFAULT 365,
   updated_at                      TEXT NOT NULL DEFAULT (now()::text)
-);--> statement-breakpoint
-CREATE INDEX IF NOT EXISTS legacy_idx_branches_org ON legacy_branches(organization_id);--> statement-breakpoint
-CREATE INDEX IF NOT EXISTS legacy_idx_cost_centers_branch ON legacy_cost_centers(branch_id);--> statement-breakpoint
-CREATE INDEX IF NOT EXISTS legacy_idx_people_branch ON legacy_people(branch_id);--> statement-breakpoint
-CREATE INDEX IF NOT EXISTS legacy_idx_asset_settings_asset ON legacy_asset_book_settings(asset_id);--> statement-breakpoint
-CREATE INDEX IF NOT EXISTS legacy_idx_dep_lines_run ON legacy_depreciation_run_lines(run_id);--> statement-breakpoint
-CREATE INDEX IF NOT EXISTS legacy_idx_journal_lines_entry ON legacy_journal_lines(entry_id);--> statement-breakpoint
+);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS legacy_idx_assets_dept ON legacy_assets(department_id);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS legacy_idx_custody_asset ON legacy_custody_records(asset_id);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS legacy_idx_movements_item ON legacy_stock_movements(item_id);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS legacy_idx_audit_items_session ON legacy_audit_items(session_id);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS legacy_idx_audit_logs_ts ON legacy_audit_logs(timestamp DESC);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS legacy_idx_maint_asset ON legacy_maintenance_orders(asset_id);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS legacy_idx_maint_parts_order ON legacy_maintenance_parts(order_id);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS legacy_idx_lots_item ON legacy_supply_lots(item_id);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS legacy_idx_req_status ON legacy_requisitions(status);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS legacy_idx_po_status ON legacy_purchase_orders(status);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS legacy_idx_floors_building ON legacy_floors(building_id);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS legacy_idx_locations_dept ON legacy_facility_locations(department_id);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS legacy_idx_locations_floor ON legacy_facility_locations(floor_id);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS legacy_idx_loc_supplies_loc ON legacy_location_supplies(location_id);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS legacy_idx_branches_org ON legacy_branches(organization_id);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS legacy_idx_cost_centers_branch ON legacy_cost_centers(branch_id);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS legacy_idx_people_branch ON legacy_people(branch_id);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS legacy_idx_asset_settings_asset ON legacy_asset_book_settings(asset_id);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS legacy_idx_dep_lines_run ON legacy_depreciation_run_lines(run_id);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS legacy_idx_journal_lines_entry ON legacy_journal_lines(entry_id);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS legacy_idx_annual_entries_campaign ON legacy_annual_count_entries(campaign_id);
