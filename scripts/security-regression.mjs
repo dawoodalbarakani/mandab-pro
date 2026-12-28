@@ -10,7 +10,7 @@ async function request(path, options = {}) {
 
 function cookieFrom(response) {
   const value = response.headers.get("set-cookie") || "";
-  const match = value.match(/(?:^|[,;\\s])mandab_session=([^;]+)/);
+  const match = value.match(/mandab_session=([^;]+)/);
   assert.ok(match?.[1], "Expected the server to issue a mandab_session cookie");
   return `mandab_session=${match[1]}`;
 }
