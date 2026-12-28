@@ -3464,8 +3464,8 @@ export async function POST(req: NextRequest) {
           if ((decision === "approved" || decision === "rejected") && currentStatus !== "pending") {
             throw new ApiError(409, "Only pending requisitions can be approved or rejected.");
           }
-          if (decision === "fulfilled" && (currentStatus !== "approved" || existingMovId !== null)) {
-            throw new ApiError(409, "This requisition has already had its inventory deducted or is not awaiting fulfillment.");
+          if (decision === "fulfilled" && currentStatus !== "approved") {
+            throw new ApiError(409, "Only approved requisitions can be marked as fulfilled.");
           }
 
           const now = new Date().toISOString();
