@@ -75,6 +75,11 @@ jobs:
         env:
           MANDAB_BASE_URL: http://127.0.0.1:3000
 
+      - name: Accounting integrity regression tests
+        run: npm run test:accounting-integrity
+        env:
+          MANDAB_BASE_URL: http://127.0.0.1:3000
+
       - name: Inventory lot reconciliation report
         run: npm run report:lot-reconciliation
         env:
