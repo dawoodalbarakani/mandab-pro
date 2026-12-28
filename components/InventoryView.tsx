@@ -7,13 +7,16 @@ import {
   Check,
   ClipboardList,
   Download,
+  Eye,
   Lock,
   PackageCheck,
+  Pencil,
   Plus,
   Printer,
   Search,
   ShieldAlert,
   ShoppingCart,
+  Trash2,
   Unlock,
   X,
   Zap,
@@ -38,6 +41,15 @@ import {
   localize,
 } from "@/lib/utils";
 import { PrintableLabelModal } from "./BarcodeQr";
+import { DataTableToolbar, EmptyState, SkeletonTable, getDensityClasses } from "./ui/primitives";
+import {
+  FluentMessageBar,
+  FluentPageHeader,
+  FluentPivot,
+  ViewLayoutToggle,
+  fluentBtnPrimary,
+  fluentBtnSecondary,
+} from "./ui/CrudPageLayout";
 
 export default function InventoryView() {
   const {
@@ -62,7 +74,18 @@ export default function InventoryView() {
     setFocusedSupplyId,
     focusedInventoryTab,
     setFocusedInventoryTab,
+    hydrated,
+    tableDensity,
+    setTableDensity,
+    savedViews,
+    saveTableView,
+    deleteTableView,
+    openDrawer,
+    openCrudPage,
+    viewLayout,
+    setViewLayout,
   } = useMandab();
+  const invDc = getDensityClasses(tableDensity);
 
   const [tab, setTab] = useState<"catalogue" | "lots" | "requisitions" | "purchase_orders" | "ledger">("catalogue");
   const [query, setQuery] = useState("");
@@ -760,140 +783,104 @@ export default function InventoryView() {
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-            {t.inventory.title}
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">{t.inventory.subtitle}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {can("export:csv") && (
-            <button
-              type="button"
-              onClick={handleExport}
-              className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Download className="w-4 h-4 text-slate-500" />
-              {t.common.exportCsv}
-            </button>
-          )}
-          {can("requisition:create") && (
-            <button
-              type="button"
-              onClick={openRequisitionModal}
-              className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <ClipboardList className="w-4 h-4 text-teal-700" />
-              {lang === "ar" ? "تقديم طلب صرف" : "Request Stock"}
-            </button>
-          )}
-          {can("po:manage") && (
-            <button
-              type="button"
-              onClick={() => openCreatePoModal()}
-              className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <ShoppingCart className="w-4 h-4 text-teal-700" />
-              {lang === "ar" ? "أمر شراء جديد" : "New PO"}
-            </button>
-          )}
-          {can("inventory:move") && (
-            <button
-              type="button"
-              onClick={() => openMovementModal()}
-              className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <ArrowLeftRight className="w-4 h-4 text-teal-700" />
-              {t.inventory.recordMovement}
-            </button>
-          )}
-          {can("inventory:create") && (
-            <button
-              type="button"
-              onClick={() => setAddOpen(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              {t.inventory.addItem}
-            </button>
-          )}
-        </div>
-      </div>
+      <FluentPageHeader
+        title={t.inventory.title}
+        subtitle={t.inventory.subtitle}
+        actions={
+          <>
+            {can("export:csv") && (
+              <button
+                type="button"
+                onClick={handleExport}
+                className={fluentBtnSecondary}
+              >
+                <Download className="w-4 h-4 text-[var(--muted)]" />
+                {t.common.exportCsv}
+              </button>
+            )}
+            {can("requisition:create") && (
+              <button
+                type="button"
+                onClick={openRequisitionModal}
+                className={fluentBtnSecondary}
+              >
+                <ClipboardList className="w-4 h-4 text-[var(--primary)]" />
+                {lang === "ar" ? "تقديم طلب صرف" : "Request Stock"}
+              </button>
+            )}
+            {can("po:manage") && (
+              <button
+                type="button"
+                onClick={() => openCreatePoModal()}
+                className={fluentBtnSecondary}
+              >
+                <ShoppingCart className="w-4 h-4 text-[var(--primary)]" />
+                {lang === "ar" ? "أمر شراء جديد" : "New PO"}
+              </button>
+            )}
+            {can("inventory:move") && (
+              <button
+                type="button"
+                onClick={() => openMovementModal()}
+                className={fluentBtnSecondary}
+              >
+                <ArrowLeftRight className="w-4 h-4 text-[var(--primary)]" />
+                {t.inventory.recordMovement}
+              </button>
+            )}
+            {can("inventory:create") && (
+              <button
+                type="button"
+                onClick={() => openCrudPage("supply", "create")}
+                className={fluentBtnPrimary}
+              >
+                <Plus className="w-4 h-4" />
+                {t.inventory.addItem}
+              </button>
+            )}
+          </>
+        }
+      />
 
-      {/* Sub-navigation & Filters */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col lg:flex-row lg:items-center gap-3">
-        <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg shrink-0 overflow-x-auto max-w-full">
-          <button
-            type="button"
-            onClick={() => setTab("catalogue")}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-              tab === "catalogue" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600"
-            }`}
-          >
-            {t.inventory.tabCatalogue}
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("lots")}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-              tab === "lots" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600"
-            }`}
-          >
-            {lang === "ar" ? "التشغيلات والصلاحية" : "Lots & Expiry"}
-            {lotStats.unquarantinedExpired.length + lotStats.quarantinedActive.length > 0 ? (
-              <span className="font-mono text-red-700 ms-1">
-                ({lotStats.unquarantinedExpired.length + lotStats.quarantinedActive.length})
-              </span>
-            ) : null}
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("requisitions")}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-              tab === "requisitions" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600"
-            }`}
-          >
-            {lang === "ar" ? "طلبات الصرف" : "Requisitions"}{" "}
-            {state.requisitions.filter((r) => r.status === "pending").length > 0 ? (
-              <span className="font-mono text-amber-700 ms-1">
-                ({state.requisitions.filter((r) => r.status === "pending").length})
-              </span>
-            ) : null}
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("purchase_orders")}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-              tab === "purchase_orders" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600"
-            }`}
-          >
-            {lang === "ar" ? "أوامر الشراء" : "Purchase Orders"}{" "}
-            {poMetrics.openCount > 0 ? (
-              <span className="font-mono text-teal-800 ms-1">
-                ({poMetrics.openCount})
-              </span>
-            ) : null}
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("ledger")}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-              tab === "ledger" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600"
-            }`}
-          >
-            {t.inventory.tabLedger}
-          </button>
-        </div>
+      {/* Fluent 2 Pivot Tabs */}
+      <FluentPivot
+        ariaLabel={t.inventory.title}
+        value={tab}
+        onChange={setTab}
+        items={[
+          { id: "catalogue", label: t.inventory.tabCatalogue },
+          {
+            id: "lots",
+            label: lang === "ar" ? "التشغيلات والصلاحية" : "Lots & Expiry",
+            count: lotStats.unquarantinedExpired.length + lotStats.quarantinedActive.length,
+            countTone: "err",
+          },
+          {
+            id: "requisitions",
+            label: lang === "ar" ? "طلبات الصرف" : "Requisitions",
+            count: state.requisitions.filter((r) => r.status === "pending").length,
+            countTone: "warn",
+          },
+          {
+            id: "purchase_orders",
+            label: lang === "ar" ? "أوامر الشراء" : "Purchase Orders",
+            count: poMetrics.openCount,
+            countTone: "info",
+          },
+          { id: "ledger", label: t.inventory.tabLedger },
+        ]}
+      />
 
+      {/* Search & Contextual Filters */}
+      <div className="fluent-card p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center gap-3">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" />
+          <Search className="w-4 h-4 text-[var(--muted)] absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t.common.searchPlaceholder}
-            className="w-full ps-9 pe-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-teal-700"
+            className="fluent-input w-full min-h-[40px] sm:min-h-[36px] ps-9 pe-3 text-sm"
           />
         </div>
 
@@ -902,7 +889,7 @@ export default function InventoryView() {
             <select
               value={warehouseFilter}
               onChange={(e) => setWarehouseFilter(e.target.value)}
-              className="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white text-slate-700"
+              className="fluent-input min-h-[40px] sm:min-h-[36px] px-3 text-xs sm:text-sm"
             >
               <option value="all">{t.inventory.allWarehouses}</option>
               {state.warehouses.map((w) => (
@@ -914,10 +901,10 @@ export default function InventoryView() {
             <button
               type="button"
               onClick={() => setLowOnly((v) => !v)}
-              className={`px-3 py-2 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap cursor-pointer ${
+              className={`min-h-[40px] sm:min-h-[36px] px-3 text-xs font-semibold rounded border transition-colors whitespace-nowrap cursor-pointer ${
                 lowOnly
-                  ? "bg-red-50 border-red-300 text-red-800"
-                  : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
+                  ? "bg-[var(--status-err-bg)] border-[var(--status-err)]/40 text-[var(--status-err)]"
+                  : "bg-[var(--surface)] border-[var(--border-strong)] text-[var(--foreground)] hover:bg-[var(--surface-subtle)]"
               }`}
             >
               {t.inventory.filterLowStock}
@@ -930,7 +917,7 @@ export default function InventoryView() {
             <select
               value={reqPriorityFilter}
               onChange={(e) => setReqPriorityFilter(e.target.value as "all" | RequisitionPriority)}
-              className="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white text-slate-700"
+              className="fluent-input min-h-[40px] sm:min-h-[36px] px-3 text-xs sm:text-sm"
             >
               <option value="all">{lang === "ar" ? "كل الأولويات" : "All Priorities"}</option>
               <option value="critical">{lang === "ar" ? "حرج" : "Critical"}</option>
@@ -940,7 +927,7 @@ export default function InventoryView() {
             <select
               value={reqDeptFilter}
               onChange={(e) => setReqDeptFilter(e.target.value)}
-              className="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white text-slate-700"
+              className="fluent-input min-h-[40px] sm:min-h-[36px] px-3 text-xs sm:text-sm"
             >
               <option value="all">{lang === "ar" ? "كل الأقسام" : "All Departments"}</option>
               {state.departments.map((d) => (
@@ -957,43 +944,201 @@ export default function InventoryView() {
       {tab === "catalogue" ? (
         <div className="space-y-3">
           {lowStockSummary.lowItems.length > 0 && (
-            <div className="bg-amber-50/80 border border-amber-200 rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 text-xs text-amber-950">
-                <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" />
-                <span>
-                  {lang === "ar"
-                    ? `${formatNumber(lowStockSummary.lowItems.length, lang)} أصناف عند الحد الأدنى أو دونه (${formatNumber(lowStockSummary.needingReq.length, lang)} دون طلب صرف مفتوح).`
-                    : `${formatNumber(lowStockSummary.lowItems.length, lang)} item(s) at or below minimum stock (${formatNumber(lowStockSummary.needingReq.length, lang)} without a pending requisition).`}
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                {!lowOnly && (
-                  <button
-                    type="button"
-                    onClick={() => setLowOnly(true)}
-                    className="px-2.5 py-1.5 text-xs font-medium text-amber-900 bg-white border border-amber-300 hover:bg-amber-100/70 rounded-md whitespace-nowrap cursor-pointer"
-                  >
-                    {t.inventory.filterLowStock}
-                  </button>
-                )}
-                {can("requisition:create") && lowStockSummary.needingReq.length > 0 && (
-                  <button
-                    type="button"
-                    disabled={autoReqBusyId !== null}
-                    onClick={() => handleAutoLowStock()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-amber-700 hover:bg-amber-800 disabled:opacity-50 rounded-md whitespace-nowrap cursor-pointer"
-                  >
-                    <Zap className="w-3.5 h-3.5" />
-                    {lang === "ar"
-                      ? `طلب تعويض تلقائي للكل (${formatNumber(lowStockSummary.needingReq.length, lang)})`
-                      : `Auto-Request All (${formatNumber(lowStockSummary.needingReq.length, lang)})`}
-                  </button>
-                )}
-              </div>
-            </div>
+            <FluentMessageBar
+              intent="warning"
+              icon={AlertTriangle}
+              action={
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {!lowOnly && (
+                    <button
+                      type="button"
+                      onClick={() => setLowOnly(true)}
+                      className={fluentBtnSecondary}
+                    >
+                      {t.inventory.filterLowStock}
+                    </button>
+                  )}
+                  {can("requisition:create") && lowStockSummary.needingReq.length > 0 && (
+                    <button
+                      type="button"
+                      disabled={autoReqBusyId !== null}
+                      onClick={() => handleAutoLowStock()}
+                      className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[34px] px-3 text-xs font-semibold text-white bg-[#bc4b09] hover:bg-[#9c3e07] disabled:opacity-50 rounded whitespace-nowrap cursor-pointer"
+                    >
+                      <Zap className="w-3.5 h-3.5" />
+                      {lang === "ar"
+                        ? `طلب تعويض تلقائي للكل (${formatNumber(lowStockSummary.needingReq.length, lang)})`
+                        : `Auto-Request All (${formatNumber(lowStockSummary.needingReq.length, lang)})`}
+                    </button>
+                  )}
+                </div>
+              }
+            >
+              {lang === "ar"
+                ? `${formatNumber(lowStockSummary.lowItems.length, lang)} أصناف عند الحد الأدنى أو دونه (${formatNumber(lowStockSummary.needingReq.length, lang)} دون طلب صرف مفتوح).`
+                : `${formatNumber(lowStockSummary.lowItems.length, lang)} item(s) at or below minimum stock (${formatNumber(lowStockSummary.needingReq.length, lang)} without a pending requisition).`}
+            </FluentMessageBar>
           )}
 
-          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          {!hydrated ? (
+            <SkeletonTable rows={6} cols={6} />
+          ) : (
+          <div className="fluent-card overflow-hidden">
+            <div className="px-4 py-3 border-b border-[var(--border)]">
+              <DataTableToolbar
+                lang={lang}
+                tableKey="inventory_catalogue"
+                density={tableDensity}
+                onDensityChange={setTableDensity}
+                savedViews={savedViews}
+                currentFilters={{ query, warehouse: warehouseFilter, lowOnly }}
+                onApplyView={(v) => {
+                  setTableDensity(v.density);
+                  if (typeof v.filters.query === "string") setQuery(v.filters.query);
+                  if (typeof v.filters.warehouse === "string") setWarehouseFilter(v.filters.warehouse);
+                  if (typeof v.filters.lowOnly === "boolean") setLowOnly(v.filters.lowOnly);
+                }}
+                onSaveView={saveTableView}
+                onDeleteView={deleteTableView}
+                resultCount={filteredSupplies.length}
+                rightSlot={
+                  <ViewLayoutToggle
+                    value={viewLayout}
+                    onChange={setViewLayout}
+                    lang={lang}
+                  />
+                }
+              />
+            </div>
+            {viewLayout === "grid" ? (
+              <div className="p-3.5 sm:p-4 bg-[var(--background)]/40">
+                {filteredSupplies.length === 0 ? (
+                  <EmptyState
+                    title={t.common.noResults}
+                    actionLabel={t.common.resetFilters}
+                    onAction={() => {
+                      setQuery("");
+                      setWarehouseFilter("all");
+                      setLowOnly(false);
+                    }}
+                  />
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
+                    {filteredSupplies.map((item) => {
+                      const globalTotal = Object.values(item.stockByWarehouse).reduce((a, b) => a + b, 0);
+                      const shownTotal =
+                        warehouseFilter === "all"
+                          ? globalTotal
+                          : item.stockByWarehouse[warehouseFilter] ?? 0;
+                      const isLow = globalTotal <= item.minStock;
+                      const daysLeft = getDaysUntil(item.expiryDate);
+                      return (
+                        <article
+                          key={item.id}
+                          onClick={() => openCrudPage("supply", "view", item.id)}
+                          className="fluent-card p-4 flex flex-col justify-between gap-3 cursor-pointer hover:border-[var(--primary)]/50 transition-all"
+                        >
+                          <div className="space-y-2.5">
+                            <div className="flex items-start justify-between gap-2">
+                              <span className="font-mono text-xs font-semibold text-[var(--primary)] truncate">
+                                {item.sku}
+                              </span>
+                              <span className={`text-[11px] font-semibold shrink-0 ${isLow ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>
+                                {isLow ? t.inventory.lowStockFlag : t.inventory.nominalFlag}
+                              </span>
+                            </div>
+                            <div>
+                              <h3 className="text-sm font-semibold text-[var(--foreground)] leading-snug line-clamp-2">
+                                {localize(item.name, lang)}
+                              </h3>
+                              <p className="text-xs text-[var(--muted)] mt-0.5 truncate">
+                                {t.supplyCategories[item.category]} · {item.batchNumber}
+                              </p>
+                            </div>
+                            <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 pt-2 border-t border-[var(--border)] text-[11px]">
+                              <div>
+                                <div className="text-[var(--muted)]">{t.inventory.totalOnHand}</div>
+                                <div className={`font-mono font-bold tabular-nums ${isLow ? "text-red-700 dark:text-red-400" : "text-[var(--foreground)]"}`}>
+                                  {formatNumber(shownTotal, lang)} {localize(item.unit, lang)}
+                                </div>
+                              </div>
+                              <div className="text-end">
+                                <div className="text-[var(--muted)]">{t.inventory.minStock}</div>
+                                <div className="font-mono font-semibold text-[var(--foreground)] tabular-nums">
+                                  {formatNumber(item.minStock, lang)} · {formatCurrency(item.unitCost, lang)}
+                                </div>
+                              </div>
+                              <div>
+                                <div className="text-[var(--muted)]">{t.inventory.expiry}</div>
+                                <div className={`font-mono ${daysLeft !== null && daysLeft <= 0 ? "text-red-700 font-semibold" : daysLeft !== null && daysLeft <= 90 ? "text-amber-700 font-semibold" : "text-[var(--foreground)]"}`}>
+                                  {item.expiryDate ?? "—"}
+                                </div>
+                              </div>
+                              <div className="text-end">
+                                <div className="text-[var(--muted)]">{lang === "ar" ? "الصلاحية" : "Status"}</div>
+                                <div className="font-medium text-[var(--foreground)]">
+                                  {daysLeft !== null && daysLeft <= 0
+                                    ? t.inventory.expiredFlag
+                                    : daysLeft !== null && daysLeft <= 90
+                                    ? t.inventory.expiringSoonFlag
+                                    : lang === "ar"
+                                    ? "سارية"
+                                    : "Valid"}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                          <div
+                            className="flex items-center justify-between gap-1 pt-2.5 border-t border-[var(--border)]"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => openCrudPage("supply", "view", item.id)}
+                              className="inline-flex items-center justify-center gap-1 min-h-[38px] px-2.5 rounded text-xs font-medium text-[var(--primary)] hover:bg-[var(--primary-soft)] cursor-pointer flex-1"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>{lang === "ar" ? "عرض" : "View"}</span>
+                            </button>
+                            {can("inventory:create") && (
+                              <button
+                                type="button"
+                                onClick={() => openCrudPage("supply", "edit", item.id)}
+                                aria-label={t.common.edit}
+                                title={t.common.edit}
+                                className="inline-flex items-center justify-center min-w-[38px] min-h-[38px] rounded text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface-subtle)] cursor-pointer"
+                              >
+                                <Pencil className="w-4 h-4" />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => openCrudPage("supply", "print", item.id)}
+                              aria-label={lang === "ar" ? "طباعة" : "Print"}
+                              title={lang === "ar" ? "طباعة" : "Print"}
+                              className="inline-flex items-center justify-center min-w-[38px] min-h-[38px] rounded text-[var(--muted)] hover:text-[var(--primary)] hover:bg-[var(--primary-soft)] cursor-pointer"
+                            >
+                              <Printer className="w-4 h-4" />
+                            </button>
+                            {can("inventory:create") && (
+                              <button
+                                type="button"
+                                onClick={() => openCrudPage("supply", "delete", item.id)}
+                                aria-label={lang === "ar" ? "حذف" : "Delete"}
+                                title={lang === "ar" ? "حذف" : "Delete"}
+                                className="inline-flex items-center justify-center min-w-[38px] min-h-[38px] rounded text-[var(--muted)] hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            ) : (
             <div className="overflow-x-auto">
             <table className="w-full text-sm text-start border-collapse">
               <thead>
@@ -1009,8 +1154,16 @@ export default function InventoryView() {
               <tbody className="divide-y divide-slate-100">
                 {filteredSupplies.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-5 py-10 text-center text-sm text-slate-500">
-                      {t.common.noResults}
+                    <td colSpan={6}>
+                      <EmptyState
+                        title={t.common.noResults}
+                        actionLabel={t.common.resetFilters}
+                        onAction={() => {
+                          setQuery("");
+                          setWarehouseFilter("all");
+                          setLowOnly(false);
+                        }}
+                      />
                     </td>
                   </tr>
                 ) : (
@@ -1031,7 +1184,11 @@ export default function InventoryView() {
                       .join(" · ");
 
                     return (
-                      <tr key={item.id} className="hover:bg-slate-50/70 transition-colors">
+                      <tr
+                        key={item.id}
+                        onClick={() => openDrawer("supply", item.id)}
+                        className={`hover:bg-slate-50/70 transition-colors cursor-pointer ${invDc.row}`}
+                      >
                         <td className="px-4 py-2.5 align-middle whitespace-nowrap">
                           <span className="font-mono text-xs font-medium text-teal-800">
                             {item.sku}
@@ -1097,7 +1254,10 @@ export default function InventoryView() {
                             )}
                           </div>
                         </td>
-                        <td className="px-4 py-2.5 align-middle text-end whitespace-nowrap">
+                        <td
+                          className="px-4 py-2.5 align-middle text-end whitespace-nowrap"
+                          onClick={(e) => e.stopPropagation()}
+                        >
                           <div className="inline-flex items-center gap-1">
                             {isLow && can("requisition:create") && (() => {
                               const pendingReq = lowStockSummary.pendingByItemId.get(item.id);
@@ -1146,17 +1306,45 @@ export default function InventoryView() {
                             })()}
                             <button
                               type="button"
-                              onClick={() => setLabelItem(item)}
-                              title={t.common.printLabel}
+                              onClick={() => openCrudPage("supply", "view", item.id)}
+                              title={lang === "ar" ? "عرض صفحة كاملة" : "View Full Page"}
                               className="p-1.5 rounded-md text-slate-500 hover:text-teal-800 hover:bg-teal-50 cursor-pointer"
+                            >
+                              <Eye className="w-4 h-4" />
+                            </button>
+                            {can("inventory:create") && (
+                              <button
+                                type="button"
+                                onClick={() => openCrudPage("supply", "edit", item.id)}
+                                title={t.common.edit}
+                                className="p-1.5 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
+                              >
+                                <Pencil className="w-4 h-4" />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => openCrudPage("supply", "print", item.id)}
+                              title={lang === "ar" ? "صفحة الطباعة" : "Print Sheet"}
+                              className="p-1.5 rounded text-slate-500 hover:text-[var(--primary)] hover:bg-[var(--primary-soft)] cursor-pointer"
                             >
                               <Printer className="w-4 h-4" />
                             </button>
+                            {can("inventory:create") && (
+                              <button
+                                type="button"
+                                onClick={() => openCrudPage("supply", "delete", item.id)}
+                                title={lang === "ar" ? "حذف الصنف" : "Delete Item"}
+                                className="p-1.5 rounded text-slate-500 hover:text-red-700 hover:bg-red-50 cursor-pointer"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
                             {can("inventory:move") && (
                               <button
                                 type="button"
                                 onClick={() => openMovementModal(item.id, "issue")}
-                                className="px-2.5 py-1.5 text-xs font-medium text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-md cursor-pointer"
+                                className="px-2.5 py-1.5 text-xs font-medium text-[var(--primary)] bg-[var(--primary-soft)] hover:opacity-90 border border-[var(--primary)]/20 rounded cursor-pointer"
                               >
                                 {t.inventory.recordMovement}
                               </button>
@@ -1170,7 +1358,9 @@ export default function InventoryView() {
               </tbody>
             </table>
           </div>
+          )}
           </div>
+          )}
         </div>
       ) : tab === "lots" ? (
         /* Lots & Expiry (FEFO + Quarantine Lock) */
@@ -1209,21 +1399,123 @@ export default function InventoryView() {
                   ? "مرتبة حسب الأقرب انتهاءً (FEFO) — التشغيلات المنتهية أو المحجورة مقفلة تلقائياً عن الصرف والتحويل."
                   : "Sorted First-Expired, First-Out (FEFO) — expired and quarantined batches are automatically locked against issuance & transfers."}
               </span>
-              {can("inventory:move") && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLotItemId(state.supplies[0]?.id ?? "");
-                    setLotWhId(state.warehouses[0]?.id ?? "");
-                    setLotOpen(true);
-                  }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-md whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  {lang === "ar" ? "إضافة تشغيلة" : "Add Lot"}
-                </button>
-              )}
+              <div className="flex items-center gap-2 shrink-0">
+                <ViewLayoutToggle value={viewLayout} onChange={setViewLayout} lang={lang} />
+                {can("inventory:move") && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLotItemId(state.supplies[0]?.id ?? "");
+                      setLotWhId(state.warehouses[0]?.id ?? "");
+                      setLotOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1 h-9 sm:h-8 px-2.5 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-md whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    {lang === "ar" ? "إضافة تشغيلة" : "Add Lot"}
+                  </button>
+                )}
+              </div>
             </div>
+            {viewLayout === "grid" ? (
+              sortedLots.length === 0 ? (
+                <div className="px-5 py-10 text-center text-sm text-slate-500">
+                  {t.common.noResults}
+                </div>
+              ) : (
+                <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {sortedLots.map((lot) => {
+                    const item = state.supplies.find((s) => s.id === lot.itemId);
+                    const wh = state.warehouses.find((w) => w.id === lot.warehouseId);
+                    const days = getDaysUntil(lot.expiryDate);
+                    const isExpired = days !== null && days <= 0;
+                    const isLocked = Boolean(lot.quarantined) || isExpired;
+                    return (
+                      <article
+                        key={lot.id}
+                        className={`fluent-card p-3.5 flex flex-col justify-between gap-3 ${lot.quarantined ? "border-red-200 bg-red-50/20" : ""}`}
+                      >
+                        <div className="space-y-2">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <span className="font-mono text-xs font-semibold text-teal-800 block">
+                                {lot.batchNumber}
+                              </span>
+                              <h4 className="text-sm font-semibold text-slate-900 truncate mt-0.5">
+                                {item ? localize(item.name, lang) : lot.itemId}
+                              </h4>
+                              <p className="text-xs text-slate-500 truncate">
+                                {wh ? localize(wh.name, lang) : lot.warehouseId}
+                              </p>
+                            </div>
+                            <span className="font-mono text-base font-semibold tabular-nums text-slate-900 shrink-0">
+                              {formatNumber(lot.quantity, lang)}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
+                            <span className={`font-mono ${isExpired ? "text-red-700 font-semibold" : "text-slate-600"}`}>
+                              {t.inventory.expiry}: {lot.expiryDate ?? "—"}
+                            </span>
+                            {lot.quarantined ? (
+                              <span className="text-red-700 font-semibold">
+                                {lang === "ar" ? "محجور مخزنياً" : "Quarantined"}
+                              </span>
+                            ) : lot.quantity === 0 ? (
+                              <span className="text-slate-400">
+                                {lang === "ar" ? "مستنفدة" : "Depleted"}
+                              </span>
+                            ) : isExpired ? (
+                              <span className="text-red-700 font-semibold">
+                                {t.inventory.expiredFlag}
+                              </span>
+                            ) : days !== null && days <= 90 ? (
+                              <span className="text-amber-700">
+                                {lang === "ar" ? `${days} يوم` : `${days}d left`}
+                              </span>
+                            ) : (
+                              <span className="text-emerald-700">{t.inventory.nominalFlag}</span>
+                            )}
+                          </div>
+                        </div>
+                        {lot.quantity > 0 && (can("inventory:adjust") || can("inventory:move")) && (
+                          <div className="pt-2 border-t border-slate-100 flex justify-end">
+                            {lot.quarantined ? (
+                              <button
+                                type="button"
+                                onClick={() => toggleLotQuarantine(lot.id, false)}
+                                className="inline-flex items-center gap-1.5 h-9 sm:h-8 px-3 text-xs font-medium text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 rounded-md cursor-pointer"
+                              >
+                                <Unlock className="w-3.5 h-3.5" />
+                                {lang === "ar" ? "رفع الحجر" : "Release"}
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  toggleLotQuarantine(
+                                    lot.id,
+                                    true,
+                                    isExpired ? "Expired batch lock" : "Manual quality hold"
+                                  )
+                                }
+                                className={`inline-flex items-center gap-1.5 h-9 sm:h-8 px-3 text-xs font-medium rounded-md border cursor-pointer ${
+                                  isLocked
+                                    ? "text-white bg-red-700 hover:bg-red-800 border-red-700"
+                                    : "text-red-700 bg-red-50 hover:bg-red-100 border-red-200"
+                                }`}
+                              >
+                                <Lock className="w-3.5 h-3.5" />
+                                {lang === "ar" ? "حجر" : "Quarantine"}
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+              )
+            ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-start border-collapse">
                 <thead>
@@ -1352,6 +1644,7 @@ export default function InventoryView() {
                 </tbody>
               </table>
             </div>
+            )}
           </div>
         </div>
       ) : tab === "requisitions" ? (
@@ -1418,15 +1711,128 @@ export default function InventoryView() {
                 </button>
               ))}
             </div>
-            <p className="text-xs text-slate-500">
-              {lang === "ar"
-                ? "اعتماد الطلب يخصم الكمية تلقائياً من المستودع والتشغيلات (FEFO) ويسجل حركة صرف."
-                : "Approving a request automatically deducts warehouse stock, consumes FEFO lots, and logs an issue movement."}
-            </p>
+            <div className="flex items-center gap-3">
+              <p className="hidden xl:block text-xs text-slate-500">
+                {lang === "ar"
+                  ? "اعتماد الطلب يخصم الكمية تلقائياً من المستودع والتشغيلات (FEFO) ويسجل حركة صرف."
+                  : "Approving a request automatically deducts warehouse stock, consumes FEFO lots, and logs an issue movement."}
+              </p>
+              <ViewLayoutToggle value={viewLayout} onChange={setViewLayout} lang={lang} />
+            </div>
           </div>
 
-          {/* Approval Queue Table */}
+          {/* Approval Queue Table / Grid */}
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+            {viewLayout === "grid" ? (
+              filteredRequisitions.length === 0 ? (
+                <div className="px-5 py-10 text-center text-sm text-slate-500">
+                  {t.common.noResults}
+                </div>
+              ) : (
+                <div className="p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                  {filteredRequisitions.map((req) => {
+                    const item = state.supplies.find((s) => s.id === req.itemId);
+                    const dept = state.departments.find((d) => d.id === req.departmentId);
+                    const wh = state.warehouses.find((w) => w.id === req.warehouseId);
+                    const avail = item?.stockByWarehouse[req.warehouseId] ?? 0;
+                    const isShort = req.status === "pending" && avail < req.quantity;
+                    const priority = req.priority || "routine";
+                    return (
+                      <article
+                        key={req.id}
+                        className="fluent-card p-3.5 flex flex-col justify-between gap-3"
+                      >
+                        <div className="space-y-2">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 text-[11px]">
+                                <span className="font-mono font-semibold text-teal-800">{req.id}</span>
+                                <span className={`font-semibold uppercase ${reqPriorityStyle[priority]}`}>
+                                  · {reqPriorityLabel(priority)}
+                                </span>
+                              </div>
+                              <h4 className="text-sm font-semibold text-slate-900 truncate mt-0.5">
+                                {item ? localize(item.name, lang) : req.itemId}
+                              </h4>
+                              <p className="text-xs text-slate-500 truncate">
+                                {dept ? localize(dept.name, lang) : req.departmentId} · {localize(req.requestedBy, lang)}
+                              </p>
+                            </div>
+                            <span className="font-mono text-base font-semibold tabular-nums text-slate-900 shrink-0">
+                              {formatNumber(req.quantity, lang)}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
+                            <span className="text-slate-600 truncate">
+                              {wh ? localize(wh.name, lang) : req.warehouseId}
+                            </span>
+                            <span className={`font-medium shrink-0 ${reqStatusStyle[req.status]}`}>
+                              {reqStatusLabel(req)}
+                            </span>
+                          </div>
+                          {req.status === "pending" && (
+                            <p className={`text-[11px] font-mono tabular-nums font-medium ${isShort ? "text-red-700" : "text-emerald-700"}`}>
+                              {isShort
+                                ? lang === "ar"
+                                  ? `عجز (${avail} متوفر)`
+                                  : `Shortfall (${avail} on hand)`
+                                : lang === "ar"
+                                ? `متوفر: ${avail}`
+                                : `On hand: ${avail}`}
+                            </p>
+                          )}
+                        </div>
+                        {req.status === "pending" ? (
+                          <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2">
+                            {can("po:manage") && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openCreatePoModal({
+                                    itemId: req.itemId,
+                                    warehouseId: req.warehouseId,
+                                    quantity: isShort ? Math.max(10, req.quantity - avail) : req.quantity,
+                                    requisitionId: req.id,
+                                    notes: `Linked to ${req.id}`,
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 h-9 sm:h-8 px-2.5 text-xs font-medium text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-md cursor-pointer"
+                              >
+                                <ShoppingCart className="w-3.5 h-3.5" />
+                                {lang === "ar" ? "أمر شراء" : "Order PO"}
+                              </button>
+                            )}
+                            {can("requisition:approve") && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setReviewTarget(req);
+                                  setReviewNote("");
+                                }}
+                                className="inline-flex items-center gap-1 h-9 sm:h-8 px-2.5 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-md cursor-pointer"
+                              >
+                                <Check className="w-3.5 h-3.5" />
+                                {lang === "ar" ? "مراجعة واعتماد" : "Review & Approve"}
+                              </button>
+                            )}
+                          </div>
+                        ) : can("requisition:approve") && req.status === "approved" && !req.deductedMovementId ? (
+                          <div className="pt-2 border-t border-slate-100 flex justify-end">
+                            <button
+                              type="button"
+                              onClick={() => reviewRequisition(req.id, "fulfilled")}
+                              className="h-9 sm:h-8 px-3 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-md cursor-pointer"
+                            >
+                              {lang === "ar" ? "خصم المخزون" : "Deduct Stock"}
+                            </button>
+                          </div>
+                        ) : null}
+                      </article>
+                    );
+                  })}
+                </div>
+              )
+            ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-start border-collapse">
                 <thead>
@@ -1607,6 +2013,7 @@ export default function InventoryView() {
                 </tbody>
               </table>
             </div>
+            )}
           </div>
         </div>
       ) : tab === "purchase_orders" ? (
@@ -1672,19 +2079,113 @@ export default function InventoryView() {
                 </button>
               ))}
             </div>
-            {can("po:manage") && (
-              <button
-                type="button"
-                onClick={() => openCreatePoModal()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-lg cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                {lang === "ar" ? "إنشاء أمر شراء" : "Create Purchase Order"}
-              </button>
-            )}
+            <div className="flex items-center gap-2 shrink-0">
+              <ViewLayoutToggle value={viewLayout} onChange={setViewLayout} lang={lang} />
+              {can("po:manage") && (
+                <button
+                  type="button"
+                  onClick={() => openCreatePoModal()}
+                  className="inline-flex items-center gap-1.5 h-9 sm:h-8 px-3 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-lg cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  {lang === "ar" ? "إنشاء أمر شراء" : "Create Purchase Order"}
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+            {viewLayout === "grid" ? (
+              filteredPurchaseOrders.length === 0 ? (
+                <div className="px-5 py-10 text-center text-sm text-slate-500">
+                  {t.common.noResults}
+                </div>
+              ) : (
+                <div className="p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                  {filteredPurchaseOrders.map((po) => {
+                    const item = state.supplies.find((s) => s.id === po.itemId);
+                    const wh = state.warehouses.find((w) => w.id === po.warehouseId);
+                    return (
+                      <article
+                        key={po.id}
+                        className="fluent-card p-3.5 flex flex-col justify-between gap-3"
+                      >
+                        <div className="space-y-2">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <span className="font-mono text-xs font-semibold text-teal-800 block">
+                                {po.id}
+                              </span>
+                              <h4 className="text-sm font-semibold text-slate-900 truncate mt-0.5">
+                                {localize(po.supplierName, lang)}
+                              </h4>
+                              <p className="text-xs text-slate-500 truncate">
+                                {item ? localize(item.name, lang) : po.itemId} · {wh ? localize(wh.name, lang) : po.warehouseId}
+                              </p>
+                            </div>
+                            <span className="text-xs font-medium shrink-0">
+                              {po.status === "received" ? (
+                                <span className="text-emerald-700">{lang === "ar" ? "مستلم" : "Received"}</span>
+                              ) : po.status === "ordered" ? (
+                                <span className="text-amber-700">{lang === "ar" ? "قيد التوريد" : "Ordered"}</span>
+                              ) : po.status === "draft" ? (
+                                <span className="text-slate-600">{lang === "ar" ? "مسودة" : "Draft"}</span>
+                              ) : (
+                                <span className="text-red-700">{lang === "ar" ? "ملغي" : "Cancelled"}</span>
+                              )}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between pt-2 border-t border-slate-100 font-mono tabular-nums text-xs">
+                            <span className="text-slate-600">
+                              {formatNumber(po.quantity, lang)} {item ? localize(item.unit, lang) : ""}
+                            </span>
+                            <span className="font-semibold text-slate-900">
+                              {formatCurrency(po.quantity * po.unitCost, lang)}
+                            </span>
+                          </div>
+                        </div>
+                        {can("po:manage") && po.status === "draft" ? (
+                          <div className="pt-2 border-t border-slate-100 flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => updatePurchaseOrderStatus(po.id, "cancelled")}
+                              className="h-9 sm:h-8 px-2.5 text-xs font-medium text-slate-600 hover:text-red-700 hover:bg-red-50 rounded-md cursor-pointer"
+                            >
+                              {lang === "ar" ? "إلغاء" : "Cancel"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => updatePurchaseOrderStatus(po.id, "ordered")}
+                              className="h-9 sm:h-8 px-3 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-md cursor-pointer"
+                            >
+                              {lang === "ar" ? "اعتماد وإرسال" : "Submit Order"}
+                            </button>
+                          </div>
+                        ) : can("po:manage") && po.status === "ordered" ? (
+                          <div className="pt-2 border-t border-slate-100 flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => updatePurchaseOrderStatus(po.id, "cancelled")}
+                              className="h-9 sm:h-8 px-2.5 text-xs font-medium text-slate-600 hover:text-red-700 hover:bg-red-50 rounded-md cursor-pointer"
+                            >
+                              {lang === "ar" ? "إلغاء" : "Cancel"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openReceivePoModal(po)}
+                              className="inline-flex items-center gap-1 h-9 sm:h-8 px-3 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-md cursor-pointer"
+                            >
+                              <PackageCheck className="w-3.5 h-3.5" />
+                              {lang === "ar" ? "استلام شحنة" : "Receive Delivery"}
+                            </button>
+                          </div>
+                        ) : null}
+                      </article>
+                    );
+                  })}
+                </div>
+              )
+            ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-start border-collapse">
                 <thead>
@@ -1814,11 +2315,77 @@ export default function InventoryView() {
                 </tbody>
               </table>
             </div>
+            )}
           </div>
         </div>
       ) : (
         /* Movement Ledger */
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-slate-600">
+              {lang === "ar" ? "سجل حركات المخزون" : "Stock Movement Ledger"}
+            </span>
+            <ViewLayoutToggle value={viewLayout} onChange={setViewLayout} lang={lang} />
+          </div>
+          {viewLayout === "grid" ? (
+            filteredMovements.length === 0 ? (
+              <div className="px-5 py-10 text-center text-sm text-slate-500">
+                {t.common.noResults}
+              </div>
+            ) : (
+              <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {filteredMovements.map((m) => {
+                  const item = state.supplies.find((s) => s.id === m.itemId);
+                  const src = state.warehouses.find((w) => w.id === m.fromWarehouseId);
+                  const dst = state.warehouses.find((w) => w.id === m.toWarehouseId);
+                  const dept = state.departments.find((d) => d.id === m.departmentId);
+                  const routeText = [
+                    src?.code,
+                    dst?.code ?? (dept ? dept.code : undefined),
+                  ]
+                    .filter(Boolean)
+                    .join(" → ");
+                  const signedQty =
+                    m.type === "adjustment"
+                      ? `${(m.delta ?? 0) > 0 ? "+" : ""}${m.delta ?? 0}`
+                      : m.type === "issue"
+                      ? `-${m.quantity}`
+                      : `+${m.quantity}`;
+                  return (
+                    <article key={m.id} className="fluent-card p-3.5 space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h4 className="text-sm font-semibold text-slate-900 truncate">
+                            {item ? localize(item.name, lang) : m.itemId}
+                          </h4>
+                          <p className="text-[11px] font-mono text-slate-500 tabular-nums">
+                            {formatDateTime(m.timestamp, lang)}
+                          </p>
+                        </div>
+                        <span
+                          className={`font-mono text-base font-semibold tabular-nums shrink-0 ${
+                            signedQty.startsWith("-") ? "text-red-700" : "text-emerald-700"
+                          }`}
+                        >
+                          {signedQty}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
+                        <span className="font-medium text-slate-800 truncate">
+                          {t.movementTypes[m.type]}
+                          {routeText ? <span className="font-mono text-slate-500 ms-1">· {routeText}</span> : null}
+                        </span>
+                        <span className="font-mono text-[11px] text-slate-600 shrink-0">{m.reference}</span>
+                      </div>
+                      <div className="text-[11px] text-slate-500 truncate">
+                        {localize(m.performedBy, lang)}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )
+          ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-start border-collapse">
               <thead>
@@ -1889,15 +2456,16 @@ export default function InventoryView() {
               </tbody>
             </table>
           </div>
+          )}
         </div>
       )}
 
       {/* Stock Movement Modal */}
       {moveOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+        <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true">
           <form
             onSubmit={handleMoveSubmit}
-            className="bg-white border border-slate-200 rounded-xl w-full max-w-md shadow-xl overflow-hidden"
+            className="bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl w-full max-w-md max-h-[92vh] overflow-y-auto shadow-[var(--shadow-16)] pb-safe"
           >
             <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
               <h2 className="text-base font-semibold text-slate-900">
@@ -1906,7 +2474,7 @@ export default function InventoryView() {
               <button
                 type="button"
                 onClick={() => setMoveOpen(false)}
-                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+                className="inline-flex items-center justify-center h-9 w-9 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2149,17 +2717,17 @@ export default function InventoryView() {
 
       {/* Add Catalogue Item Modal */}
       {addOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+        <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true">
           <form
             onSubmit={handleAddItem}
-            className="bg-white border border-slate-200 rounded-xl w-full max-w-lg max-h-[90vh] flex flex-col shadow-xl overflow-hidden"
+            className="bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl w-full max-w-lg max-h-[92vh] flex flex-col shadow-[var(--shadow-16)] overflow-hidden pb-safe"
           >
             <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
               <h2 className="text-base font-semibold text-slate-900">{t.inventory.addItem}</h2>
               <button
                 type="button"
                 onClick={() => setAddOpen(false)}
-                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+                className="inline-flex items-center justify-center h-9 w-9 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2343,10 +2911,10 @@ export default function InventoryView() {
 
       {/* Add Supply Lot Modal */}
       {lotOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+        <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true">
           <form
             onSubmit={handleAddLot}
-            className="bg-white border border-slate-200 rounded-xl w-full max-w-md shadow-xl overflow-hidden"
+            className="bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl w-full max-w-md max-h-[92vh] overflow-y-auto shadow-[var(--shadow-16)] pb-safe"
           >
             <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
               <h2 className="text-base font-semibold text-slate-900">
@@ -2355,7 +2923,7 @@ export default function InventoryView() {
               <button
                 type="button"
                 onClick={() => setLotOpen(false)}
-                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+                className="inline-flex items-center justify-center h-9 w-9 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2460,10 +3028,10 @@ export default function InventoryView() {
         const exceedsAvail = requestedNum > availInSelectedWh;
 
         return (
-          <div className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+          <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true">
             <form
               onSubmit={handleCreateRequisition}
-              className="bg-white border border-slate-200 rounded-xl w-full max-w-lg max-h-[90vh] flex flex-col shadow-xl overflow-hidden"
+              className="bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl w-full max-w-lg max-h-[92vh] flex flex-col shadow-[var(--shadow-16)] overflow-hidden pb-safe"
             >
               <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
                 <div>
@@ -2479,7 +3047,7 @@ export default function InventoryView() {
                 <button
                   type="button"
                   onClick={() => setReqOpen(false)}
-                  className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+                  className="inline-flex items-center justify-center h-9 w-9 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer shrink-0"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -2693,8 +3261,8 @@ export default function InventoryView() {
         const hasEnough = afterDeduction >= 0;
 
         return (
-          <div className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4" role="dialog" aria-modal="true">
-            <div className="bg-white border border-slate-200 rounded-xl w-full max-w-lg shadow-xl overflow-hidden">
+          <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true">
+            <div className="bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl w-full max-w-lg max-h-[92vh] overflow-y-auto shadow-[var(--shadow-16)] pb-safe">
               <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
                 <div>
                   <h2 className="text-base font-semibold text-slate-900">
@@ -2708,7 +3276,7 @@ export default function InventoryView() {
                 <button
                   type="button"
                   onClick={() => setReviewTarget(null)}
-                  className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+                  className="inline-flex items-center justify-center h-9 w-9 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer shrink-0"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -2853,10 +3421,10 @@ export default function InventoryView() {
 
       {/* Create Purchase Order Modal */}
       {poOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+        <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true">
           <form
             onSubmit={handleCreatePo}
-            className="bg-white border border-slate-200 rounded-xl w-full max-w-lg max-h-[90vh] flex flex-col shadow-xl overflow-hidden"
+            className="bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl w-full max-w-lg max-h-[92vh] flex flex-col shadow-[var(--shadow-16)] overflow-hidden pb-safe"
           >
             <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
               <div>
@@ -2872,7 +3440,7 @@ export default function InventoryView() {
               <button
                 type="button"
                 onClick={() => setPoOpen(false)}
-                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+                className="inline-flex items-center justify-center h-9 w-9 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -3027,10 +3595,10 @@ export default function InventoryView() {
         const item = state.supplies.find((s) => s.id === receiveTarget.itemId);
         const wh = state.warehouses.find((w) => w.id === receiveTarget.warehouseId);
         return (
-          <div className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+          <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true">
             <form
               onSubmit={handleReceivePo}
-              className="bg-white border border-slate-200 rounded-xl w-full max-w-md shadow-xl overflow-hidden"
+              className="bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl w-full max-w-md max-h-[92vh] overflow-y-auto shadow-[var(--shadow-16)] pb-safe"
             >
               <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
                 <div>
@@ -3044,7 +3612,7 @@ export default function InventoryView() {
                 <button
                   type="button"
                   onClick={() => setReceiveTarget(null)}
-                  className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+                  className="inline-flex items-center justify-center h-9 w-9 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer shrink-0"
                 >
                   <X className="w-4 h-4" />
                 </button>

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { createSeedState } from "./seed";
+import { createDefaultSystemSettings, createSeedState } from "./seed";
 import { getRoleDefinition } from "./rbac";
 import {
   Account,
@@ -15,6 +15,9 @@ import {
   AssetConditionEntity,
   AssetDocument,
   AssetStatus,
+  AnnualCampaign,
+  AnnualCampaignStatus,
+  AnnualCountEntry,
   AuditItemFinding,
   AuditLogEntry,
   AuditSession,
@@ -29,6 +32,7 @@ import {
   CustodyReceiptChecklist,
   CustodyRecord,
   CustodyStatus,
+  DateFormatOption,
   Department,
   DepreciationPolicy,
   DepreciationRun,
@@ -37,6 +41,8 @@ import {
   Floor,
   JournalEntry,
   JournalLine,
+  KitComponent,
+  Language,
   LanguageEntity,
   LocalizedText,
   LocationSupplyAllocation,
@@ -59,6 +65,7 @@ import {
   StockMovementType,
   SupplyItem,
   SupplyLot,
+  SystemSettings,
   TimezoneEntity,
   UserAccount,
   UserRole,
@@ -183,7 +190,15 @@ CREATE TABLE IF NOT EXISTS assets (
   custodian_name_en     TEXT,
   custodian_name_ar     TEXT,
   last_maintenance_date TEXT NOT NULL,
-  notes                 TEXT
+  notes                 TEXT,
+  last_seen_at          TEXT,
+  last_seen_location_en TEXT,
+  last_seen_location_ar TEXT,
+  last_seen_by_en       TEXT,
+  last_seen_by_ar       TEXT,
+  is_kit                INTEGER NOT NULL DEFAULT 0,
+  kit_components_json   TEXT,
+  parent_kit_id         TEXT
 );
 
 CREATE TABLE IF NOT EXISTS custody_records (
@@ -694,12 +709,78 @@ CREATE TABLE IF NOT EXISTS journal_lines (
   asset_id          TEXT
 );
 
+CREATE TABLE IF NOT EXISTS annual_campaigns (
+  id               TEXT PRIMARY KEY,
+  fiscal_year      INTEGER NOT NULL,
+  sequence_number  INTEGER NOT NULL,
+  title_en         TEXT NOT NULL,
+  title_ar         TEXT NOT NULL,
+  include_assets   INTEGER NOT NULL DEFAULT 1,
+  include_supplies INTEGER NOT NULL DEFAULT 1,
+  status           TEXT NOT NULL CHECK (status IN ('in_progress', 'pending_approval', 'completed', 'archived')) DEFAULT 'in_progress',
+  started_by_en    TEXT NOT NULL,
+  started_by_ar    TEXT NOT NULL,
+  started_at       TEXT NOT NULL,
+  completed_at     TEXT,
+  notes            TEXT
+);
+
+CREATE TABLE IF NOT EXISTS annual_count_entries (
+  id                   TEXT PRIMARY KEY,
+  campaign_id          TEXT NOT NULL REFERENCES annual_campaigns(id) ON DELETE CASCADE,
+  code                 TEXT NOT NULL,
+  entity_type          TEXT NOT NULL CHECK (entity_type IN ('asset', 'supply', 'unknown')),
+  name_en              TEXT NOT NULL,
+  name_ar              TEXT NOT NULL,
+  building_id          TEXT,
+  floor_id             TEXT,
+  department_id        TEXT,
+  location_id          TEXT,
+  expected_location_en TEXT NOT NULL,
+  expected_location_ar TEXT NOT NULL,
+  actual_location_en   TEXT NOT NULL,
+  actual_location_ar   TEXT NOT NULL,
+  finding              TEXT NOT NULL CHECK (finding IN ('matched', 'misplaced', 'damaged', 'missing', 'unregistered')),
+  expected_qty         INTEGER,
+  counted_qty          INTEGER,
+  counted_by_en        TEXT NOT NULL,
+  counted_by_ar        TEXT NOT NULL,
+  timestamp            TEXT NOT NULL,
+  notes                TEXT,
+  UNIQUE(campaign_id, code)
+);
+
+CREATE TABLE IF NOT EXISTS system_settings (
+  id                              TEXT PRIMARY KEY,
+  default_language                TEXT NOT NULL CHECK (default_language IN ('en', 'ar')) DEFAULT 'ar',
+  default_currency                TEXT NOT NULL DEFAULT 'YER',
+  fiscal_year_start_month         INTEGER NOT NULL DEFAULT 1,
+  date_format                     TEXT NOT NULL CHECK (date_format IN ('YYYY-MM-DD', 'DD/MM/YYYY', 'MM/DD/YYYY')) DEFAULT 'YYYY-MM-DD',
+  asset_tag_prefix                TEXT NOT NULL DEFAULT 'MND-AST',
+  supply_sku_prefix               TEXT NOT NULL DEFAULT 'MND-SKU',
+  auto_generate_tags              INTEGER NOT NULL DEFAULT 1,
+  warranty_alert_days             INTEGER NOT NULL DEFAULT 60,
+  expiry_alert_days               INTEGER NOT NULL DEFAULT 45,
+  low_stock_threshold_percent     INTEGER NOT NULL DEFAULT 100,
+  enforce_fefo_issue              INTEGER NOT NULL DEFAULT 1,
+  require_po_approval_above       REAL NOT NULL DEFAULT 50000,
+  require_custody_checklist       INTEGER NOT NULL DEFAULT 1,
+  custody_ack_sla_days            INTEGER NOT NULL DEFAULT 3,
+  allow_unregistered_audit_tags   INTEGER NOT NULL DEFAULT 1,
+  continuous_barcode_scan_default INTEGER NOT NULL DEFAULT 1,
+  annual_fiscal_year              INTEGER NOT NULL DEFAULT 2026,
+  session_timeout_minutes         INTEGER NOT NULL DEFAULT 480,
+  audit_log_retention_days        INTEGER NOT NULL DEFAULT 365,
+  updated_at                      TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE INDEX IF NOT EXISTS idx_branches_org ON branches(organization_id);
 CREATE INDEX IF NOT EXISTS idx_cost_centers_branch ON cost_centers(branch_id);
 CREATE INDEX IF NOT EXISTS idx_people_branch ON people(branch_id);
 CREATE INDEX IF NOT EXISTS idx_asset_settings_asset ON asset_book_settings(asset_id);
 CREATE INDEX IF NOT EXISTS idx_dep_lines_run ON depreciation_run_lines(run_id);
 CREATE INDEX IF NOT EXISTS idx_journal_lines_entry ON journal_lines(entry_id);
+CREATE INDEX IF NOT EXISTS idx_annual_entries_campaign ON annual_count_entries(campaign_id);
 `;
 
 function seedHierarchyTables(db: DatabaseSync, seed: MandabState): void {
@@ -798,8 +879,10 @@ function seedDatabase(db: DatabaseSync, seed: MandabState): void {
       id, category, name_en, name_ar, description_en, description_ar,
       manufacturer, model, serial_number, acquisition_date, acquisition_cost,
       warranty_until, condition, status, department_id, location_id, building_en, building_ar,
-      floor, room, custodian_id, custodian_name_en, custodian_name_ar, last_maintenance_date, notes
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      floor, room, custodian_id, custodian_name_en, custodian_name_ar, last_maintenance_date, notes,
+      last_seen_at, last_seen_location_en, last_seen_location_ar, last_seen_by_en, last_seen_by_ar,
+      is_kit, kit_components_json, parent_kit_id
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   for (const a of seed.assets) {
     insAsset.run(
@@ -827,7 +910,15 @@ function seedDatabase(db: DatabaseSync, seed: MandabState): void {
       a.custodianName?.en ?? null,
       a.custodianName?.ar ?? null,
       a.lastMaintenanceDate,
-      a.notes ?? null
+      a.notes ?? null,
+      a.lastSeenAt ?? null,
+      a.lastSeenLocation?.en ?? null,
+      a.lastSeenLocation?.ar ?? null,
+      a.lastSeenBy?.en ?? null,
+      a.lastSeenBy?.ar ?? null,
+      a.isKit ? 1 : 0,
+      a.kitComponents ? JSON.stringify(a.kitComponents) : null,
+      a.parentKitId ?? null
     );
   }
   const linkAssetLoc = db.prepare(
@@ -977,6 +1068,63 @@ function seedDatabase(db: DatabaseSync, seed: MandabState): void {
         ai.countedBy.ar,
         ai.timestamp,
         ai.notes ?? null
+      );
+    }
+  }
+
+  const insAnnual = db.prepare(`
+    INSERT INTO annual_campaigns (
+      id, fiscal_year, sequence_number, title_en, title_ar, include_assets, include_supplies,
+      status, started_by_en, started_by_ar, started_at, completed_at, notes
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  const insAnnualEntry = db.prepare(`
+    INSERT INTO annual_count_entries (
+      id, campaign_id, code, entity_type, name_en, name_ar,
+      building_id, floor_id, department_id, location_id,
+      expected_location_en, expected_location_ar, actual_location_en, actual_location_ar,
+      finding, expected_qty, counted_qty, counted_by_en, counted_by_ar, timestamp, notes
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  for (const camp of seed.annualCampaigns) {
+    insAnnual.run(
+      camp.id,
+      camp.fiscalYear,
+      camp.sequenceNumber,
+      camp.title.en,
+      camp.title.ar,
+      camp.includeAssets ? 1 : 0,
+      camp.includeSupplies ? 1 : 0,
+      camp.status,
+      camp.startedBy.en,
+      camp.startedBy.ar,
+      camp.startedAt,
+      camp.completedAt ?? null,
+      camp.notes ?? null
+    );
+    for (const e of camp.entries) {
+      insAnnualEntry.run(
+        e.id,
+        camp.id,
+        e.code,
+        e.entityType,
+        e.name.en,
+        e.name.ar,
+        e.buildingId ?? null,
+        e.floorId ?? null,
+        e.departmentId ?? null,
+        e.locationId ?? null,
+        e.expectedLocation.en,
+        e.expectedLocation.ar,
+        e.actualLocation.en,
+        e.actualLocation.ar,
+        e.finding,
+        e.expectedQty ?? null,
+        e.countedQty ?? null,
+        e.countedBy.en,
+        e.countedBy.ar,
+        e.timestamp,
+        e.notes ?? null
       );
     }
   }
@@ -1134,6 +1282,41 @@ function seedDatabase(db: DatabaseSync, seed: MandabState): void {
       l.summary.ar
     );
   }
+
+  const cfg = seed.systemSettings ?? createDefaultSystemSettings();
+  db.prepare(`
+    INSERT OR IGNORE INTO system_settings (
+      id, default_language, default_currency, fiscal_year_start_month, date_format,
+      asset_tag_prefix, supply_sku_prefix, auto_generate_tags,
+      warranty_alert_days, expiry_alert_days, low_stock_threshold_percent,
+      enforce_fefo_issue, require_po_approval_above,
+      require_custody_checklist, custody_ack_sla_days,
+      allow_unregistered_audit_tags, continuous_barcode_scan_default, annual_fiscal_year,
+      session_timeout_minutes, audit_log_retention_days, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    cfg.id,
+    cfg.defaultLanguage,
+    cfg.defaultCurrency,
+    cfg.fiscalYearStartMonth,
+    cfg.dateFormat,
+    cfg.assetTagPrefix,
+    cfg.supplySkuPrefix,
+    cfg.autoGenerateTags ? 1 : 0,
+    cfg.warrantyAlertDays,
+    cfg.expiryAlertDays,
+    cfg.lowStockThresholdPercent,
+    cfg.enforceFefoIssue ? 1 : 0,
+    cfg.requirePoApprovalAbove,
+    cfg.requireCustodyChecklist ? 1 : 0,
+    cfg.custodyAckSlaDays,
+    cfg.allowUnregisteredAuditTags ? 1 : 0,
+    cfg.continuousBarcodeScanDefault ? 1 : 0,
+    cfg.annualFiscalYear,
+    cfg.sessionTimeoutMinutes,
+    cfg.auditLogRetentionDays,
+    cfg.updatedAt
+  );
 
   seedEfamTables(db, seed);
 }
@@ -1353,6 +1536,14 @@ export function getDb(): DatabaseSync {
   ensureColumn(db, "departments", "building_id", "TEXT REFERENCES buildings(id)");
   ensureColumn(db, "departments", "floor_id", "TEXT REFERENCES floors(id)");
   ensureColumn(db, "assets", "location_id", "TEXT REFERENCES facility_locations(id)");
+  ensureColumn(db, "assets", "last_seen_at", "TEXT");
+  ensureColumn(db, "assets", "last_seen_location_en", "TEXT");
+  ensureColumn(db, "assets", "last_seen_location_ar", "TEXT");
+  ensureColumn(db, "assets", "last_seen_by_en", "TEXT");
+  ensureColumn(db, "assets", "last_seen_by_ar", "TEXT");
+  ensureColumn(db, "assets", "is_kit", "INTEGER DEFAULT 0");
+  ensureColumn(db, "assets", "kit_components_json", "TEXT");
+  ensureColumn(db, "assets", "parent_kit_id", "TEXT");
   ensureColumn(db, "custody_records", "recipient_signature", "TEXT");
   ensureColumn(db, "custody_records", "signoff_role", "TEXT");
   ensureColumn(db, "custody_records", "signoff_name", "TEXT");
@@ -1392,6 +1583,8 @@ export function getDb(): DatabaseSync {
     const lotCount = db.prepare("SELECT COUNT(*) as cnt FROM supply_lots").get() as { cnt: number };
     const poCount = db.prepare("SELECT COUNT(*) as cnt FROM purchase_orders").get() as { cnt: number };
     const reqCount = db.prepare("SELECT COUNT(*) as cnt FROM requisitions").get() as { cnt: number };
+    const annualCount = db.prepare("SELECT COUNT(*) as cnt FROM annual_campaigns").get() as { cnt: number };
+    const settingsCount = db.prepare("SELECT COUNT(*) as cnt FROM system_settings").get() as { cnt: number };
     if (
       bldCount.cnt === 0 ||
       flrCount.cnt === 0 ||
@@ -1401,7 +1594,9 @@ export function getDb(): DatabaseSync {
       mpCount.cnt === 0 ||
       lotCount.cnt === 0 ||
       poCount.cnt === 0 ||
-      reqCount.cnt === 0
+      reqCount.cnt === 0 ||
+      annualCount.cnt === 0 ||
+      settingsCount.cnt === 0
     ) {
       const seed = createSeedState();
       db.exec("BEGIN IMMEDIATE");
@@ -1509,6 +1704,100 @@ export function getDb(): DatabaseSync {
               po.notes ?? null, po.createdAt, po.updatedAt
             );
           }
+        }
+        if (annualCount.cnt === 0) {
+          const insAnnual = db.prepare(`
+            INSERT OR IGNORE INTO annual_campaigns (
+              id, fiscal_year, sequence_number, title_en, title_ar, include_assets, include_supplies,
+              status, started_by_en, started_by_ar, started_at, completed_at, notes
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `);
+          const insAnnualEntry = db.prepare(`
+            INSERT OR IGNORE INTO annual_count_entries (
+              id, campaign_id, code, entity_type, name_en, name_ar,
+              building_id, floor_id, department_id, location_id,
+              expected_location_en, expected_location_ar, actual_location_en, actual_location_ar,
+              finding, expected_qty, counted_qty, counted_by_en, counted_by_ar, timestamp, notes
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `);
+          for (const camp of seed.annualCampaigns) {
+            insAnnual.run(
+              camp.id,
+              camp.fiscalYear,
+              camp.sequenceNumber,
+              camp.title.en,
+              camp.title.ar,
+              camp.includeAssets ? 1 : 0,
+              camp.includeSupplies ? 1 : 0,
+              camp.status,
+              camp.startedBy.en,
+              camp.startedBy.ar,
+              camp.startedAt,
+              camp.completedAt ?? null,
+              camp.notes ?? null
+            );
+            for (const e of camp.entries) {
+              insAnnualEntry.run(
+                e.id,
+                camp.id,
+                e.code,
+                e.entityType,
+                e.name.en,
+                e.name.ar,
+                e.buildingId ?? null,
+                e.floorId ?? null,
+                e.departmentId ?? null,
+                e.locationId ?? null,
+                e.expectedLocation.en,
+                e.expectedLocation.ar,
+                e.actualLocation.en,
+                e.actualLocation.ar,
+                e.finding,
+                e.expectedQty ?? null,
+                e.countedQty ?? null,
+                e.countedBy.en,
+                e.countedBy.ar,
+                e.timestamp,
+                e.notes ?? null
+              );
+            }
+          }
+        }
+        if (settingsCount.cnt === 0) {
+          const cfg = seed.systemSettings ?? createDefaultSystemSettings();
+          db.prepare(`
+            INSERT OR IGNORE INTO system_settings (
+              id, default_language, default_currency, fiscal_year_start_month, date_format,
+              asset_tag_prefix, supply_sku_prefix, auto_generate_tags,
+              warranty_alert_days, expiry_alert_days, low_stock_threshold_percent,
+              enforce_fefo_issue, require_po_approval_above,
+              require_custody_checklist, custody_ack_sla_days,
+              allow_unregistered_audit_tags, continuous_barcode_scan_default, annual_fiscal_year,
+              session_timeout_minutes, audit_log_retention_days, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `).run(
+            cfg.id,
+            cfg.defaultLanguage,
+            cfg.defaultCurrency,
+            cfg.fiscalYearStartMonth,
+            cfg.dateFormat,
+            cfg.assetTagPrefix,
+            cfg.supplySkuPrefix,
+            cfg.autoGenerateTags ? 1 : 0,
+            cfg.warrantyAlertDays,
+            cfg.expiryAlertDays,
+            cfg.lowStockThresholdPercent,
+            cfg.enforceFefoIssue ? 1 : 0,
+            cfg.requirePoApprovalAbove,
+            cfg.requireCustodyChecklist ? 1 : 0,
+            cfg.custodyAckSlaDays,
+            cfg.allowUnregisteredAuditTags ? 1 : 0,
+            cfg.continuousBarcodeScanDefault ? 1 : 0,
+            cfg.annualFiscalYear,
+            cfg.sessionTimeoutMinutes,
+            cfg.auditLogRetentionDays,
+            cfg.updatedAt
+          );
         }
         db.exec("COMMIT");
       } catch (err) {
@@ -1622,6 +1911,27 @@ export function readFullState(db: DatabaseSync): MandabState {
         : null,
     lastMaintenanceDate: str(r.last_maintenance_date),
     notes: optStr(r.notes),
+    lastSeenAt: optStr(r.last_seen_at),
+    lastSeenLocation:
+      typeof r.last_seen_location_en === "string" && r.last_seen_location_en
+        ? { en: str(r.last_seen_location_en), ar: str(r.last_seen_location_ar ?? r.last_seen_location_en) }
+        : undefined,
+    lastSeenBy:
+      typeof r.last_seen_by_en === "string" && r.last_seen_by_en
+        ? { en: str(r.last_seen_by_en), ar: str(r.last_seen_by_ar ?? r.last_seen_by_en) }
+        : undefined,
+    isKit: num(r.is_kit) === 1,
+    kitComponents: (() => {
+      if (typeof r.kit_components_json === "string" && r.kit_components_json) {
+        try {
+          return JSON.parse(r.kit_components_json) as KitComponent[];
+        } catch {
+          return undefined;
+        }
+      }
+      return undefined;
+    })(),
+    parentKitId: optStr(r.parent_kit_id),
   }));
 
   const custodyRows = db
@@ -1748,6 +2058,53 @@ export function readFullState(db: DatabaseSync): MandabState {
     approvedAt: optStr(r.approved_at),
     approvalNote: optStr(r.approval_note),
     items: itemsBySession.get(str(r.id)) ?? [],
+  }));
+
+  const annualEntryRows = db
+    .prepare("SELECT * FROM annual_count_entries ORDER BY timestamp DESC")
+    .all() as Row[];
+  const entriesByCampaign = new Map<string, AnnualCountEntry[]>();
+  for (const r of annualEntryRows) {
+    const cid = str(r.campaign_id);
+    const list = entriesByCampaign.get(cid) ?? [];
+    list.push({
+      id: str(r.id),
+      campaignId: cid,
+      code: str(r.code),
+      entityType: str(r.entity_type) as "asset" | "supply" | "unknown",
+      name: { en: str(r.name_en), ar: str(r.name_ar) },
+      buildingId: optStr(r.building_id),
+      floorId: optStr(r.floor_id),
+      departmentId: optStr(r.department_id),
+      locationId: optStr(r.location_id),
+      expectedLocation: { en: str(r.expected_location_en), ar: str(r.expected_location_ar) },
+      actualLocation: { en: str(r.actual_location_en), ar: str(r.actual_location_ar) },
+      finding: str(r.finding) as AuditItemFinding,
+      expectedQty: r.expected_qty === null || r.expected_qty === undefined ? undefined : num(r.expected_qty),
+      countedQty: r.counted_qty === null || r.counted_qty === undefined ? undefined : num(r.counted_qty),
+      countedBy: { en: str(r.counted_by_en), ar: str(r.counted_by_ar) },
+      timestamp: str(r.timestamp),
+      notes: optStr(r.notes),
+    });
+    entriesByCampaign.set(cid, list);
+  }
+
+  const campaignRows = db
+    .prepare("SELECT * FROM annual_campaigns ORDER BY fiscal_year DESC, sequence_number ASC")
+    .all() as Row[];
+  const annualCampaigns: AnnualCampaign[] = campaignRows.map((r) => ({
+    id: str(r.id),
+    fiscalYear: num(r.fiscal_year),
+    sequenceNumber: num(r.sequence_number),
+    title: { en: str(r.title_en), ar: str(r.title_ar) },
+    includeAssets: num(r.include_assets) === 1,
+    includeSupplies: num(r.include_supplies) === 1,
+    status: str(r.status) as AnnualCampaignStatus,
+    startedBy: { en: str(r.started_by_en), ar: str(r.started_by_ar) },
+    startedAt: str(r.started_at),
+    completedAt: optStr(r.completed_at),
+    notes: optStr(r.notes),
+    entries: entriesByCampaign.get(str(r.id)) ?? [],
   }));
 
   const logRows = db
@@ -2168,6 +2525,34 @@ export function readFullState(db: DatabaseSync): MandabState {
     lines: linesByEntry.get(str(r.id)) ?? [],
   }));
 
+  const settingsRow = db.prepare("SELECT * FROM system_settings WHERE id = 'default'").get() as Row | undefined;
+  const fallbackSettings = createDefaultSystemSettings();
+  const systemSettings: SystemSettings = settingsRow
+    ? {
+        id: "default",
+        defaultLanguage: (str(settingsRow.default_language) === "en" ? "en" : "ar") as Language,
+        defaultCurrency: str(settingsRow.default_currency || fallbackSettings.defaultCurrency),
+        fiscalYearStartMonth: num(settingsRow.fiscal_year_start_month || 1),
+        dateFormat: (str(settingsRow.date_format) || "YYYY-MM-DD") as DateFormatOption,
+        assetTagPrefix: str(settingsRow.asset_tag_prefix || fallbackSettings.assetTagPrefix),
+        supplySkuPrefix: str(settingsRow.supply_sku_prefix || fallbackSettings.supplySkuPrefix),
+        autoGenerateTags: num(settingsRow.auto_generate_tags) === 1,
+        warrantyAlertDays: num(settingsRow.warranty_alert_days),
+        expiryAlertDays: num(settingsRow.expiry_alert_days),
+        lowStockThresholdPercent: num(settingsRow.low_stock_threshold_percent),
+        enforceFefoIssue: num(settingsRow.enforce_fefo_issue) === 1,
+        requirePoApprovalAbove: num(settingsRow.require_po_approval_above),
+        requireCustodyChecklist: num(settingsRow.require_custody_checklist) === 1,
+        custodyAckSlaDays: num(settingsRow.custody_ack_sla_days),
+        allowUnregisteredAuditTags: num(settingsRow.allow_unregistered_audit_tags) === 1,
+        continuousBarcodeScanDefault: num(settingsRow.continuous_barcode_scan_default) === 1,
+        annualFiscalYear: num(settingsRow.annual_fiscal_year),
+        sessionTimeoutMinutes: num(settingsRow.session_timeout_minutes),
+        auditLogRetentionDays: num(settingsRow.audit_log_retention_days),
+        updatedAt: str(settingsRow.updated_at || fallbackSettings.updatedAt),
+      }
+    : fallbackSettings;
+
   return {
     buildings,
     floors,
@@ -2188,7 +2573,9 @@ export function readFullState(db: DatabaseSync): MandabState {
     purchaseOrders,
     movements,
     auditSessions,
+    annualCampaigns,
     auditLogs,
+    systemSettings,
 
     // EFAM Collections
     organization,
@@ -2250,6 +2637,8 @@ export function resetSqliteToSeed(db: DatabaseSync, role: UserRole): void {
     db.exec("DELETE FROM purchase_orders;");
     db.exec("DELETE FROM requisitions;");
     db.exec("DELETE FROM supply_lots;");
+    db.exec("DELETE FROM annual_count_entries;");
+    db.exec("DELETE FROM annual_campaigns;");
     db.exec("DELETE FROM audit_items;");
     db.exec("DELETE FROM audit_sessions;");
     db.exec("DELETE FROM stock_movements;");
@@ -2287,6 +2676,7 @@ export function resetSqliteToSeed(db: DatabaseSync, role: UserRole): void {
     db.exec("DELETE FROM countries;");
     db.exec("DELETE FROM branches;");
     db.exec("DELETE FROM organizations;");
+    db.exec("DELETE FROM system_settings;");
     seedDatabase(db, createSeedState());
     insertAuditLog(
       db,

@@ -40,6 +40,7 @@ export type StockMovementType = "receipt" | "issue" | "return" | "transfer" | "a
 
 export type AuditSessionStatus = "in_progress" | "pending_approval" | "approved" | "rejected";
 export type AuditItemFinding = "matched" | "misplaced" | "damaged" | "missing" | "unregistered";
+export type AnnualCampaignStatus = "in_progress" | "pending_approval" | "completed" | "archived";
 
 export type MaintenanceType = "preventive" | "corrective" | "calibration";
 export type MaintenanceStatus = "scheduled" | "in_progress" | "completed" | "overdue";
@@ -217,6 +218,14 @@ export interface Requisition {
   updatedAt: string;
 }
 
+export interface KitComponent {
+  id: string;
+  name: LocalizedText;
+  serialNumber?: string;
+  model?: string;
+  category?: string;
+}
+
 export interface Asset {
   id: string; // e.g., MND-AST-1001
   category: AssetCategory;
@@ -239,6 +248,14 @@ export interface Asset {
   custodianName: LocalizedText | null;
   lastMaintenanceDate: string;
   notes?: string;
+
+  // Shelf-inspired tracking:
+  lastSeenAt?: string;
+  lastSeenLocation?: LocalizedText;
+  lastSeenBy?: LocalizedText;
+  isKit?: boolean;
+  kitComponents?: KitComponent[];
+  parentKitId?: string;
 }
 
 export type ReceiptSignoffRole = "doctor" | "technician" | "officer";
@@ -334,6 +351,41 @@ export interface AuditSession {
   items: AuditItemResult[];
 }
 
+export interface AnnualCountEntry {
+  id: string;
+  campaignId: string;
+  code: string;
+  entityType: "asset" | "supply" | "unknown";
+  name: LocalizedText;
+  buildingId?: string;
+  floorId?: string;
+  departmentId?: string;
+  locationId?: string;
+  expectedLocation: LocalizedText;
+  actualLocation: LocalizedText;
+  finding: AuditItemFinding;
+  expectedQty?: number;
+  countedQty?: number;
+  countedBy: LocalizedText;
+  timestamp: string;
+  notes?: string;
+}
+
+export interface AnnualCampaign {
+  id: string;
+  fiscalYear: number;
+  sequenceNumber: number;
+  title: LocalizedText;
+  includeAssets: boolean;
+  includeSupplies: boolean;
+  status: AnnualCampaignStatus;
+  startedBy: LocalizedText;
+  startedAt: string;
+  completedAt?: string;
+  notes?: string;
+  entries: AnnualCountEntry[];
+}
+
 export interface AuditLogEntry {
   id: string;
   timestamp: string;
@@ -342,6 +394,7 @@ export interface AuditLogEntry {
   action:
     | "asset.create"
     | "asset.update"
+    | "asset.delete"
     | "asset.deactivate"
     | "asset.import"
     | "asset.doc_upload"
@@ -354,6 +407,8 @@ export interface AuditLogEntry {
     | "custody.return"
     | "custody.sign_receipt"
     | "inventory.create"
+    | "inventory.update"
+    | "inventory.delete"
     | "inventory.receipt"
     | "inventory.issue"
     | "inventory.return"
@@ -369,11 +424,18 @@ export interface AuditLogEntry {
     | "requisition.reject"
     | "requisition.fulfill"
     | "audit.create"
+    | "audit.update"
+    | "audit.delete"
     | "audit.scan"
     | "audit.remove"
     | "audit.submit"
     | "audit.approve"
     | "audit.reject"
+    | "annual.create"
+    | "annual.record"
+    | "annual.remove"
+    | "annual.complete"
+    | "annual.reopen"
     | "admin.building_add"
     | "admin.floor_add"
     | "admin.department_add"
@@ -384,12 +446,33 @@ export interface AuditLogEntry {
     | "admin.warehouse_add"
     | "admin.user_create"
     | "admin.user_toggle"
+    | "enterprise.org_update"
     | "enterprise.branch_create"
+    | "enterprise.branch_update"
+    | "enterprise.branch_delete"
+    | "enterprise.cost_center_create"
+    | "enterprise.cost_center_update"
+    | "enterprise.cost_center_delete"
     | "enterprise.exchange_rate_add"
+    | "enterprise.exchange_rate_update"
+    | "enterprise.exchange_rate_delete"
+    | "enterprise.category_create"
+    | "enterprise.category_update"
+    | "enterprise.category_delete"
     | "enterprise.person_create"
+    | "enterprise.person_update"
+    | "enterprise.person_delete"
     | "enterprise.company_create"
+    | "enterprise.company_update"
+    | "enterprise.company_delete"
     | "enterprise.depreciation_run"
     | "enterprise.journal_entry_create"
+    | "enterprise.journal_entry_reverse"
+    | "settings.update"
+    | "asset.link_tag"
+    | "asset.quick_onboard"
+    | "asset.report_issue"
+    | "asset.scan_ping"
     | "system.reset";
   entityType:
     | "asset"
@@ -628,6 +711,32 @@ export interface JournalLine {
   assetId?: string;
 }
 
+export type DateFormatOption = "YYYY-MM-DD" | "DD/MM/YYYY" | "MM/DD/YYYY";
+
+export interface SystemSettings {
+  id: "default";
+  defaultLanguage: Language;
+  defaultCurrency: string;
+  fiscalYearStartMonth: number;
+  dateFormat: DateFormatOption;
+  assetTagPrefix: string;
+  supplySkuPrefix: string;
+  autoGenerateTags: boolean;
+  warrantyAlertDays: number;
+  expiryAlertDays: number;
+  lowStockThresholdPercent: number;
+  enforceFefoIssue: boolean;
+  requirePoApprovalAbove: number;
+  requireCustodyChecklist: boolean;
+  custodyAckSlaDays: number;
+  allowUnregisteredAuditTags: boolean;
+  continuousBarcodeScanDefault: boolean;
+  annualFiscalYear: number;
+  sessionTimeoutMinutes: number;
+  auditLogRetentionDays: number;
+  updatedAt: string;
+}
+
 export interface MandabState {
   buildings: Building[];
   floors: Floor[];
@@ -648,7 +757,9 @@ export interface MandabState {
   purchaseOrders: PurchaseOrder[];
   movements: StockMovement[];
   auditSessions: AuditSession[];
+  annualCampaigns: AnnualCampaign[];
   auditLogs: AuditLogEntry[];
+  systemSettings: SystemSettings;
 
   // EFAM Enterprise Dimensions
   organization?: Organization;
@@ -678,6 +789,8 @@ export type NavSection =
   | "assets"
   | "custody"
   | "inventory"
+  | "annual_audit"
   | "audit"
   | "admin"
-  | "enterprise";
+  | "enterprise"
+  | "settings";

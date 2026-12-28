@@ -8,8 +8,10 @@ const en = {
     assets: "Asset Registry",
     custody: "Custody",
     inventory: "Supplies & Stock",
+    annualAudit: "Annual Inventory",
     audit: "Physical Audit",
     admin: "Administration",
+    settings: "Settings & Config",
   },
   common: {
     scanLabel: "Scan Label",
@@ -317,8 +319,10 @@ const ar: Dictionary = {
     assets: "سجل الأصول",
     custody: "إدارة العهد",
     inventory: "المستلزمات والمخزون",
+    annualAudit: "الجرد السنوي",
     audit: "الجرد الميداني",
     admin: "الإدارة والسجل",
+    settings: "الإعدادات والتكوين",
   },
   common: {
     scanLabel: "مسح ملصق",

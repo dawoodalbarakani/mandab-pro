@@ -21,6 +21,14 @@ import { useMandab } from "./MandabContext";
 import { ALL_PERMISSIONS, getRoleDefinition, ROLES } from "@/lib/rbac";
 import { LocationType, UserRole, Warehouse } from "@/lib/types";
 import { downloadCsv, formatDateTime, formatNumber, localize } from "@/lib/utils";
+import {
+  FluentPageHeader,
+  FluentPivot,
+  ViewLayoutToggle,
+  fluentBtnPrimary,
+  fluentBtnSecondary,
+  fluentBtnSubtleAccent,
+} from "./ui/CrudPageLayout";
 
 type AdminTab = "locations" | "departments" | "warehouses" | "users" | "audit_log" | "roles";
 
@@ -51,6 +59,9 @@ export default function AdminView() {
     toggleUserActive,
     downloadBackup,
     resetDemoData,
+    setActiveNav,
+    viewLayout,
+    setViewLayout,
   } = useMandab();
   const [tab, setTab] = useState<AdminTab>("locations");
   const [logQuery, setLogQuery] = useState("");
@@ -381,67 +392,65 @@ export default function AdminView() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{t.admin.title}</h1>
-          <p className="text-sm text-slate-500 mt-1">{t.admin.subtitle}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {can("admin:manage") && (
-            <>
-              <button
-                type="button"
-                onClick={downloadBackup}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100 rounded-lg whitespace-nowrap cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5" />
-                {lang === "ar" ? "تنزيل نسخة احتياطية" : "Download Backup"}
-              </button>
-              <button
-                type="button"
-                onClick={resetDemoData}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg whitespace-nowrap cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                {t.admin.resetData}
-              </button>
-            </>
-          )}
-        </div>
-      </div>
+      <FluentPageHeader
+        title={t.admin.title}
+        subtitle={t.admin.subtitle}
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={() => setActiveNav("settings")}
+              className={fluentBtnSecondary}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              {lang === "ar" ? "الإعدادات والتكوين" : "Settings & Config"}
+            </button>
+            {can("admin:manage") && (
+              <>
+                <button
+                  type="button"
+                  onClick={downloadBackup}
+                  className={fluentBtnSubtleAccent}
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  {lang === "ar" ? "تنزيل نسخة احتياطية" : "Download Backup"}
+                </button>
+                <button
+                  type="button"
+                  onClick={resetDemoData}
+                  className={fluentBtnSecondary}
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  {t.admin.resetData}
+                </button>
+              </>
+            )}
+          </>
+        }
+      />
 
-      {/* Tabs */}
-      <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg w-fit overflow-x-auto max-w-full">
-        {(
-          [
-            ["locations", lang === "ar" ? "هيكل المواقع" : "Locations Hierarchy"],
-            ["departments", t.admin.tabDepartments],
-            ["warehouses", t.admin.tabWarehouses],
-            ["users", lang === "ar" ? "حسابات المستخدمين" : "User Accounts"],
-            ["audit_log", t.admin.tabAuditLog],
-            ["roles", t.admin.tabRoles],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setTab(key)}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              tab === key ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      {/* Fluent 2 Pivot Tabs */}
+      <FluentPivot
+        ariaLabel={t.admin.title}
+        value={tab}
+        onChange={setTab}
+        items={[
+          { id: "locations", label: lang === "ar" ? "هيكل المواقع" : "Locations Hierarchy" },
+          { id: "departments", label: t.admin.tabDepartments },
+          { id: "warehouses", label: t.admin.tabWarehouses },
+          { id: "users", label: lang === "ar" ? "حسابات المستخدمين" : "User Accounts" },
+          { id: "audit_log", label: t.admin.tabAuditLog },
+          { id: "roles", label: t.admin.tabRoles },
+        ]}
+      />
 
       {/* Tab: Locations Hierarchy (Building → Floor → Department → Location) */}
       {tab === "locations" && (
         <div className="space-y-4">
-          <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="fluent-card p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1">
               <div className="relative flex-1 max-w-sm">
-                <Search className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" />
+                <Search className="w-4 h-4 text-[var(--muted)] absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" />
                 <input
                   type="text"
                   value={locQuery}
@@ -451,10 +460,10 @@ export default function AdminView() {
                       ? "ابحث في المباني أو الأدوار أو الأقسام أو الغرف..."
                       : "Filter buildings, floors, departments, rooms..."
                   }
-                  className="w-full ps-9 pe-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-teal-700"
+                  className="fluent-input w-full min-h-[40px] sm:min-h-[36px] ps-9 pe-3 text-sm"
                 />
               </div>
-              <p className="text-xs text-slate-500 font-mono tabular-nums whitespace-nowrap">
+              <p className="text-xs text-[var(--muted)] font-mono tabular-nums whitespace-nowrap">
                 {formatNumber(state.buildings.length, lang)}{" "}
                 {lang === "ar" ? "مبنى" : "Buildings"} ·{" "}
                 {formatNumber(state.floors.length, lang)}{" "}
@@ -469,7 +478,7 @@ export default function AdminView() {
               <button
                 type="button"
                 onClick={() => openRoomAssignmentModal()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100 rounded-lg cursor-pointer"
+                className={fluentBtnSubtleAccent}
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
                 {lang === "ar" ? "تعيين أصول ومستلزمات الغرف" : "Assign Assets & Stock"}
@@ -479,31 +488,31 @@ export default function AdminView() {
                   <button
                     type="button"
                     onClick={() => setBldOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg cursor-pointer"
+                    className={fluentBtnSecondary}
                   >
-                    <Plus className="w-3.5 h-3.5 text-teal-700" />
+                    <Plus className="w-3.5 h-3.5 text-[var(--primary)]" />
                     {lang === "ar" ? "مبنى" : "Building"}
                   </button>
                   <button
                     type="button"
                     onClick={() => openAddFloorModal()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg cursor-pointer"
+                    className={fluentBtnSecondary}
                   >
-                    <Plus className="w-3.5 h-3.5 text-teal-700" />
+                    <Plus className="w-3.5 h-3.5 text-[var(--primary)]" />
                     {lang === "ar" ? "دور" : "Floor"}
                   </button>
                   <button
                     type="button"
                     onClick={() => openAddDeptModal()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg cursor-pointer"
+                    className={fluentBtnSecondary}
                   >
-                    <Plus className="w-3.5 h-3.5 text-teal-700" />
+                    <Plus className="w-3.5 h-3.5 text-[var(--primary)]" />
                     {lang === "ar" ? "قسم" : "Department"}
                   </button>
                   <button
                     type="button"
                     onClick={() => openAddLocationModal()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-lg cursor-pointer"
+                    className={fluentBtnPrimary}
                   >
                     <Plus className="w-3.5 h-3.5" />
                     {lang === "ar" ? "موقع" : "Location"}
@@ -548,9 +557,9 @@ export default function AdminView() {
                 return (
                   <div
                     key={bld.id}
-                    className="bg-white border border-slate-200 rounded-xl overflow-hidden"
+                    className="fluent-card overflow-hidden"
                   >
-                    <div className="px-5 py-3.5 bg-slate-50/70 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                    <div className="px-5 py-3.5 bg-[var(--surface-muted)] border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
                       <button
                         type="button"
                         onClick={() => toggleBuildingExpand(bld.id)}
@@ -847,19 +856,60 @@ export default function AdminView() {
                 className="w-full ps-9 pe-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-teal-700"
               />
             </div>
-            {can("export:csv") && (
-              <button
-                type="button"
-                onClick={handleExportLogs}
-                className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Download className="w-4 h-4 text-slate-500" />
-                {t.common.exportCsv}
-              </button>
-            )}
+            <div className="flex items-center gap-2 shrink-0">
+              <ViewLayoutToggle value={viewLayout} onChange={setViewLayout} lang={lang} />
+              {can("export:csv") && (
+                <button
+                  type="button"
+                  onClick={handleExportLogs}
+                  className="inline-flex items-center gap-2 h-9 sm:h-9 px-3.5 text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Download className="w-4 h-4 text-slate-500" />
+                  {t.common.exportCsv}
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+            {viewLayout === "grid" ? (
+              filteredLogs.length === 0 ? (
+                <div className="px-5 py-10 text-center text-sm text-slate-500">
+                  {t.common.noResults}
+                </div>
+              ) : (
+                <div className="p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                  {filteredLogs.map((entry) => (
+                    <article key={entry.id} className="fluent-card p-3.5 space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="font-mono text-xs font-semibold text-teal-800 block truncate">
+                            {entry.action}
+                          </span>
+                          <p className="text-[11px] font-mono text-slate-500 tabular-nums mt-0.5">
+                            {formatDateTime(entry.timestamp, lang)}
+                          </p>
+                        </div>
+                        <span className="font-mono text-[11px] text-slate-600 shrink-0">
+                          {entry.entityId}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-700 leading-relaxed line-clamp-2 pt-2 border-t border-slate-100">
+                        {localize(entry.summary, lang)}
+                      </p>
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 pt-1">
+                        <span className="font-medium text-slate-800 truncate">
+                          {localize(entry.actorName, lang)}
+                        </span>
+                        <span className="shrink-0">
+                          {localize(getRoleDefinition(entry.actorRole).label, lang)}
+                        </span>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )
+            ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-start border-collapse">
                 <thead>
@@ -900,6 +950,7 @@ export default function AdminView() {
                 </tbody>
               </table>
             </div>
+            )}
           </div>
         </div>
       )}
@@ -907,24 +958,66 @@ export default function AdminView() {
       {/* Tab: User Accounts */}
       {tab === "users" && (
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-4">
+          <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-sm font-semibold text-slate-900">
               {lang === "ar" ? "حسابات المستخدمين (SQLite)" : "User Accounts (SQLite)"}
             </h2>
-            {can("admin:manage") && (
-              <button
-                type="button"
-                onClick={() => {
-                  setUError(null);
-                  setUserOpen(true);
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-lg cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                {lang === "ar" ? "إضافة مستخدم" : "Add User"}
-              </button>
-            )}
+            <div className="flex items-center gap-2">
+              <ViewLayoutToggle value={viewLayout} onChange={setViewLayout} lang={lang} />
+              {can("admin:manage") && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUError(null);
+                    setUserOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-[32px] px-3 text-xs font-medium text-white bg-[var(--primary)] hover:bg-[var(--primary-hover)] rounded cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  {lang === "ar" ? "إضافة مستخدم" : "Add User"}
+                </button>
+              )}
+            </div>
           </div>
+          {viewLayout === "grid" ? (
+            <div className="p-3.5 sm:p-4 bg-[var(--background)]/40">
+              {state.users.length === 0 ? (
+                <p className="py-8 text-center text-xs text-slate-500">
+                  {lang === "ar"
+                    ? "لا توجد حسابات بعد. أنشئ أول حساب لتفعيل تسجيل الدخول بكلمة المرور."
+                    : "No user accounts yet. Add an account to enable username/password sign-in."}
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {state.users.map((u) => (
+                    <article key={u.id} className="fluent-card p-3.5 flex flex-col justify-between gap-2.5">
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-xs font-semibold text-[var(--primary)]">@{u.username}</span>
+                          <span className={`text-[11px] font-semibold ${u.active ? "text-emerald-700" : "text-red-700"}`}>
+                            {u.active ? (lang === "ar" ? "نشط" : "Active") : lang === "ar" ? "معطل" : "Disabled"}
+                          </span>
+                        </div>
+                        <h3 className="text-sm font-semibold text-[var(--foreground)]">{localize(u.displayName, lang)}</h3>
+                        <p className="text-xs text-[var(--muted)]">{localize(getRoleDefinition(u.role).label, lang)}</p>
+                      </div>
+                      {can("admin:manage") && (
+                        <div className="pt-2 border-t border-[var(--border)] flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => toggleUserActive(u.id)}
+                            className="min-h-[36px] px-3 text-xs font-medium text-[var(--foreground)] bg-[var(--surface)] border border-[var(--border)] hover:bg-[var(--surface-subtle)] rounded cursor-pointer"
+                          >
+                            {u.active ? (lang === "ar" ? "تعطيل" : "Disable") : lang === "ar" ? "تفعيل" : "Enable"}
+                          </button>
+                        </div>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-start border-collapse">
               <thead>
@@ -991,25 +1084,52 @@ export default function AdminView() {
               </tbody>
             </table>
           </div>
+          )}
         </div>
       )}
 
       {/* Tab: Departments */}
       {tab === "departments" && (
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+          <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-slate-900">{t.admin.tabDepartments}</h2>
-            {can("admin:manage") && (
-              <button
-                type="button"
-                onClick={() => openAddDeptModal()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-lg cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                {t.admin.addDepartment}
-              </button>
-            )}
+            <div className="flex items-center gap-2">
+              <ViewLayoutToggle value={viewLayout} onChange={setViewLayout} lang={lang} />
+              {can("admin:manage") && (
+                <button
+                  type="button"
+                  onClick={() => openAddDeptModal()}
+                  className="inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-[32px] px-3 text-xs font-medium text-white bg-[var(--primary)] hover:bg-[var(--primary-hover)] rounded cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  {t.admin.addDepartment}
+                </button>
+              )}
+            </div>
           </div>
+          {viewLayout === "grid" ? (
+            <div className="p-3.5 sm:p-4 bg-[var(--background)]/40 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {state.departments.map((d) => {
+                const assetCount = state.assets.filter(
+                  (a) => a.departmentId === d.id && a.status !== "deactivated"
+                ).length;
+                return (
+                  <article key={d.id} className="fluent-card p-3.5 space-y-2">
+                    <div className="flex items-center justify-between text-[11px] font-mono">
+                      <span className="font-semibold text-[var(--primary)]">{d.code}</span>
+                      <span className="text-[var(--muted)]">{localize(d.building, lang)} · F{d.floor}</span>
+                    </div>
+                    <h3 className="text-sm font-semibold text-[var(--foreground)]">{localize(d.name, lang)}</h3>
+                    <p className="text-xs text-[var(--muted)]">{localize(d.headName, lang)}</p>
+                    <div className="pt-2 border-t border-[var(--border)] flex items-center justify-between text-[11px] font-mono tabular-nums">
+                      <span className="text-[var(--muted)]">{t.admin.roomCount}: <strong className="text-[var(--foreground)]">{formatNumber(d.roomCount, lang)}</strong></span>
+                      <span className="text-[var(--muted)]">{t.nav.assets}: <strong className="text-[var(--primary)]">{formatNumber(assetCount, lang)}</strong></span>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-start border-collapse">
               <thead>
@@ -1050,25 +1170,54 @@ export default function AdminView() {
               </tbody>
             </table>
           </div>
+          )}
         </div>
       )}
 
       {/* Tab: Warehouses */}
       {tab === "warehouses" && (
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+          <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-slate-900">{t.admin.tabWarehouses}</h2>
-            {can("admin:manage") && (
-              <button
-                type="button"
-                onClick={() => setWhOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-lg cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                {t.admin.addWarehouse}
-              </button>
-            )}
+            <div className="flex items-center gap-2">
+              <ViewLayoutToggle value={viewLayout} onChange={setViewLayout} lang={lang} />
+              {can("admin:manage") && (
+                <button
+                  type="button"
+                  onClick={() => setWhOpen(true)}
+                  className="inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-[32px] px-3 text-xs font-medium text-white bg-[var(--primary)] hover:bg-[var(--primary-hover)] rounded cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  {t.admin.addWarehouse}
+                </button>
+              )}
+            </div>
           </div>
+          {viewLayout === "grid" ? (
+            <div className="p-3.5 sm:p-4 bg-[var(--background)]/40 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {state.warehouses.map((w) => {
+                const skuCount = state.supplies.filter((s) => (s.stockByWarehouse[w.id] ?? 0) > 0).length;
+                const totalUnits = state.supplies.reduce(
+                  (sum, s) => sum + (s.stockByWarehouse[w.id] ?? 0),
+                  0
+                );
+                return (
+                  <article key={w.id} className="fluent-card p-3.5 space-y-2">
+                    <div className="flex items-center justify-between text-[11px] font-mono">
+                      <span className="font-semibold text-[var(--primary)]">{w.code}</span>
+                      <span className="text-[var(--muted)]">{localize(w.building, lang)}</span>
+                    </div>
+                    <h3 className="text-sm font-semibold text-[var(--foreground)]">{localize(w.name, lang)}</h3>
+                    <p className="text-xs text-[var(--muted)]">{localize(w.managerName, lang)}</p>
+                    <div className="pt-2 border-t border-[var(--border)] flex items-center justify-between text-[11px] font-mono tabular-nums">
+                      <span className="text-[var(--muted)]">SKUs: <strong className="text-[var(--foreground)]">{formatNumber(skuCount, lang)}</strong></span>
+                      <span className="text-[var(--muted)]">{t.inventory.totalOnHand}: <strong className="text-[var(--primary)]">{formatNumber(totalUnits, lang)}</strong></span>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-start border-collapse">
               <thead>
@@ -1111,15 +1260,47 @@ export default function AdminView() {
               </tbody>
             </table>
           </div>
+          )}
         </div>
       )}
 
       {/* Tab: Roles & Permissions Matrix */}
       {tab === "roles" && (
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-slate-200">
+          <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3">
             <h2 className="text-sm font-semibold text-slate-900">{t.admin.permissionMatrix}</h2>
+            <ViewLayoutToggle value={viewLayout} onChange={setViewLayout} lang={lang} />
           </div>
+          {viewLayout === "grid" ? (
+            <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {ROLES.map((r) => {
+                const granted = ALL_PERMISSIONS.filter((p) => r.permissions.includes(p.id));
+                return (
+                  <article key={r.id} className="fluent-card p-4 space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <h3 className="text-sm font-semibold text-slate-900 truncate">
+                          {localize(r.label, lang)}
+                        </h3>
+                        <p className="text-[11px] font-mono text-slate-500 mt-0.5">{r.id}</p>
+                      </div>
+                      <span className="font-mono text-xs font-semibold tabular-nums text-teal-800 shrink-0">
+                        {formatNumber(granted.length, lang)}/{formatNumber(ALL_PERMISSIONS.length, lang)}
+                      </span>
+                    </div>
+                    <ul className="space-y-1.5 pt-2 border-t border-slate-100 text-xs text-slate-700">
+                      {granted.map((perm) => (
+                        <li key={`${r.id}-${perm.id}`} className="flex items-center gap-2">
+                          <Check className="w-3.5 h-3.5 text-teal-700 shrink-0" />
+                          <span className="truncate">{localize(perm.label, lang)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-start border-collapse">
               <thead>
@@ -1157,18 +1338,19 @@ export default function AdminView() {
               </tbody>
             </table>
           </div>
+          )}
         </div>
       )}
 
       {/* Add Building Modal */}
       {bldOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4" role="dialog" aria-modal="true">
-          <form onSubmit={handleAddBuilding} className="bg-white border border-slate-200 rounded-xl w-full max-w-md shadow-xl overflow-hidden">
+        <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true">
+          <form onSubmit={handleAddBuilding} className="bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl w-full max-w-md max-h-[92vh] overflow-y-auto shadow-[var(--shadow-16)] pb-safe">
             <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
               <h2 className="text-base font-semibold text-slate-900">
                 {lang === "ar" ? "إضافة مبنى" : "Add Building"}
               </h2>
-              <button type="button" onClick={() => setBldOpen(false)} className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer">
+              <button type="button" onClick={() => setBldOpen(false)} className="inline-flex items-center justify-center h-9 w-9 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer shrink-0">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -1202,13 +1384,13 @@ export default function AdminView() {
 
       {/* Add Floor Modal */}
       {flrOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4" role="dialog" aria-modal="true">
-          <form onSubmit={handleAddFloor} className="bg-white border border-slate-200 rounded-xl w-full max-w-md shadow-xl overflow-hidden">
+        <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true">
+          <form onSubmit={handleAddFloor} className="bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl w-full max-w-md max-h-[92vh] overflow-y-auto shadow-[var(--shadow-16)] pb-safe">
             <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
               <h2 className="text-base font-semibold text-slate-900">
                 {lang === "ar" ? "إضافة دور" : "Add Floor"}
               </h2>
-              <button type="button" onClick={() => setFlrOpen(false)} className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer">
+              <button type="button" onClick={() => setFlrOpen(false)} className="inline-flex items-center justify-center h-9 w-9 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer shrink-0">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -1258,13 +1440,13 @@ export default function AdminView() {
 
       {/* Add Location Modal */}
       {locOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4" role="dialog" aria-modal="true">
-          <form onSubmit={handleAddLocation} className="bg-white border border-slate-200 rounded-xl w-full max-w-md shadow-xl overflow-hidden">
+        <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true">
+          <form onSubmit={handleAddLocation} className="bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl w-full max-w-md max-h-[92vh] overflow-y-auto shadow-[var(--shadow-16)] pb-safe">
             <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
               <h2 className="text-base font-semibold text-slate-900">
                 {lang === "ar" ? "إضافة موقع / غرفة" : "Add Facility Location"}
               </h2>
-              <button type="button" onClick={() => setLocOpen(false)} className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer">
+              <button type="button" onClick={() => setLocOpen(false)} className="inline-flex items-center justify-center h-9 w-9 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer shrink-0">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -1373,11 +1555,11 @@ export default function AdminView() {
 
       {/* Add Department Modal */}
       {deptOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4" role="dialog" aria-modal="true">
-          <form onSubmit={handleAddDept} className="bg-white border border-slate-200 rounded-xl w-full max-w-md shadow-xl overflow-hidden">
+        <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true">
+          <form onSubmit={handleAddDept} className="bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl w-full max-w-md max-h-[92vh] overflow-y-auto shadow-[var(--shadow-16)] pb-safe">
             <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
               <h2 className="text-base font-semibold text-slate-900">{t.admin.addDepartment}</h2>
-              <button type="button" onClick={() => setDeptOpen(false)} className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer">
+              <button type="button" onClick={() => setDeptOpen(false)} className="inline-flex items-center justify-center h-9 w-9 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer shrink-0">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -1476,11 +1658,11 @@ export default function AdminView() {
 
       {/* Add Warehouse Modal */}
       {whOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4" role="dialog" aria-modal="true">
-          <form onSubmit={handleAddWh} className="bg-white border border-slate-200 rounded-xl w-full max-w-md shadow-xl overflow-hidden">
+        <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true">
+          <form onSubmit={handleAddWh} className="bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl w-full max-w-md max-h-[92vh] overflow-y-auto shadow-[var(--shadow-16)] pb-safe">
             <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
               <h2 className="text-base font-semibold text-slate-900">{t.admin.addWarehouse}</h2>
-              <button type="button" onClick={() => setWhOpen(false)} className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer">
+              <button type="button" onClick={() => setWhOpen(false)} className="inline-flex items-center justify-center h-9 w-9 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer shrink-0">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -1524,7 +1706,7 @@ export default function AdminView() {
       )}
       {/* Add User Modal */}
       {userOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+        <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true">
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -1555,13 +1737,13 @@ export default function AdminView() {
                 setUError(res.error);
               }
             }}
-            className="bg-white border border-slate-200 rounded-xl w-full max-w-md shadow-xl overflow-hidden"
+            className="bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl w-full max-w-md max-h-[92vh] overflow-y-auto shadow-[var(--shadow-16)] pb-safe"
           >
             <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
               <h2 className="text-base font-semibold text-slate-900">
                 {lang === "ar" ? "إضافة مستخدم جديد" : "Create User Account"}
               </h2>
-              <button type="button" onClick={() => setUserOpen(false)} className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer">
+              <button type="button" onClick={() => setUserOpen(false)} className="inline-flex items-center justify-center h-9 w-9 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer shrink-0">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -1827,12 +2009,12 @@ function RoomAssignmentModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={lang === "ar" ? "تخصيص أصول ومستلزمات الغرف" : "Room Asset & Inventory Assignment"}
     >
-      <div className="bg-white border border-slate-200 rounded-xl w-full max-w-3xl max-h-[92vh] flex flex-col shadow-xl overflow-hidden">
+      <div className="bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl w-full max-w-3xl max-h-[92vh] flex flex-col shadow-[var(--shadow-16)] overflow-hidden pb-safe">
         {/* Header */}
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
           <div className="min-w-0">
@@ -1850,7 +2032,7 @@ function RoomAssignmentModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer shrink-0"
+            className="inline-flex items-center justify-center h-9 w-9 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>

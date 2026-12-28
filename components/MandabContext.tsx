@@ -5,6 +5,7 @@ import { getDict, Dictionary } from "@/lib/i18n";
 import { getRoleDefinition, hasPermission } from "@/lib/rbac";
 import { createSeedState } from "@/lib/seed";
 import {
+  AnnualCampaignStatus,
   Asset,
   AssetCondition,
   AuditItemFinding,
@@ -25,6 +26,7 @@ import {
   RequisitionPriority,
   StockMovementType,
   SupplyItem,
+  SystemSettings,
   UserAccount,
   UserRole,
   Warehouse,
@@ -33,6 +35,66 @@ import { generateId } from "@/lib/utils";
 
 const PREFS_KEY = "mandab_pro_prefs_v1";
 export const SSR_SEED_ANCHOR_ISO = "2026-04-01T12:00:00.000Z";
+
+export type ThemeMode = "light" | "dark";
+export type TableDensity = "compact" | "comfortable" | "spacious";
+export type EnterpriseTabId =
+  | "organization"
+  | "branches"
+  | "currencies"
+  | "regional"
+  | "classification"
+  | "people"
+  | "books";
+
+export type DrawerKind =
+  | "asset"
+  | "supply"
+  | "custody"
+  | "requisition"
+  | "purchase_order"
+  | "audit_session"
+  | "branch"
+  | "person"
+  | "company"
+  | "journal_entry";
+
+export interface DrawerTarget {
+  kind: DrawerKind;
+  id: string;
+}
+
+export type CrudEntity =
+  | "asset"
+  | "supply"
+  | "audit_session"
+  | "custody"
+  | "organization"
+  | "branch"
+  | "cost_center"
+  | "exchange_rate"
+  | "category"
+  | "person"
+  | "company"
+  | "journal_entry";
+
+export type CrudMode = "create" | "view" | "edit" | "delete" | "print" | "disable";
+export type ViewLayoutMode = "grid" | "list";
+
+export interface CrudPageRoute {
+  entity: CrudEntity;
+  mode: CrudMode;
+  id?: string;
+}
+
+export interface SavedTableView {
+  id: string;
+  tableKey: string;
+  name: string;
+  filters: Record<string, string | boolean>;
+  density: TableDensity;
+  createdAt: string;
+}
 
 export interface ToastMessage {
   id: string;
@@ -67,6 +129,16 @@ export interface BulkAssetRow {
   notes?: string;
 }
 
+export interface AnnualScanTarget {
+  campaignId: string;
+  buildingId?: string;
+  floorId?: string;
+  departmentId?: string;
+  locationId?: string;
+  warehouseId?: string;
+  scopeLabel: LocalizedText;
+}
+
 interface MandabContextValue {
   state: MandabState;
   hydrated: boolean;
@@ -89,6 +161,39 @@ interface MandabContextValue {
   ) => void;
   scannerOpen: boolean;
   setScannerOpen: (open: boolean) => void;
+  scanTargetSessionId: string | null;
+  setScanTargetSessionId: (id: string | null) => void;
+  scanTargetAnnual: AnnualScanTarget | null;
+  setScanTargetAnnual: (target: AnnualScanTarget | null) => void;
+  theme: ThemeMode;
+  setTheme: (theme: ThemeMode) => void;
+  toggleTheme: () => void;
+  tableDensity: TableDensity;
+  setTableDensity: (density: TableDensity) => void;
+  viewLayout: ViewLayoutMode;
+  setViewLayout: (layout: ViewLayoutMode) => void;
+  savedViews: SavedTableView[];
+  saveTableView: (input: {
+    tableKey: string;
+    name: string;
+    filters: Record<string, string | boolean>;
+    density: TableDensity;
+  }) => void;
+  deleteTableView: (id: string) => void;
+  commandPaletteOpen: boolean;
+  setCommandPaletteOpen: (open: boolean) => void;
+  shortcutsOpen: boolean;
+  setShortcutsOpen: (open: boolean) => void;
+  focusedEnterpriseTab: EnterpriseTabId | null;
+  setFocusedEnterpriseTab: (tab: EnterpriseTabId | null) => void;
+  glComposerOpen: boolean;
+  setGlComposerOpen: (open: boolean) => void;
+  drawerTarget: DrawerTarget | null;
+  openDrawer: (kind: DrawerKind, id: string) => void;
+  closeDrawer: () => void;
+  crudPage: CrudPageRoute | null;
+  openCrudPage: (entity: CrudEntity, mode: CrudMode, id?: string) => void;
+  closeCrudPage: () => void;
   toasts: ToastMessage[];
   dismissToast: (id: string) => void;
   notify: (text: string, tone?: ToastMessage["tone"]) => void;
@@ -248,6 +353,13 @@ interface MandabContextValue {
     scopeType: "department" | "warehouse";
     scopeId: string;
   }) => Promise<ActionResult>;
+  updateAuditSession: (input: {
+    sessionId: string;
+    title: LocalizedText;
+    scopeType?: "department" | "warehouse";
+    scopeId?: string;
+  }) => Promise<ActionResult>;
+  deleteAuditSession: (sessionId: string) => Promise<ActionResult>;
   recordAuditItem: (input: {
     sessionId: string;
     code: string;
@@ -262,6 +374,32 @@ interface MandabContextValue {
     sessionId: string,
     decision: "approved" | "rejected",
     note: string
+  ) => Promise<ActionResult>;
+  createAnnualCampaign: (input: {
+    fiscalYear: number;
+    title?: LocalizedText;
+    includeAssets?: boolean;
+    includeSupplies?: boolean;
+    notes?: string;
+  }) => Promise<ActionResult>;
+  recordAnnualItem: (input: {
+    campaignId: string;
+    code: string;
+    finding: AuditItemFinding;
+    buildingId?: string;
+    floorId?: string;
+    departmentId?: string;
+    locationId?: string;
+    warehouseId?: string;
+    actualLocationEn?: string;
+    actualLocationAr?: string;
+    countedQty?: number;
+    notes?: string;
+  }) => Promise<ActionResult>;
+  removeAnnualItem: (campaignId: string, entryId: string) => Promise<ActionResult>;
+  updateAnnualCampaignStatus: (
+    campaignId: string,
+    status: AnnualCampaignStatus
   ) => Promise<ActionResult>;
   addBuilding: (bld: Omit<Building, "id">) => Promise<ActionResult>;
   addFloor: (flr: Omit<Floor, "id">) => Promise<ActionResult>;
@@ -332,7 +470,128 @@ interface MandabContextValue {
       assetId?: string;
     }[];
   }) => Promise<ActionResult>;
+  deleteAsset: (id: string) => Promise<ActionResult>;
+  updateSupplyItem: (input: {
+    id: string;
+    name: LocalizedText;
+    category: SupplyItem["category"];
+    unit: LocalizedText;
+    minStock: number;
+    batchNumber: string;
+    expiryDate?: string;
+    unitCost: number;
+  }) => Promise<ActionResult>;
+  deleteSupplyItem: (id: string) => Promise<ActionResult>;
+  updateOrganization: (input: {
+    legalName: LocalizedText;
+    registrationRef: string;
+    taxNumber: string;
+    fiscalYearStart: string;
+    timezone: string;
+    city: LocalizedText;
+    status: "active" | "suspended";
+  }) => Promise<ActionResult>;
+  updateBranch: (input: {
+    id: string;
+    branchCode: string;
+    name: LocalizedText;
+    address: LocalizedText;
+    countryCode: string;
+    cityId?: string;
+    isHeadquarters: boolean;
+    status: "active" | "inactive";
+  }) => Promise<ActionResult>;
+  deleteBranch: (id: string) => Promise<ActionResult>;
+  createCostCenter: (input: {
+    branchId: string;
+    code: string;
+    name: LocalizedText;
+    managerName: string;
+  }) => Promise<ActionResult>;
+  updateCostCenter: (input: {
+    id: string;
+    branchId: string;
+    code: string;
+    name: LocalizedText;
+    managerName: string;
+  }) => Promise<ActionResult>;
+  deleteCostCenter: (id: string) => Promise<ActionResult>;
+  updateExchangeRate: (input: {
+    id: string;
+    fromCurrency: string;
+    toCurrency: string;
+    rate: number;
+    rateDate: string;
+    source: string;
+    approvalStatus: "approved" | "pending" | "rejected";
+  }) => Promise<ActionResult>;
+  deleteExchangeRate: (id: string) => Promise<ActionResult>;
+  createCategory: (input: {
+    code: string;
+    name: LocalizedText;
+    parentId?: string | null;
+    usefulLifeYears: number;
+    depreciationMethod: "straight_line" | "declining_balance";
+  }) => Promise<ActionResult>;
+  updateCategory: (input: {
+    id: string;
+    code: string;
+    name: LocalizedText;
+    usefulLifeYears: number;
+    depreciationMethod: "straight_line" | "declining_balance";
+  }) => Promise<ActionResult>;
+  deleteCategory: (id: string) => Promise<ActionResult>;
+  updatePerson: (input: {
+    id: string;
+    employeeCode: string;
+    name: LocalizedText;
+    title: LocalizedText;
+    email: string;
+    phone: string;
+    branchId: string;
+    departmentId: string;
+    status: "active" | "inactive";
+  }) => Promise<ActionResult>;
+  deletePerson: (id: string) => Promise<ActionResult>;
+  updateCompany: (input: {
+    id: string;
+    code: string;
+    name: LocalizedText;
+    taxReference: string;
+    contactPerson: string;
+    phone: string;
+    email: string;
+    city: LocalizedText;
+    countryCode: string;
+    status: "active" | "inactive";
+  }) => Promise<ActionResult>;
+  deleteCompany: (id: string) => Promise<ActionResult>;
+  reverseJournalEntry: (id: string) => Promise<ActionResult>;
   lookupByCode: (rawCode: string) => { type: "asset" | "supply"; id: string } | null;
+  updateSystemSettings: (input: Omit<SystemSettings, "id" | "updatedAt">) => Promise<ActionResult>;
+  scanPingAsset: (assetId: string, locationEn?: string, locationAr?: string) => Promise<ActionResult>;
+  linkTagToAsset: (assetId: string, newTag: string) => Promise<ActionResult>;
+  quickOnboardAsset: (input: {
+    tag: string;
+    nameEn: string;
+    nameAr?: string;
+    category?: string;
+    departmentId: string;
+    room?: string;
+    serialNumber?: string;
+    condition?: string;
+  }) => Promise<ActionResult>;
+  reportAssetIssue: (input: {
+    assetId: string;
+    titleEn: string;
+    titleAr?: string;
+    notes?: string;
+    type?: MaintenanceType;
+  }) => Promise<ActionResult>;
+  labelStudioOpen: boolean;
+  setLabelStudioOpen: (open: boolean) => void;
+  labelStudioAssetId: string | null;
+  setLabelStudioAssetId: (id: string | null) => void;
   downloadBackup: () => Promise<void>;
   resetDemoData: () => Promise<void>;
 }
@@ -359,6 +618,20 @@ export function MandabProvider({ children }: { children: React.ReactNode }) {
     "catalogue" | "lots" | "requisitions" | "purchase_orders" | "ledger" | null
   >(null);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [scanTargetSessionId, setScanTargetSessionId] = useState<string | null>(null);
+  const [scanTargetAnnual, setScanTargetAnnual] = useState<AnnualScanTarget | null>(null);
+  const [theme, setThemeState] = useState<ThemeMode>("light");
+  const [tableDensity, setTableDensityState] = useState<TableDensity>("comfortable");
+  const [viewLayout, setViewLayout] = useState<ViewLayoutMode>("list");
+  const [savedViews, setSavedViews] = useState<SavedTableView[]>([]);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [labelStudioOpen, setLabelStudioOpen] = useState(false);
+  const [labelStudioAssetId, setLabelStudioAssetId] = useState<string | null>(null);
+  const [focusedEnterpriseTab, setFocusedEnterpriseTab] = useState<EnterpriseTabId | null>(null);
+  const [glComposerOpen, setGlComposerOpen] = useState(false);
+  const [drawerTarget, setDrawerTarget] = useState<DrawerTarget | null>(null);
+  const [crudPage, setCrudPage] = useState<CrudPageRoute | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const role: UserRole = currentUser ? currentUser.role : demoRole;
@@ -368,9 +641,38 @@ export function MandabProvider({ children }: { children: React.ReactNode }) {
     try {
       const savedPrefs = window.localStorage.getItem(PREFS_KEY);
       if (savedPrefs) {
-        const prefs = JSON.parse(savedPrefs) as { lang?: Language; role?: UserRole };
+        const prefs = JSON.parse(savedPrefs) as {
+          lang?: Language;
+          role?: UserRole;
+          theme?: ThemeMode;
+          tableDensity?: TableDensity;
+          viewLayout?: ViewLayoutMode;
+          savedViews?: SavedTableView[];
+        };
         if (prefs.lang === "ar" || prefs.lang === "en") setLangState(prefs.lang);
         if (prefs.role) setDemoRoleState(prefs.role);
+        if (prefs.theme === "dark" || prefs.theme === "light") setThemeState(prefs.theme);
+        if (
+          prefs.tableDensity === "compact" ||
+          prefs.tableDensity === "comfortable" ||
+          prefs.tableDensity === "spacious"
+        ) {
+          setTableDensityState(prefs.tableDensity);
+        }
+        if (prefs.viewLayout === "grid" || prefs.viewLayout === "list") {
+          setViewLayout(prefs.viewLayout);
+        } else if (window.innerWidth < 768) {
+          setViewLayout("grid");
+        }
+        if (Array.isArray(prefs.savedViews)) {
+          setSavedViews(
+            prefs.savedViews.filter(
+              (v) => v && typeof v.id === "string" && typeof v.tableKey === "string" && typeof v.name === "string"
+            )
+          );
+        }
+      } else if (window.innerWidth < 768) {
+        setViewLayout("grid");
       }
     } catch {
       // Ignore preference storage errors
@@ -415,13 +717,21 @@ export function MandabProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
     document.documentElement.lang = lang;
+    if (theme === "dark") {
+      document.documentElement.classList.add("dark");
+    } else {
+      document.documentElement.classList.remove("dark");
+    }
     if (!hydrated) return;
     try {
-      window.localStorage.setItem(PREFS_KEY, JSON.stringify({ lang, role: demoRole }));
+      window.localStorage.setItem(
+        PREFS_KEY,
+        JSON.stringify({ lang, role: demoRole, theme, tableDensity, viewLayout, savedViews })
+      );
     } catch {
       // Ignore quota errors
     }
-  }, [lang, demoRole, hydrated]);
+  }, [lang, demoRole, theme, tableDensity, viewLayout, savedViews, hydrated]);
 
   const t = useMemo(() => getDict(lang), [lang]);
   const can = useCallback((permission: Permission) => hasPermission(role, permission), [role]);
@@ -440,6 +750,123 @@ export function MandabProvider({ children }: { children: React.ReactNode }) {
 
   const setLang = useCallback((next: Language) => {
     setLangState(next);
+  }, []);
+
+  const setTheme = useCallback((next: ThemeMode) => {
+    setThemeState(next);
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setThemeState((prev) => (prev === "dark" ? "light" : "dark"));
+  }, []);
+
+  const setTableDensity = useCallback((next: TableDensity) => {
+    setTableDensityState(next);
+  }, []);
+
+  const saveTableView: MandabContextValue["saveTableView"] = useCallback(
+    (input) => {
+      const trimmed = input.name.trim();
+      if (!trimmed) return;
+      const item: SavedTableView = {
+        id: generateId("view"),
+        tableKey: input.tableKey,
+        name: trimmed.slice(0, 48),
+        filters: input.filters,
+        density: input.density,
+        createdAt: new Date().toISOString(),
+      };
+      setSavedViews((prev) => [item, ...prev].slice(0, 40));
+      notify(lang === "ar" ? `تم حفظ العرض "${item.name}"` : `Saved view "${item.name}"`, "success");
+    },
+    [lang, notify]
+  );
+
+  const deleteTableView = useCallback(
+    (id: string) => {
+      setSavedViews((prev) => prev.filter((v) => v.id !== id));
+      notify(lang === "ar" ? "تم حذف العرض المحفوظ" : "Removed saved view", "info");
+    },
+    [lang, notify]
+  );
+
+  const openDrawer = useCallback((kind: DrawerKind, id: string) => {
+    setDrawerTarget({ kind, id });
+  }, []);
+
+  const closeDrawer = useCallback(() => {
+    setDrawerTarget(null);
+  }, []);
+
+  // Sync URL query params for multi-page CRUD navigation (?page=...&mode=...&id=...)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const validEntities = new Set<string>([
+      "asset",
+      "supply",
+      "organization",
+      "branch",
+      "cost_center",
+      "exchange_rate",
+      "category",
+      "person",
+      "company",
+      "journal_entry",
+    ]);
+    const validModes = new Set<string>(["create", "view", "edit", "delete", "print", "disable"]);
+    const syncFromUrl = () => {
+      const sp = new URLSearchParams(window.location.search);
+      const navParam = sp.get("nav") as NavSection | null;
+      if (
+        navParam &&
+        ["dashboard", "assets", "custody", "inventory", "audit", "admin", "enterprise"].includes(navParam)
+      ) {
+        setActiveNav(navParam);
+      }
+      const entity = sp.get("page");
+      const mode = sp.get("mode");
+      const id = sp.get("id") || undefined;
+      if (entity && mode && validEntities.has(entity) && validModes.has(mode)) {
+        setCrudPage({ entity: entity as CrudEntity, mode: mode as CrudMode, id });
+      } else {
+        setCrudPage(null);
+      }
+    };
+    syncFromUrl();
+    window.addEventListener("popstate", syncFromUrl);
+    return () => window.removeEventListener("popstate", syncFromUrl);
+  }, []);
+
+  const openCrudPage = useCallback((entity: CrudEntity, mode: CrudMode, id?: string) => {
+    setDrawerTarget(null);
+    setCrudPage({ entity, mode, id });
+    if (entity === "asset") setActiveNav("assets");
+    else if (entity === "supply") setActiveNav("inventory");
+    else setActiveNav("enterprise");
+
+    if (typeof window !== "undefined") {
+      const sp = new URLSearchParams(window.location.search);
+      sp.set("page", entity);
+      sp.set("mode", mode);
+      if (id) sp.set("id", id);
+      else sp.delete("id");
+      const nextUrl = `${window.location.pathname}?${sp.toString()}`;
+      window.history.pushState({ entity, mode, id }, "", nextUrl);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, []);
+
+  const closeCrudPage = useCallback(() => {
+    setCrudPage(null);
+    if (typeof window !== "undefined") {
+      const sp = new URLSearchParams(window.location.search);
+      sp.delete("page");
+      sp.delete("mode");
+      sp.delete("id");
+      const qs = sp.toString();
+      const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+      window.history.pushState({}, "", nextUrl);
+    }
   }, []);
 
   const setRole = useCallback(
@@ -989,6 +1416,27 @@ export function MandabProvider({ children }: { children: React.ReactNode }) {
     [lang, postAction]
   );
 
+  const updateAuditSession: MandabContextValue["updateAuditSession"] = useCallback(
+    (input) =>
+      postAction(
+        "audit.update",
+        input as unknown as Record<string, unknown>,
+        lang === "ar" ? "تم تحديث جلسة الجرد" : "Audit session updated"
+      ),
+    [lang, postAction]
+  );
+
+  const deleteAuditSession: MandabContextValue["deleteAuditSession"] = useCallback(
+    (sessionId) =>
+      postAction(
+        "audit.delete",
+        { sessionId },
+        lang === "ar" ? "تم حذف جلسة الجرد" : "Audit session deleted",
+        "info"
+      ),
+    [lang, postAction]
+  );
+
   const recordAuditItem: MandabContextValue["recordAuditItem"] = useCallback(
     (input) =>
       postAction(
@@ -1034,6 +1482,54 @@ export function MandabProvider({ children }: { children: React.ReactNode }) {
           ? "تمت إعادة فتح الجلسة"
           : "Audit session reopened",
         decision === "approved" ? "success" : "info"
+      ),
+    [lang, postAction]
+  );
+
+  const createAnnualCampaign: MandabContextValue["createAnnualCampaign"] = useCallback(
+    (input) =>
+      postAction(
+        "annual.create",
+        input as unknown as Record<string, unknown>,
+        lang === "ar" ? "تم فتح حملة الجرد السنوي" : "Annual inventory campaign created"
+      ),
+    [lang, postAction]
+  );
+
+  const recordAnnualItem: MandabContextValue["recordAnnualItem"] = useCallback(
+    (input) =>
+      postAction(
+        "annual.recordItem",
+        input as unknown as Record<string, unknown>,
+        lang === "ar" ? "تم تسجيل الجرد بنجاح" : "Annual count recorded"
+      ),
+    [lang, postAction]
+  );
+
+  const removeAnnualItem: MandabContextValue["removeAnnualItem"] = useCallback(
+    (campaignId, entryId) =>
+      postAction(
+        "annual.removeItem",
+        { campaignId, entryId },
+        lang === "ar" ? "تمت إزالة القيد" : "Count entry removed",
+        "info"
+      ),
+    [lang, postAction]
+  );
+
+  const updateAnnualCampaignStatus: MandabContextValue["updateAnnualCampaignStatus"] = useCallback(
+    (campaignId, status) =>
+      postAction(
+        "annual.updateStatus",
+        { campaignId, status },
+        status === "completed"
+          ? lang === "ar"
+            ? "تم اعتماد وإغلاق حملة الجرد السنوي"
+            : "Annual campaign completed"
+          : lang === "ar"
+          ? "تم تحديث حالة حملة الجرد السنوي"
+          : "Campaign status updated",
+        status === "completed" ? "success" : "info"
       ),
     [lang, postAction]
   );
@@ -1190,6 +1686,204 @@ export function MandabProvider({ children }: { children: React.ReactNode }) {
     [lang, postAction]
   );
 
+  const deleteAsset: MandabContextValue["deleteAsset"] = useCallback(
+    (id) =>
+      postAction(
+        "asset.delete",
+        { id },
+        lang === "ar" ? `تم حذف الأصل ${id}` : `Asset ${id} deleted`,
+        "info"
+      ),
+    [lang, postAction]
+  );
+
+  const updateSupplyItem: MandabContextValue["updateSupplyItem"] = useCallback(
+    (input) =>
+      postAction(
+        "supply.update",
+        input as unknown as Record<string, unknown>,
+        lang === "ar" ? "تم تحديث الصنف المخزني" : "Supply item updated"
+      ),
+    [lang, postAction]
+  );
+
+  const deleteSupplyItem: MandabContextValue["deleteSupplyItem"] = useCallback(
+    (id) =>
+      postAction(
+        "supply.delete",
+        { id },
+        lang === "ar" ? "تم حذف الصنف المخزني" : "Supply item deleted",
+        "info"
+      ),
+    [lang, postAction]
+  );
+
+  const updateOrganization: MandabContextValue["updateOrganization"] = useCallback(
+    (input) =>
+      postAction(
+        "enterprise.org_update",
+        input as unknown as Record<string, unknown>,
+        lang === "ar" ? "تم تحديث ملف المنشأة" : "Organization profile updated"
+      ),
+    [lang, postAction]
+  );
+
+  const updateBranch: MandabContextValue["updateBranch"] = useCallback(
+    (input) =>
+      postAction(
+        "enterprise.branch_update",
+        input as unknown as Record<string, unknown>,
+        lang === "ar" ? "تم تحديث بيانات الفرع" : "Branch updated"
+      ),
+    [lang, postAction]
+  );
+
+  const deleteBranch: MandabContextValue["deleteBranch"] = useCallback(
+    (id) =>
+      postAction(
+        "enterprise.branch_delete",
+        { id },
+        lang === "ar" ? "تم حذف الفرع" : "Branch deleted",
+        "info"
+      ),
+    [lang, postAction]
+  );
+
+  const createCostCenter: MandabContextValue["createCostCenter"] = useCallback(
+    (input) =>
+      postAction(
+        "enterprise.cost_center_create",
+        input as unknown as Record<string, unknown>,
+        lang === "ar" ? "تمت إضافة مركز التكلفة" : "Cost center created"
+      ),
+    [lang, postAction]
+  );
+
+  const updateCostCenter: MandabContextValue["updateCostCenter"] = useCallback(
+    (input) =>
+      postAction(
+        "enterprise.cost_center_update",
+        input as unknown as Record<string, unknown>,
+        lang === "ar" ? "تم تحديث مركز التكلفة" : "Cost center updated"
+      ),
+    [lang, postAction]
+  );
+
+  const deleteCostCenter: MandabContextValue["deleteCostCenter"] = useCallback(
+    (id) =>
+      postAction(
+        "enterprise.cost_center_delete",
+        { id },
+        lang === "ar" ? "تم حذف مركز التكلفة" : "Cost center deleted",
+        "info"
+      ),
+    [lang, postAction]
+  );
+
+  const updateExchangeRate: MandabContextValue["updateExchangeRate"] = useCallback(
+    (input) =>
+      postAction(
+        "enterprise.exchange_rate_update",
+        input as unknown as Record<string, unknown>,
+        lang === "ar" ? "تم تحديث سعر الصرف" : "Exchange rate updated"
+      ),
+    [lang, postAction]
+  );
+
+  const deleteExchangeRate: MandabContextValue["deleteExchangeRate"] = useCallback(
+    (id) =>
+      postAction(
+        "enterprise.exchange_rate_delete",
+        { id },
+        lang === "ar" ? "تم حذف سعر الصرف" : "Exchange rate deleted",
+        "info"
+      ),
+    [lang, postAction]
+  );
+
+  const createCategory: MandabContextValue["createCategory"] = useCallback(
+    (input) =>
+      postAction(
+        "enterprise.category_create",
+        input as unknown as Record<string, unknown>,
+        lang === "ar" ? "تمت إضافة تصنيف الأصول" : "Asset category created"
+      ),
+    [lang, postAction]
+  );
+
+  const updateCategory: MandabContextValue["updateCategory"] = useCallback(
+    (input) =>
+      postAction(
+        "enterprise.category_update",
+        input as unknown as Record<string, unknown>,
+        lang === "ar" ? "تم تحديث تصنيف الأصول" : "Asset category updated"
+      ),
+    [lang, postAction]
+  );
+
+  const deleteCategory: MandabContextValue["deleteCategory"] = useCallback(
+    (id) =>
+      postAction(
+        "enterprise.category_delete",
+        { id },
+        lang === "ar" ? "تم حذف تصنيف الأصول" : "Asset category deleted",
+        "info"
+      ),
+    [lang, postAction]
+  );
+
+  const updatePerson: MandabContextValue["updatePerson"] = useCallback(
+    (input) =>
+      postAction(
+        "enterprise.person_update",
+        input as unknown as Record<string, unknown>,
+        lang === "ar" ? "تم تحديث ملف الموظف" : "Personnel profile updated"
+      ),
+    [lang, postAction]
+  );
+
+  const deletePerson: MandabContextValue["deletePerson"] = useCallback(
+    (id) =>
+      postAction(
+        "enterprise.person_delete",
+        { id },
+        lang === "ar" ? "تم حذف ملف الموظف" : "Personnel profile deleted",
+        "info"
+      ),
+    [lang, postAction]
+  );
+
+  const updateCompany: MandabContextValue["updateCompany"] = useCallback(
+    (input) =>
+      postAction(
+        "enterprise.company_update",
+        input as unknown as Record<string, unknown>,
+        lang === "ar" ? "تم تحديث بيانات الشركة / المورد" : "Company/supplier updated"
+      ),
+    [lang, postAction]
+  );
+
+  const deleteCompany: MandabContextValue["deleteCompany"] = useCallback(
+    (id) =>
+      postAction(
+        "enterprise.company_delete",
+        { id },
+        lang === "ar" ? "تم حذف الشركة / المورد" : "Company/supplier deleted",
+        "info"
+      ),
+    [lang, postAction]
+  );
+
+  const reverseJournalEntry: MandabContextValue["reverseJournalEntry"] = useCallback(
+    (id) =>
+      postAction(
+        "enterprise.journal_entry_reverse",
+        { id },
+        lang === "ar" ? "تم إنشاء قيد عكسي متوازن بنجاح" : "Balanced reversal entry posted"
+      ),
+    [lang, postAction]
+  );
+
   const lookupByCode = useCallback(
     (rawCode: string): { type: "asset" | "supply"; id: string } | null => {
       const code = rawCode.trim().toUpperCase();
@@ -1238,6 +1932,63 @@ export function MandabProvider({ children }: { children: React.ReactNode }) {
     }
   }, [authToken, lang, notify, role]);
 
+  const updateSystemSettings: MandabContextValue["updateSystemSettings"] = useCallback(
+    (input) =>
+      postAction(
+        "settings.update",
+        input as unknown as Record<string, unknown>,
+        lang === "ar" ? "تم حفظ إعدادات وتكوينات النظام" : "System settings saved"
+      ),
+    [lang, postAction]
+  );
+
+  const scanPingAsset: MandabContextValue["scanPingAsset"] = useCallback(
+    (assetId, locationEn, locationAr) =>
+      postAction(
+        "asset.scan_ping",
+        { assetId, locationEn, locationAr },
+        "",
+        "info"
+      ),
+    [postAction]
+  );
+
+  const linkTagToAsset: MandabContextValue["linkTagToAsset"] = useCallback(
+    (assetId, newTag) =>
+      postAction(
+        "asset.link_tag",
+        { assetId, newTag },
+        lang === "ar"
+          ? `تم ربط الملصق ${newTag} بالأصل بنجاح`
+          : `Linked tag ${newTag} to asset successfully`
+      ),
+    [lang, postAction]
+  );
+
+  const quickOnboardAsset: MandabContextValue["quickOnboardAsset"] = useCallback(
+    (input) =>
+      postAction(
+        "asset.quick_onboard",
+        input as unknown as Record<string, unknown>,
+        lang === "ar"
+          ? `تم تسجيل الأصل ${input.tag} ميدانياً بنجاح`
+          : `Fast onboarded asset ${input.tag} successfully`
+      ),
+    [lang, postAction]
+  );
+
+  const reportAssetIssue: MandabContextValue["reportAssetIssue"] = useCallback(
+    (input) =>
+      postAction(
+        "asset.report_issue",
+        input as unknown as Record<string, unknown>,
+        lang === "ar"
+          ? "تم رفع بلاغ الصيانة العاجل بنجاح"
+          : "Work order created for urgent maintenance"
+      ),
+    [lang, postAction]
+  );
+
   const resetDemoData = useCallback(async () => {
     await postAction(
       "system.reset",
@@ -1267,6 +2018,34 @@ export function MandabProvider({ children }: { children: React.ReactNode }) {
     setFocusedInventoryTab,
     scannerOpen,
     setScannerOpen,
+    scanTargetSessionId,
+    setScanTargetSessionId,
+    scanTargetAnnual,
+    setScanTargetAnnual,
+    theme,
+    setTheme,
+    toggleTheme,
+    tableDensity,
+    setTableDensity,
+    viewLayout,
+    setViewLayout,
+    savedViews,
+    saveTableView,
+    deleteTableView,
+    commandPaletteOpen,
+    setCommandPaletteOpen,
+    shortcutsOpen,
+    setShortcutsOpen,
+    focusedEnterpriseTab,
+    setFocusedEnterpriseTab,
+    glComposerOpen,
+    setGlComposerOpen,
+    drawerTarget,
+    openDrawer,
+    closeDrawer,
+    crudPage,
+    openCrudPage,
+    closeCrudPage,
     toasts,
     dismissToast,
     notify,
@@ -1282,6 +2061,7 @@ export function MandabProvider({ children }: { children: React.ReactNode }) {
     toggleUserActive,
     createAsset,
     updateAsset,
+    deleteAsset,
     toggleAssetDeactivation,
     bulkImportAssets,
     uploadAssetDocument,
@@ -1294,6 +2074,8 @@ export function MandabProvider({ children }: { children: React.ReactNode }) {
     returnCustody,
     signCustodyReceipt,
     createSupplyItem,
+    updateSupplyItem,
+    deleteSupplyItem,
     recordStockMovement,
     addSupplyLot,
     toggleLotQuarantine,
@@ -1305,10 +2087,16 @@ export function MandabProvider({ children }: { children: React.ReactNode }) {
     autoGenerateLowStockRequisition,
     reviewRequisition,
     createAuditSession,
+    updateAuditSession,
+    deleteAuditSession,
     recordAuditItem,
     removeAuditItem,
     submitAuditSession,
     reviewAuditSession,
+    createAnnualCampaign,
+    recordAnnualItem,
+    removeAnnualItem,
+    updateAnnualCampaignStatus,
     addBuilding,
     addFloor,
     addLocation,
@@ -1318,13 +2106,38 @@ export function MandabProvider({ children }: { children: React.ReactNode }) {
     removeSupplyFromLocation,
     addDepartment,
     addWarehouse,
+    updateOrganization,
     createBranch,
+    updateBranch,
+    deleteBranch,
+    createCostCenter,
+    updateCostCenter,
+    deleteCostCenter,
     addExchangeRate,
+    updateExchangeRate,
+    deleteExchangeRate,
+    createCategory,
+    updateCategory,
+    deleteCategory,
     createPerson,
+    updatePerson,
+    deletePerson,
     createCompany,
+    updateCompany,
+    deleteCompany,
     runDepreciation,
     createJournalEntry,
+    reverseJournalEntry,
     lookupByCode,
+    updateSystemSettings,
+    scanPingAsset,
+    linkTagToAsset,
+    quickOnboardAsset,
+    reportAssetIssue,
+    labelStudioOpen,
+    setLabelStudioOpen,
+    labelStudioAssetId,
+    setLabelStudioAssetId,
     downloadBackup,
     resetDemoData,
   };

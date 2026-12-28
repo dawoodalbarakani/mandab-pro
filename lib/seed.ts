@@ -1,4 +1,31 @@
-import { MandabState } from "./types";
+import { MandabState, SystemSettings } from "./types";
+
+export function createDefaultSystemSettings(anchorDate?: Date): SystemSettings {
+  const nowIso = (anchorDate ?? new Date()).toISOString();
+  return {
+    id: "default",
+    defaultLanguage: "ar",
+    defaultCurrency: "YER",
+    fiscalYearStartMonth: 1,
+    dateFormat: "YYYY-MM-DD",
+    assetTagPrefix: "MND-AST",
+    supplySkuPrefix: "MND-SKU",
+    autoGenerateTags: true,
+    warrantyAlertDays: 60,
+    expiryAlertDays: 45,
+    lowStockThresholdPercent: 100,
+    enforceFefoIssue: true,
+    requirePoApprovalAbove: 50000,
+    requireCustodyChecklist: true,
+    custodyAckSlaDays: 3,
+    allowUnregisteredAuditTags: true,
+    continuousBarcodeScanDefault: true,
+    annualFiscalYear: 2026,
+    sessionTimeoutMinutes: 480,
+    auditLogRetentionDays: 365,
+    updatedAt: nowIso,
+  };
+}
 
 export function createSeedState(anchorDate?: Date): MandabState {
   const baseMs = (anchorDate ?? new Date()).getTime();
@@ -17,6 +44,7 @@ export function createSeedState(anchorDate?: Date): MandabState {
   };
 
   return {
+    systemSettings: createDefaultSystemSettings(anchorDate),
     buildings: [
       { id: "bld-tower-a", code: "TWA", name: { en: "Tower A", ar: "البرج أ" } },
       { id: "bld-tower-b", code: "TWB", name: { en: "Tower B", ar: "البرج ب" } },
@@ -278,6 +306,9 @@ export function createSeedState(anchorDate?: Date): MandabState {
         custodianId: "stf-101",
         custodianName: { en: "Sara Al-Zahrani", ar: "سارة الزهراني" },
         lastMaintenanceDate: daysFromNow(-24),
+        lastSeenAt: isoDaysAgo(1, 14),
+        lastSeenLocation: { en: "ICU Room 304", ar: "غرفة العناية 304" },
+        lastSeenBy: { en: "Sara Al-Zahrani", ar: "سارة الزهراني" },
       },
       {
         id: "MND-AST-1002",
@@ -375,6 +406,15 @@ export function createSeedState(anchorDate?: Date): MandabState {
         custodianId: "stf-104",
         custodianName: { en: "Hanan Al-Malki", ar: "حنان المالكي" },
         lastMaintenanceDate: daysFromNow(-18),
+        lastSeenAt: isoDaysAgo(2, 9),
+        lastSeenLocation: { en: "Operating Theatre 04 (OR-04)", ar: "غرفة العمليات 04 (OR-04)" },
+        lastSeenBy: { en: "Hanan Al-Malki", ar: "حنان المالكي" },
+        isKit: true,
+        kitComponents: [
+          { id: "KIT-VAP-01", name: { en: "Sevoflurane Vaporizer", ar: "مبخر غاز التخدير سيفوفلوران" }, serialNumber: "SEV-9912", category: "vaporizer" },
+          { id: "KIT-MON-02", name: { en: "Gas Bench Patient Monitor", ar: "وحدة مراقبة وتحليل الغازات" }, serialNumber: "GBM-4401", category: "monitor" },
+          { id: "KIT-O2S-03", name: { en: "Ultrasonic Flow & O2 Cell", ar: "خلية قياس الأكسجين وجريان الغاز" }, serialNumber: "O2C-2108", category: "sensor" },
+        ],
       },
       {
         id: "MND-AST-1006",
@@ -923,6 +963,75 @@ export function createSeedState(anchorDate?: Date): MandabState {
             countedBy: { en: "Maha Al-Sulaiman", ar: "مها السليمان" },
             timestamp: isoDaysAgo(1, 11),
             notes: "4 units with damaged sterile packaging set aside (-4).",
+          },
+        ],
+      },
+    ],
+    annualCampaigns: [
+      {
+        id: "ANN-2026-01",
+        fiscalYear: 2026,
+        sequenceNumber: 1,
+        title: {
+          en: "Annual Inventory 2026 — #1",
+          ar: "الجرد السنوي 2026 — رقم 1",
+        },
+        includeAssets: true,
+        includeSupplies: true,
+        status: "in_progress",
+        startedBy: { en: "Maha Al-Sulaiman", ar: "مها السليمان" },
+        startedAt: isoDaysAgo(3, 8),
+        notes:
+          "Comprehensive annual count across all hospital towers, floors, clinical departments, rooms, and central warehouses.",
+        entries: [
+          {
+            id: "ann-e-1",
+            campaignId: "ANN-2026-01",
+            code: "MND-AST-1001",
+            entityType: "asset",
+            name: { en: "ICU Mechanical Ventilator", ar: "جهاز تنفس صناعي للعناية" },
+            buildingId: "bld-tower-a",
+            floorId: "flr-twa-3",
+            departmentId: "dept-icu",
+            locationId: "loc-icu-304",
+            expectedLocation: { en: "Tower A · F3 · ICU-304", ar: "البرج أ · ط3 · ICU-304" },
+            actualLocation: { en: "Tower A · F3 · ICU-304", ar: "البرج أ · ط3 · ICU-304" },
+            finding: "matched",
+            countedBy: { en: "Maha Al-Sulaiman", ar: "مها السليمان" },
+            timestamp: isoDaysAgo(2, 10),
+          },
+          {
+            id: "ann-e-2",
+            campaignId: "ANN-2026-01",
+            code: "MND-AST-1002",
+            entityType: "asset",
+            name: { en: "Multiparameter Patient Monitor", ar: "شاشة مراقبة علامات حيوية" },
+            buildingId: "bld-tower-a",
+            floorId: "flr-twa-1",
+            departmentId: "dept-er",
+            locationId: "loc-er-bay-07",
+            expectedLocation: { en: "Tower A · F1 · ER-Bay-07", ar: "البرج أ · ط1 · ER-Bay-07" },
+            actualLocation: { en: "Tower A · F1 · ER-Bay-07", ar: "البرج أ · ط1 · ER-Bay-07" },
+            finding: "matched",
+            countedBy: { en: "Maha Al-Sulaiman", ar: "مها السليمان" },
+            timestamp: isoDaysAgo(2, 11),
+          },
+          {
+            id: "ann-e-3",
+            campaignId: "ANN-2026-01",
+            code: "MND-AST-1006",
+            entityType: "asset",
+            name: { en: "Smart Volumetric Infusion Pump", ar: "مضخة تسريب وريدي ذكية" },
+            buildingId: "bld-tower-a",
+            floorId: "flr-twa-3",
+            departmentId: "dept-icu",
+            locationId: "loc-icu-308",
+            expectedLocation: { en: "Tower A · F3 · ICU-308", ar: "البرج أ · ط3 · ICU-308" },
+            actualLocation: { en: "Tower A · F3 · ICU-306", ar: "البرج أ · ط3 · ICU-306" },
+            finding: "misplaced",
+            countedBy: { en: "Maha Al-Sulaiman", ar: "مها السليمان" },
+            timestamp: isoDaysAgo(1, 14),
+            notes: "Moved to adjacent bed during shift handover.",
           },
         ],
       },

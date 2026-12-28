@@ -142,7 +142,7 @@ export default function BatchAssetQrLabelModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-2 sm:p-4"
+      className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={
@@ -151,7 +151,7 @@ export default function BatchAssetQrLabelModal({
           : "Batch Asset QR Code Label Printing"
       }
     >
-      <div className="bg-white border border-slate-200 rounded-xl w-full max-w-6xl max-h-[94vh] flex flex-col shadow-2xl overflow-hidden">
+      <div className="bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl w-full max-w-6xl max-h-[94vh] flex flex-col shadow-[var(--shadow-16)] overflow-hidden pb-safe">
         {/* Modal Top Header (Screen Only) */}
         <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-white no-print">
           <div>

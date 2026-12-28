@@ -68,14 +68,14 @@ export default function AuthModal() {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[1px] flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={activeMode === "setup" ? "Create Admin Account" : "Sign In"}
     >
       <form
         onSubmit={handleSubmit}
-        className="bg-white border border-slate-200 rounded-xl w-full max-w-md shadow-xl overflow-hidden"
+        className="bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl w-full max-w-md shadow-[var(--shadow-16)] overflow-hidden pb-safe"
       >
         <div className="px-5 py-4 border-b border-slate-200 flex items-start justify-between gap-4">
           <div>
@@ -101,7 +101,8 @@ export default function AuthModal() {
           <button
             type="button"
             onClick={() => setAuthModalOpen(false)}
-            className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+            className="inline-flex items-center justify-center h-9 w-9 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer shrink-0"
+            aria-label={lang === "ar" ? "إغلاق" : "Close"}
           >
             <X className="w-4 h-4" />
           </button>
@@ -204,14 +205,14 @@ export default function AuthModal() {
           <button
             type="button"
             onClick={() => setAuthModalOpen(false)}
-            className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200/60 rounded-lg cursor-pointer"
+            className="h-10 sm:h-9 px-4 text-sm font-medium text-slate-700 hover:bg-slate-200/60 rounded-lg cursor-pointer"
           >
             {lang === "ar" ? "إلغاء" : "Cancel"}
           </button>
           <button
             type="submit"
             disabled={submitting}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-60 rounded-lg cursor-pointer"
+            className="inline-flex items-center gap-1.5 h-10 sm:h-9 px-4 text-sm font-medium text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-60 rounded-lg cursor-pointer"
           >
             {activeMode === "setup" ? <UserPlus className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
             {activeMode === "setup"

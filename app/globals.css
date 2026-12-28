@@ -1,27 +1,299 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --font-sans: var(--font-sans-en), var(--font-sans-ar), system-ui, sans-serif;
-  --font-mono: var(--font-mono-code), ui-monospace, SFMono-Regular, monospace;
+  --font-sans: var(--font-sans-en), var(--font-sans-ar), "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-mono-code), "Cascadia Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-canvas: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-line: var(--border);
+  --color-ink: var(--foreground);
+  --color-ink-muted: var(--muted);
+  --color-accent-primary: var(--primary);
+  --color-accent-hover: var(--primary-hover);
+  --color-accent-soft: var(--primary-soft);
+}
+
+/* Microsoft Fluent 2 Light Theme Tokens */
+:root {
+  --background: #f5f5f5;
+  --surface: #ffffff;
+  --surface-muted: #fafafa;
+  --surface-subtle: #f0f0f0;
+  --border: #e0e0e0;
+  --border-strong: #d1d1d1;
+  --foreground: #242424;
+  --muted: #616161;
+  --primary: #0f6cbd;
+  --primary-hover: #115ea3;
+  --primary-pressed: #0c3b5e;
+  --primary-soft: #ebf3fc;
+  --status-ok: #107c10;
+  --status-ok-bg: #f1faf1;
+  --status-warn: #bc4b09;
+  --status-warn-bg: #fff9f5;
+  --status-err: #c50f1f;
+  --status-err-bg: #fdf3f4;
+  --shadow-2: 0 0 2px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.14);
+  --shadow-4: 0 0 2px rgba(0, 0, 0, 0.12), 0 2px 4px rgba(0, 0, 0, 0.14);
+  --shadow-8: 0 0 2px rgba(0, 0, 0, 0.12), 0 4px 8px rgba(0, 0, 0, 0.14);
+  --shadow-16: 0 0 2px rgba(0, 0, 0, 0.12), 0 8px 16px rgba(0, 0, 0, 0.14);
+  color-scheme: light;
+}
+
+/* Microsoft Fluent 2 Dark Theme Tokens */
+.dark {
+  --background: #141414;
+  --surface: #1f1f1f;
+  --surface-muted: #242424;
+  --surface-subtle: #292929;
+  --border: #383838;
+  --border-strong: #4d4d4d;
+  --foreground: #f5f5f5;
+  --muted: #adadad;
+  --primary: #479ef5;
+  --primary-hover: #62abf5;
+  --primary-pressed: #2886de;
+  --primary-soft: rgba(71, 158, 245, 0.16);
+  --status-ok: #54b054;
+  --status-ok-bg: rgba(84, 176, 84, 0.14);
+  --status-warn: #f7b552;
+  --status-warn-bg: rgba(247, 181, 82, 0.14);
+  --status-err: #f3707c;
+  --status-err-bg: rgba(243, 112, 124, 0.14);
+  --shadow-2: 0 0 2px rgba(0, 0, 0, 0.24), 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-4: 0 0 2px rgba(0, 0, 0, 0.24), 0 2px 4px rgba(0, 0, 0, 0.28);
+  --shadow-8: 0 0 2px rgba(0, 0, 0, 0.28), 0 4px 8px rgba(0, 0, 0, 0.34);
+  --shadow-16: 0 0 2px rgba(0, 0, 0, 0.32), 0 8px 16px rgba(0, 0, 0, 0.42);
+  color-scheme: dark;
 }
 
 html[dir="rtl"] body {
-  font-family: var(--font-sans-ar), var(--font-sans-en), system-ui, sans-serif;
+  font-family: var(--font-sans-ar), var(--font-sans-en), "Segoe UI", system-ui, sans-serif;
 }
 
 html[dir="ltr"] body {
-  font-family: var(--font-sans-en), var(--font-sans-ar), system-ui, sans-serif;
+  font-family: var(--font-sans-en), var(--font-sans-ar), "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
 }
 
 body {
-  background-color: #f7f9fa;
-  color: #0f172a;
+  background-color: var(--background);
+  color: var(--foreground);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
 }
 
-/* Crisp printable QR / barcode label & receipt rules */
+/* Fluent 2 accessible focus ring */
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Safe-area utility for notched mobile devices */
+.pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 0.25rem);
+}
+
+/* Consistent tabular figures for financial & metric data */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Fluent 2 Card surface helper (Elevation 2 + Stroke 1) */
+.fluent-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  box-shadow: var(--shadow-2);
+}
+
+.fluent-card-interactive {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  box-shadow: var(--shadow-2);
+  transition: box-shadow 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.fluent-card-interactive:hover {
+  box-shadow: var(--shadow-4);
+  border-color: var(--border-strong);
+}
+
+/* Fluent 2 bottom-accent input field treatment */
+.fluent-input {
+  background-color: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 1.5px;
+  border-radius: 0.25rem;
+  color: var(--foreground);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.fluent-input:focus {
+  outline: none;
+  border-color: var(--primary);
+  border-bottom-width: 2px;
+  box-shadow: 0 1px 0 0 var(--primary);
+}
+
+/* Shimmer skeleton animation */
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton-line {
+  background: linear-gradient(
+    90deg,
+    var(--surface-subtle) 25%,
+    color-mix(in srgb, var(--border) 65%, var(--surface-subtle)) 50%,
+    var(--surface-subtle) 75%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.5s ease-in-out infinite;
+}
+
+/* Barcode / QR scan success & warning visual pulse animations */
+@keyframes scan-pulse-ok {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--status-ok) 45%, transparent), var(--shadow-2);
+    border-color: var(--status-ok);
+  }
+  55% {
+    box-shadow: 0 0 0 10px color-mix(in srgb, var(--status-ok) 0%, transparent), var(--shadow-4);
+    border-color: color-mix(in srgb, var(--status-ok) 70%, var(--border));
+  }
+  100% {
+    box-shadow: 0 0 0 14px color-mix(in srgb, var(--status-ok) 0%, transparent), var(--shadow-2);
+    border-color: var(--border);
+  }
+}
+
+@keyframes scan-pulse-warn {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--status-warn) 48%, transparent), var(--shadow-2);
+    border-color: var(--status-warn);
+  }
+  55% {
+    box-shadow: 0 0 0 10px color-mix(in srgb, var(--status-warn) 0%, transparent), var(--shadow-4);
+    border-color: color-mix(in srgb, var(--status-warn) 70%, var(--border));
+  }
+  100% {
+    box-shadow: 0 0 0 14px color-mix(in srgb, var(--status-warn) 0%, transparent), var(--shadow-2);
+    border-color: var(--border);
+  }
+}
+
+.animate-scan-pulse-ok {
+  animation: scan-pulse-ok 680ms cubic-bezier(0.16, 1, 0.3, 1) 1;
+}
+
+.animate-scan-pulse-warn {
+  animation: scan-pulse-warn 760ms cubic-bezier(0.16, 1, 0.3, 1) 1;
+}
+
+/* Fluent 2 brand & dark-mode harmonization for legacy utility classes (never affects print sheets) */
+@layer base {
+  /* Align legacy primary teal utilities cleanly with Fluent Communication Blue */
+  :where(.bg-teal-700, .bg-teal-800) {
+    background-color: var(--primary);
+  }
+  :where(.hover\:bg-teal-800:hover, .hover\:bg-teal-700:hover, .hover\:bg-teal-900:hover) {
+    background-color: var(--primary-hover);
+  }
+  :where(.bg-teal-50, .bg-teal-50\/90, .bg-teal-50\/40) {
+    background-color: var(--primary-soft);
+  }
+  :where(.text-teal-700, .text-teal-800, .text-teal-900, .text-teal-950) {
+    color: var(--primary);
+  }
+  :where(.border-teal-200, .border-teal-300, .border-teal-600) {
+    border-color: color-mix(in srgb, var(--primary) 32%, transparent);
+  }
+  :where(.hover\:bg-teal-50:hover, .hover\:bg-teal-100:hover) {
+    background-color: var(--primary-soft);
+  }
+  :where(.hover\:text-teal-800:hover, .hover\:text-teal-700:hover) {
+    color: var(--primary-hover);
+  }
+
+  /* Fluent Dark Mode neutral surfaces */
+  html.dark :where(.bg-white):not(#printable-label, #printable-label *, #printable-bulk-labels, #printable-bulk-labels *, #printable-batch-qr-labels, #printable-batch-qr-labels *, #printable-custody-receipt, #printable-custody-receipt *, #printable-audit-report, #printable-audit-report *, #printable-asset-report, #printable-asset-report *, #printable-record-sheet, #printable-record-sheet *) {
+    background-color: var(--surface);
+  }
+  html.dark :where(.bg-slate-50, .bg-slate-50\/70, .bg-slate-50\/80, .bg-slate-50\/60, .bg-\[\#f7f9fa\], .bg-gray-50):not(#printable-label, #printable-label *, #printable-bulk-labels, #printable-bulk-labels *, #printable-batch-qr-labels, #printable-batch-qr-labels *, #printable-custody-receipt, #printable-custody-receipt *, #printable-audit-report, #printable-audit-report *, #printable-asset-report, #printable-asset-report *, #printable-record-sheet, #printable-record-sheet *) {
+    background-color: var(--surface-muted);
+  }
+  html.dark :where(.bg-slate-100, .bg-slate-100\/80, .bg-gray-100) {
+    background-color: var(--surface-subtle);
+  }
+  html.dark :where(.border-slate-200, .border-slate-100, .border-slate-300, .border-gray-200, .border-gray-100):not(#printable-label, #printable-label *, #printable-bulk-labels, #printable-bulk-labels *, #printable-batch-qr-labels, #printable-batch-qr-labels *, #printable-custody-receipt, #printable-custody-receipt *, #printable-audit-report, #printable-audit-report *, #printable-asset-report, #printable-asset-report *, #printable-record-sheet, #printable-record-sheet *) {
+    border-color: var(--border);
+  }
+  html.dark :where(.divide-slate-100, .divide-slate-200, .divide-gray-100) > :not(:first-child) {
+    border-color: var(--border);
+  }
+  html.dark :where(.text-slate-900, .text-gray-900, .text-slate-800, .text-gray-800):not(#printable-label, #printable-label *, #printable-bulk-labels, #printable-bulk-labels *, #printable-batch-qr-labels, #printable-batch-qr-labels *, #printable-custody-receipt, #printable-custody-receipt *, #printable-audit-report, #printable-audit-report *, #printable-asset-report, #printable-asset-report *, #printable-record-sheet, #printable-record-sheet *) {
+    color: var(--foreground);
+  }
+  html.dark :where(.text-slate-700, .text-slate-600, .text-gray-700, .text-gray-600):not(#printable-label, #printable-label *, #printable-bulk-labels, #printable-bulk-labels *, #printable-batch-qr-labels, #printable-batch-qr-labels *, #printable-custody-receipt, #printable-custody-receipt *, #printable-audit-report, #printable-audit-report *, #printable-asset-report, #printable-asset-report *, #printable-record-sheet, #printable-record-sheet *) {
+    color: #d1d1d1;
+  }
+  html.dark :where(.text-slate-500, .text-slate-400, .text-gray-500, .text-gray-400):not(#printable-label, #printable-label *, #printable-bulk-labels, #printable-bulk-labels *, #printable-batch-qr-labels, #printable-batch-qr-labels *, #printable-custody-receipt, #printable-custody-receipt *, #printable-audit-report, #printable-audit-report *, #printable-asset-report, #printable-asset-report *, #printable-record-sheet, #printable-record-sheet *) {
+    color: var(--muted);
+  }
+  html.dark :where(.bg-emerald-50) {
+    background-color: var(--status-ok-bg);
+  }
+  html.dark :where(.text-emerald-700, .text-emerald-800) {
+    color: var(--status-ok);
+  }
+  html.dark :where(.bg-amber-50) {
+    background-color: var(--status-warn-bg);
+  }
+  html.dark :where(.text-amber-700, .text-amber-800, .text-amber-900) {
+    color: var(--status-warn);
+  }
+  html.dark :where(.bg-red-50, .bg-rose-50) {
+    background-color: var(--status-err-bg);
+  }
+  html.dark :where(.text-red-700, .text-red-800, .text-red-900, .text-rose-700) {
+    color: var(--status-err);
+  }
+  html.dark :where(.border-red-200, .border-red-300, .border-rose-200) {
+    border-color: rgba(243, 112, 124, 0.35);
+  }
+  html.dark :where(.hover\:bg-slate-50:hover, .hover\:bg-slate-50\/70:hover, .hover\:bg-slate-50\/80:hover, .hover\:bg-slate-100:hover, .hover\:bg-slate-100\/80:hover) {
+    background-color: var(--surface-subtle);
+  }
+  html.dark :where(input, select, textarea):not([type="checkbox"], [type="radio"]) {
+    background-color: #141414;
+    color: var(--foreground);
+    border-color: var(--border);
+  }
+  html.dark :where(input, select, textarea)::placeholder {
+    color: #8a8a8a;
+  }
+}
+
+/* Crisp printable QR / barcode label, receipt & full-page record sheets — always black ink on white paper */
 @media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #242424 !important;
+    color-scheme: light !important;
+  }
   body * {
     visibility: hidden;
   }
@@ -36,8 +308,11 @@ body {
   #printable-audit-report,
   #printable-audit-report *,
   #printable-asset-report,
-  #printable-asset-report * {
+  #printable-asset-report *,
+  #printable-record-sheet,
+  #printable-record-sheet * {
     visibility: visible;
+    color: #141414 !important;
   }
   .no-print {
     display: none !important;
@@ -48,7 +323,7 @@ body {
     margin: auto;
     width: 340px;
     height: fit-content;
-    border: 1.5px solid #0f172a !important;
+    border: 1.5px solid #141414 !important;
     box-shadow: none !important;
     background: #ffffff !important;
     padding: 20px !important;
@@ -67,22 +342,23 @@ body {
   #printable-batch-qr-labels .batch-label-card {
     break-inside: avoid !important;
     page-break-inside: avoid !important;
-    border: 1px solid #0f172a !important;
+    border: 1px solid #141414 !important;
     background: #ffffff !important;
   }
   #printable-custody-receipt,
   #printable-audit-report,
-  #printable-asset-report {
-    position: fixed;
+  #printable-asset-report,
+  #printable-record-sheet {
+    position: absolute;
     inset: 0;
     width: 100%;
     max-width: 820px;
     margin: 0 auto;
     height: fit-content;
     background: #ffffff !important;
-    border: 1px solid #0f172a !important;
+    border: 1px solid #d1d1d1 !important;
     box-shadow: none !important;
-    padding: 24px !important;
+    padding: 28px !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }

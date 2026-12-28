@@ -8,13 +8,13 @@ export default function Error({
   reset: () => void;
 }) {
   return (
-    <div className="min-h-screen flex items-center justify-center p-6 bg-gray-50 text-center">
+    <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: "24px", background: "#f8fafc", textAlign: "center", fontFamily: "sans-serif" }}>
       <div>
-        <h2 className="text-2xl font-bold text-red-600 mb-2">Something went wrong / حدث خطأ ما</h2>
-        <p className="text-gray-600 mb-4">{error.message || "An unexpected error occurred."}</p>
+        <h2 style={{ fontSize: "24px", fontWeight: "bold", color: "#dc2626", marginBottom: "8px" }}>Something went wrong / حدث خطأ ما</h2>
+        <p style={{ color: "#475569", marginBottom: "16px" }}>{error.message || "An unexpected error occurred."}</p>
         <button
           onClick={() => reset()}
-          className="px-4 py-2 bg-emerald-600 text-white rounded-xl text-sm font-medium"
+          style={{ padding: "10px 20px", background: "#0d9488", color: "#ffffff", borderRadius: "12px", fontSize: "14px", fontWeight: "500", border: "none", cursor: "pointer" }}
         >
           Try again / إعادة المحاولة
         </button>

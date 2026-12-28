@@ -18,6 +18,7 @@ import {
   Plus,
   QrCode,
   RotateCcw,
+  ScanLine,
   SlidersHorizontal,
   Zap,
 } from "lucide-react";
@@ -35,6 +36,12 @@ import {
   WidgetWidth,
 } from "./dashboard/dashboard-widgets";
 import DashboardCustomizerModal from "./DashboardCustomizerModal";
+import { SkeletonKpiStrip } from "./ui/primitives";
+import {
+  FluentPageHeader,
+  fluentBtnPrimary,
+  fluentBtnSecondary,
+} from "./ui/CrudPageLayout";
 
 function getWidgetSpanClass(id: WidgetId, width: WidgetWidth): string {
   if (width === "full") return "col-span-1 lg:col-span-12";
@@ -246,28 +253,28 @@ export default function DashboardView() {
       label: t.dashboard.totalAssets,
       value: metrics.activeAssetsCount,
       sub: t.dashboard.assetsSub,
-      tone: "text-slate-900",
+      tone: "text-[var(--foreground)]",
       onClick: () => setActiveNav("assets"),
     },
     {
       label: t.dashboard.activeCustody,
       value: metrics.openCustodyCount,
       sub: t.dashboard.custodySub,
-      tone: "text-slate-900",
+      tone: "text-[var(--foreground)]",
       onClick: () => setActiveNav("custody"),
     },
     {
       label: t.dashboard.overdueHandovers,
       value: metrics.overdueOrPending.length,
       sub: t.dashboard.overdueSub,
-      tone: metrics.overdueOrPending.length > 0 ? "text-amber-700" : "text-slate-900",
+      tone: metrics.overdueOrPending.length > 0 ? "text-[var(--status-warn)]" : "text-[var(--foreground)]",
       onClick: () => setActiveNav("custody"),
     },
     {
       label: t.dashboard.lowStockItems,
       value: metrics.lowStock.length,
       sub: t.dashboard.lowStockSub,
-      tone: metrics.lowStock.length > 0 ? "text-red-700" : "text-slate-900",
+      tone: metrics.lowStock.length > 0 ? "text-[var(--status-err)]" : "text-[var(--foreground)]",
       onClick: () => setActiveNav("inventory"),
     },
   ];
@@ -276,30 +283,33 @@ export default function DashboardView() {
 
   // ================= Widget Content Renderers =================
 
-  const renderKpiStrip = () => (
-    <div className="bg-white border border-slate-200 rounded-xl divide-y sm:divide-y-0 sm:divide-x rtl:sm:divide-x-reverse divide-slate-200 overflow-hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-      {kpis.map((kpi) => (
-        <button
-          key={kpi.label}
-          type="button"
-          onClick={kpi.onClick}
-          className="text-start p-5 hover:bg-slate-50/80 transition-colors cursor-pointer"
-        >
-          <p className="text-xs font-medium text-slate-500">{kpi.label}</p>
-          <p className={`mt-2 text-3xl font-semibold tracking-tight tabular-nums font-mono ${kpi.tone}`}>
-            {formatNumber(kpi.value, lang)}
-          </p>
-          <p className="mt-1 text-xs text-slate-500">{kpi.sub}</p>
-        </button>
-      ))}
-    </div>
-  );
+  const renderKpiStrip = () =>
+    !hydrated ? (
+      <SkeletonKpiStrip count={4} />
+    ) : (
+      <div className="fluent-card divide-y sm:divide-y-0 sm:divide-x rtl:sm:divide-x-reverse divide-[var(--border)] overflow-hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+        {kpis.map((kpi) => (
+          <button
+            key={kpi.label}
+            type="button"
+            onClick={kpi.onClick}
+            className="text-start p-5 hover:bg-[var(--surface-muted)] transition-colors cursor-pointer"
+          >
+            <p className="text-xs font-medium text-[var(--muted)]">{kpi.label}</p>
+            <p className={`mt-2 text-3xl font-semibold tracking-tight tabular-nums font-mono ${kpi.tone}`}>
+              {formatNumber(kpi.value, lang)}
+            </p>
+            <p className="mt-1 text-xs text-[var(--muted)]">{kpi.sub}</p>
+          </button>
+        ))}
+      </div>
+    );
 
   const renderAttentionQueue = () => (
-    <div className="bg-white border border-slate-200 rounded-xl overflow-hidden h-full flex flex-col">
-      <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-slate-900">{t.dashboard.attentionQueue}</h2>
-        <span className="text-xs font-mono text-slate-500 tabular-nums">
+    <div className="fluent-card overflow-hidden h-full flex flex-col">
+      <div className="px-5 py-3.5 border-b border-[var(--border)] bg-[var(--surface-muted)]/60 flex items-center justify-between">
+        <h2 className="text-sm font-semibold text-[var(--foreground)]">{t.dashboard.attentionQueue}</h2>
+        <span className="text-xs font-mono text-[var(--muted)] tabular-nums">
           {metrics.overdueOrPending.length +
             metrics.overdueMaintenance.length +
             metrics.expiringWarranties.length +
@@ -614,16 +624,16 @@ export default function DashboardView() {
   );
 
   const renderDeptDistribution = () => (
-    <div className="bg-white border border-slate-200 rounded-xl p-5 h-full flex flex-col justify-between">
+    <div className="fluent-card p-5 h-full flex flex-col justify-between">
       <div>
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-sm font-semibold text-slate-900">
+          <h2 className="text-sm font-semibold text-[var(--foreground)]">
             {t.dashboard.assetsByDepartment}
           </h2>
           <button
             type="button"
             onClick={() => setActiveNav("assets")}
-            className="inline-flex items-center gap-1 text-xs font-medium text-teal-700 hover:text-teal-900 cursor-pointer"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)] hover:text-[var(--primary-hover)] cursor-pointer"
           >
             {t.dashboard.viewAll}
             <ArrowIcon className="w-3.5 h-3.5" />
@@ -635,17 +645,17 @@ export default function DashboardView() {
             return (
               <div key={dept.id} className="space-y-1">
                 <div className="flex items-center justify-between text-xs gap-2">
-                  <span className="font-medium text-slate-800 truncate">
+                  <span className="font-medium text-[var(--foreground)] truncate">
                     {localize(dept.name, lang)}{" "}
-                    <span className="text-slate-400 font-mono">· {dept.code}</span>
+                    <span className="text-[var(--muted)] font-mono">· {dept.code}</span>
                   </span>
-                  <span className="font-mono font-medium text-slate-900 tabular-nums shrink-0">
+                  <span className="font-mono font-medium text-[var(--foreground)] tabular-nums shrink-0">
                     {formatNumber(count, lang)}
                   </span>
                 </div>
-                <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                <div className="h-1.5 w-full bg-[var(--surface-subtle)] rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-teal-700 rounded-full transition-all duration-300"
+                    className="h-full bg-[var(--primary)] rounded-full transition-all duration-300"
                     style={{ width: `${Math.max(count > 0 ? 4 : 0, pct)}%` }}
                   />
                 </div>
@@ -658,12 +668,12 @@ export default function DashboardView() {
   );
 
   const renderCategoryDistribution = () => (
-    <div className="bg-white border border-slate-200 rounded-xl p-5 h-full flex flex-col justify-between">
+    <div className="fluent-card p-5 h-full flex flex-col justify-between">
       <div>
-        <h2 className="text-sm font-semibold text-slate-900 mb-4">
+        <h2 className="text-sm font-semibold text-[var(--foreground)] mb-4">
           {t.dashboard.assetsByCategory}
         </h2>
-        <div className="divide-y divide-slate-100">
+        <div className="divide-y divide-[var(--border)]">
           {categories.map((cat) => {
             const count = metrics.byCategory[cat];
             const share =
@@ -673,19 +683,19 @@ export default function DashboardView() {
             return (
               <div key={cat} className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-4">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-slate-800">{t.categories[cat]}</p>
-                  <div className="mt-1.5 h-1.5 w-40 max-w-full bg-slate-100 rounded-full overflow-hidden">
+                  <p className="text-sm font-medium text-[var(--foreground)]">{t.categories[cat]}</p>
+                  <div className="mt-1.5 h-1.5 w-40 max-w-full bg-[var(--surface-subtle)] rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-slate-700 rounded-full"
+                      className="h-full bg-[var(--primary)]/80 rounded-full"
                       style={{ width: `${share}%` }}
                     />
                   </div>
                 </div>
                 <div className="text-end shrink-0">
-                  <p className="text-sm font-semibold font-mono text-slate-900 tabular-nums">
+                  <p className="text-sm font-semibold font-mono text-[var(--foreground)] tabular-nums">
                     {formatNumber(count, lang)}
                   </p>
-                  <p className="text-[11px] font-mono text-slate-500 tabular-nums">{share}%</p>
+                  <p className="text-[11px] font-mono text-[var(--muted)] tabular-nums">{share}%</p>
                 </div>
               </div>
             );
@@ -696,25 +706,25 @@ export default function DashboardView() {
   );
 
   const renderRecentActivity = () => (
-    <div className="bg-white border border-slate-200 rounded-xl overflow-hidden h-full flex flex-col">
-      <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-slate-900">{t.dashboard.recentAudit}</h2>
+    <div className="fluent-card overflow-hidden h-full flex flex-col">
+      <div className="px-5 py-3.5 border-b border-[var(--border)] bg-[var(--surface-muted)]/60 flex items-center justify-between">
+        <h2 className="text-sm font-semibold text-[var(--foreground)]">{t.dashboard.recentAudit}</h2>
         <button
           type="button"
           onClick={() => setActiveNav("admin")}
-          className="inline-flex items-center gap-1 text-xs font-medium text-teal-700 hover:text-teal-900 cursor-pointer"
+          className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)] hover:text-[var(--primary-hover)] cursor-pointer"
         >
           {t.dashboard.viewAll}
           <ArrowIcon className="w-3.5 h-3.5" />
         </button>
       </div>
-      <div className="divide-y divide-slate-100 flex-1 overflow-y-auto max-h-[460px]">
+      <div className="divide-y divide-[var(--border)] flex-1 overflow-y-auto max-h-[460px]">
         {state.auditLogs.slice(0, 6).map((entry) => (
-          <div key={entry.id} className="px-5 py-3 hover:bg-slate-50 transition-colors">
-            <p className="text-xs font-medium text-slate-800 leading-relaxed">
+          <div key={entry.id} className="px-5 py-3 hover:bg-[var(--surface-muted)] transition-colors">
+            <p className="text-xs font-medium text-[var(--foreground)] leading-relaxed">
               {localize(entry.summary, lang)}
             </p>
-            <p className="text-[11px] text-slate-500 mt-1">
+            <p className="text-[11px] text-[var(--muted)] mt-1">
               {localize(entry.actorName, lang)} · {localize(getRoleDefinition(entry.actorRole).label, lang)} ·{" "}
               <span className="font-mono tabular-nums">{formatDateTime(entry.timestamp, lang)}</span>
             </p>
@@ -725,12 +735,12 @@ export default function DashboardView() {
   );
 
   const renderQuickActions = () => (
-    <div className="bg-white border border-slate-200 rounded-xl p-5">
-      <div className="flex items-center justify-between mb-3.5">
-        <h2 className="text-sm font-semibold text-slate-900">
+    <div className="fluent-card p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+        <h2 className="text-sm font-semibold text-[var(--foreground)]">
           {lang === "ar" ? "لوحة العمليات والمسارات السريعة" : "Operational Fast-Path Shortcuts"}
         </h2>
-        <span className="text-xs text-slate-500">
+        <span className="text-xs text-[var(--muted)]">
           {lang === "ar" ? "وصول مباشر للوظائف الأساسية" : "Direct access to daily hospital workflows"}
         </span>
       </div>
@@ -739,10 +749,10 @@ export default function DashboardView() {
         <button
           type="button"
           onClick={() => setScannerOpen(true)}
-          className="p-3 bg-slate-50 hover:bg-teal-50 border border-slate-200 hover:border-teal-300 rounded-lg flex flex-col items-center justify-center text-center gap-2 transition-all cursor-pointer group"
+          className="fluent-card-interactive min-h-[76px] p-3 bg-[var(--surface-muted)] hover:bg-[var(--primary-soft)] hover:border-[var(--primary)]/40 flex flex-col items-center justify-center text-center gap-2 cursor-pointer group"
         >
-          <QrCode className="w-5 h-5 text-teal-700 group-hover:scale-110 transition-transform" />
-          <span className="text-xs font-semibold text-slate-800 group-hover:text-teal-950">
+          <QrCode className="w-5 h-5 text-[var(--primary)] transition-transform group-hover:scale-105" />
+          <span className="text-xs font-semibold text-[var(--foreground)] group-hover:text-[var(--primary)]">
             {t.common.scanLabel}
           </span>
         </button>
@@ -751,10 +761,10 @@ export default function DashboardView() {
           <button
             type="button"
             onClick={() => setActiveNav("assets")}
-            className="p-3 bg-slate-50 hover:bg-teal-50 border border-slate-200 hover:border-teal-300 rounded-lg flex flex-col items-center justify-center text-center gap-2 transition-all cursor-pointer group"
+            className="fluent-card-interactive min-h-[76px] p-3 bg-[var(--surface-muted)] hover:bg-[var(--primary-soft)] hover:border-[var(--primary)]/40 flex flex-col items-center justify-center text-center gap-2 cursor-pointer group"
           >
-            <Plus className="w-5 h-5 text-teal-700 group-hover:scale-110 transition-transform" />
-            <span className="text-xs font-semibold text-slate-800 group-hover:text-teal-950">
+            <Plus className="w-5 h-5 text-[var(--primary)] transition-transform group-hover:scale-105" />
+            <span className="text-xs font-semibold text-[var(--foreground)] group-hover:text-[var(--primary)]">
               {t.dashboard.quickRegister}
             </span>
           </button>
@@ -764,10 +774,10 @@ export default function DashboardView() {
           <button
             type="button"
             onClick={() => setActiveNav("inventory")}
-            className="p-3 bg-slate-50 hover:bg-teal-50 border border-slate-200 hover:border-teal-300 rounded-lg flex flex-col items-center justify-center text-center gap-2 transition-all cursor-pointer group"
+            className="fluent-card-interactive min-h-[76px] p-3 bg-[var(--surface-muted)] hover:bg-[var(--primary-soft)] hover:border-[var(--primary)]/40 flex flex-col items-center justify-center text-center gap-2 cursor-pointer group"
           >
-            <ArrowLeftRight className="w-5 h-5 text-teal-700 group-hover:scale-110 transition-transform" />
-            <span className="text-xs font-semibold text-slate-800 group-hover:text-teal-950">
+            <ArrowLeftRight className="w-5 h-5 text-[var(--primary)] transition-transform group-hover:scale-105" />
+            <span className="text-xs font-semibold text-[var(--foreground)] group-hover:text-[var(--primary)]">
               {t.dashboard.quickMovement}
             </span>
           </button>
@@ -777,23 +787,34 @@ export default function DashboardView() {
           <button
             type="button"
             onClick={() => setActiveNav("custody")}
-            className="p-3 bg-slate-50 hover:bg-teal-50 border border-slate-200 hover:border-teal-300 rounded-lg flex flex-col items-center justify-center text-center gap-2 transition-all cursor-pointer group"
+            className="fluent-card-interactive min-h-[76px] p-3 bg-[var(--surface-muted)] hover:bg-[var(--primary-soft)] hover:border-[var(--primary)]/40 flex flex-col items-center justify-center text-center gap-2 cursor-pointer group"
           >
-            <HandCoins className="w-5 h-5 text-teal-700 group-hover:scale-110 transition-transform" />
-            <span className="text-xs font-semibold text-slate-800 group-hover:text-teal-950">
+            <HandCoins className="w-5 h-5 text-[var(--primary)] transition-transform group-hover:scale-105" />
+            <span className="text-xs font-semibold text-[var(--foreground)] group-hover:text-[var(--primary)]">
               {lang === "ar" ? "تسليم عهدة" : "Assign Custody"}
             </span>
           </button>
         )}
 
+        <button
+          type="button"
+          onClick={() => setActiveNav("annual_audit")}
+          className="fluent-card-interactive min-h-[76px] p-3 bg-[var(--primary-soft)] hover:brightness-95 border-[var(--primary)]/30 flex flex-col items-center justify-center text-center gap-2 cursor-pointer group"
+        >
+          <ScanLine className="w-5 h-5 text-[var(--primary)] transition-transform group-hover:scale-105" />
+          <span className="text-xs font-semibold text-[var(--primary)]">
+            {t.nav.annualAudit}
+          </span>
+        </button>
+
         {can("audit:create") && (
           <button
             type="button"
             onClick={() => setActiveNav("audit")}
-            className="p-3 bg-slate-50 hover:bg-teal-50 border border-slate-200 hover:border-teal-300 rounded-lg flex flex-col items-center justify-center text-center gap-2 transition-all cursor-pointer group"
+            className="fluent-card-interactive min-h-[76px] p-3 bg-[var(--surface-muted)] hover:bg-[var(--primary-soft)] hover:border-[var(--primary)]/40 flex flex-col items-center justify-center text-center gap-2 cursor-pointer group"
           >
-            <ClipboardCheck className="w-5 h-5 text-teal-700 group-hover:scale-110 transition-transform" />
-            <span className="text-xs font-semibold text-slate-800 group-hover:text-teal-950">
+            <ClipboardCheck className="w-5 h-5 text-[var(--primary)] transition-transform group-hover:scale-105" />
+            <span className="text-xs font-semibold text-[var(--foreground)] group-hover:text-[var(--primary)]">
               {lang === "ar" ? "جلسة جرد" : "Audit Session"}
             </span>
           </button>
@@ -806,10 +827,10 @@ export default function DashboardView() {
               setFocusedInventoryTab("requisitions");
               setActiveNav("inventory");
             }}
-            className="p-3 bg-slate-50 hover:bg-teal-50 border border-slate-200 hover:border-teal-300 rounded-lg flex flex-col items-center justify-center text-center gap-2 transition-all cursor-pointer group"
+            className="fluent-card-interactive min-h-[76px] p-3 bg-[var(--surface-muted)] hover:bg-[var(--primary-soft)] hover:border-[var(--primary)]/40 flex flex-col items-center justify-center text-center gap-2 cursor-pointer group"
           >
-            <Package className="w-5 h-5 text-teal-700 group-hover:scale-110 transition-transform" />
-            <span className="text-xs font-semibold text-slate-800 group-hover:text-teal-950">
+            <Package className="w-5 h-5 text-[var(--primary)] transition-transform group-hover:scale-105" />
+            <span className="text-xs font-semibold text-[var(--foreground)] group-hover:text-[var(--primary)]">
               {lang === "ar" ? "طلبات الصرف" : "Requisitions"}
             </span>
           </button>
@@ -842,105 +863,97 @@ export default function DashboardView() {
   return (
     <div className="space-y-6">
       {/* Page Header & Primary Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-            {t.dashboard.title}
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">{t.dashboard.subtitle}</p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {/* Layout Arrangement Button */}
-          <button
-            type="button"
-            onClick={() => setEditMode((v) => !v)}
-            className={`inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium border rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              editMode
-                ? "bg-slate-900 text-white border-slate-900 shadow-xs"
-                : "text-slate-700 bg-white border-slate-300 hover:bg-slate-50"
-            }`}
-            title={
-              lang === "ar"
-                ? "تبديل وضع السحب وإعادة الترتيب التفاعلي"
-                : "Toggle interactive drag & reorder arrangement mode"
-            }
-          >
-            <GripVertical className="w-4 h-4 text-teal-600" />
-            <span>
-              {editMode
-                ? lang === "ar"
-                  ? "إنهاء الترتيب"
-                  : "Done Arranging"
-                : lang === "ar"
-                ? "ترتيب البطاقات"
-                : "Arrange Cards"}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setCustomizerOpen(true)}
-            className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            title={
-              lang === "ar"
-                ? "فتح نافذة تخصيص البطاقات وإخفائها"
-                : "Open customizer modal to reorder or toggle widgets"
-            }
-          >
-            <SlidersHorizontal className="w-4 h-4 text-slate-500" />
-            <span className="hidden sm:inline">
-              {lang === "ar" ? "تخصيص الواجهة" : "Customize"}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setScannerOpen(true)}
-            className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <QrCode className="w-4 h-4 text-teal-700" />
-            {t.common.scanLabel}
-          </button>
-
-          {can("inventory:move") && (
+      <FluentPageHeader
+        title={t.dashboard.title}
+        subtitle={t.dashboard.subtitle}
+        actions={
+          <>
             <button
               type="button"
-              onClick={() => setActiveNav("inventory")}
-              className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              onClick={() => setEditMode((v) => !v)}
+              className={editMode ? fluentBtnPrimary : fluentBtnSecondary}
+              title={
+                lang === "ar"
+                  ? "تبديل وضع السحب وإعادة الترتيب التفاعلي"
+                  : "Toggle interactive drag & reorder arrangement mode"
+              }
             >
-              <ArrowLeftRight className="w-4 h-4 text-slate-500" />
-              {t.dashboard.quickMovement}
+              <GripVertical className={`w-4 h-4 ${editMode ? "text-white" : "text-[var(--primary)]"}`} />
+              <span>
+                {editMode
+                  ? lang === "ar"
+                    ? "إنهاء الترتيب"
+                    : "Done Arranging"
+                  : lang === "ar"
+                  ? "ترتيب البطاقات"
+                  : "Arrange Cards"}
+              </span>
             </button>
-          )}
 
-          {can("asset:create") && (
             <button
               type="button"
-              onClick={() => setActiveNav("assets")}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              onClick={() => setCustomizerOpen(true)}
+              className={fluentBtnSecondary}
+              title={
+                lang === "ar"
+                  ? "فتح نافذة تخصيص البطاقات وإخفائها"
+                  : "Open customizer modal to reorder or toggle widgets"
+              }
             >
-              <Plus className="w-4 h-4" />
-              {t.dashboard.quickRegister}
+              <SlidersHorizontal className="w-4 h-4 text-[var(--muted)]" />
+              <span className="hidden sm:inline">
+                {lang === "ar" ? "تخصيص الواجهة" : "Customize"}
+              </span>
             </button>
-          )}
-        </div>
-      </div>
+
+            <button
+              type="button"
+              onClick={() => setScannerOpen(true)}
+              className={fluentBtnSecondary}
+            >
+              <QrCode className="w-4 h-4 text-[var(--primary)]" />
+              {t.common.scanLabel}
+            </button>
+
+            {can("inventory:move") && (
+              <button
+                type="button"
+                onClick={() => setActiveNav("inventory")}
+                className={fluentBtnSecondary}
+              >
+                <ArrowLeftRight className="w-4 h-4 text-[var(--muted)]" />
+                {t.dashboard.quickMovement}
+              </button>
+            )}
+
+            {can("asset:create") && (
+              <button
+                type="button"
+                onClick={() => setActiveNav("assets")}
+                className={fluentBtnPrimary}
+              >
+                <Plus className="w-4 h-4" />
+                {t.dashboard.quickRegister}
+              </button>
+            )}
+          </>
+        }
+      />
 
       {/* Interactive Drag Arrangement Banner */}
       {editMode && (
-        <div className="bg-slate-900 text-white rounded-xl p-3.5 px-4 flex flex-wrap items-center justify-between gap-3 shadow-md border border-slate-800">
+        <div className="rounded-lg bg-[var(--surface)] border border-[var(--primary)]/40 shadow-[var(--shadow-8)] p-3.5 px-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <span className="p-1.5 rounded-lg bg-teal-500/20 text-teal-300 border border-teal-500/30">
+            <span className="p-1.5 rounded bg-[var(--primary-soft)] text-[var(--primary)]">
               <GripVertical className="w-4 h-4" />
             </span>
             <div>
-              <p className="text-xs font-semibold text-white">
+              <p className="text-xs font-semibold text-[var(--foreground)]">
                 {lang === "ar"
                   ? "وضع الترتيب التفاعلي مفعّل"
                   : "Interactive Arrangement Mode Active"}
               </p>
-              <p className="text-[11px] text-slate-300">
+              <p className="text-[11px] text-[var(--muted)]">
                 {lang === "ar"
                   ? "اسحب أي بطاقة وأفلتها في الموقع المطلوب، أو استخدم أزرار الأسهم لتغيير الترتيب والمحاذاة."
                   : "Drag and drop any card to reposition it, or use the arrow buttons to move up/down and toggle widths."}
@@ -952,7 +965,7 @@ export default function DashboardView() {
             <button
               type="button"
               onClick={resetToDefaultLayout}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 rounded-lg transition-colors cursor-pointer"
+              className={fluentBtnSecondary}
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>{lang === "ar" ? "استعادة الافتراضي" : "Reset Default"}</span>
@@ -960,7 +973,7 @@ export default function DashboardView() {
             <button
               type="button"
               onClick={() => setCustomizerOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 rounded-lg transition-colors cursor-pointer"
+              className={fluentBtnSecondary}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
               <span>{lang === "ar" ? "قائمة التخصيص" : "Customizer List"}</span>
@@ -968,7 +981,7 @@ export default function DashboardView() {
             <button
               type="button"
               onClick={() => setEditMode(false)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-teal-600 hover:bg-teal-500 rounded-lg transition-colors cursor-pointer shadow-xs"
+              className={fluentBtnPrimary}
             >
               <Check className="w-3.5 h-3.5" />
               <span>{lang === "ar" ? "حفظ وإنهاء" : "Done"}</span>

@@ -6,6 +6,8 @@ import {
   AssetCategory,
   AssetCondition,
   AuditItemFinding,
+  DateFormatOption,
+  Language,
   LocationType,
   MaintenanceStatus,
   MaintenanceType,
@@ -39,6 +41,7 @@ const VALID_MAINT_STATUSES = new Set<string>(["scheduled", "in_progress", "compl
 const VALID_LOC_TYPES = new Set<string>(["room", "bay", "zone", "storage", "office"]);
 const VALID_SIGNOFF_ROLES = new Set<string>(["doctor", "technician", "officer"]);
 const VALID_REQ_PRIORITIES = new Set<string>(["routine", "urgent", "critical"]);
+const VALID_DATE_FORMATS = new Set<DateFormatOption>(["YYYY-MM-DD", "DD/MM/YYYY", "MM/DD/YYYY"]);
 
 function validatePngDataUrl(raw: string, fieldName: string): string | null {
   if (!raw) return null;
@@ -915,6 +918,120 @@ export async function POST(req: NextRequest) {
         break;
       }
 
+      case "audit.update": {
+        assertPerm(role, "audit:create");
+        const sessionId = reqStr(payload, "sessionId", 80);
+        const titleObj = asObj(payload.title);
+        const titleEn = reqStr(titleObj, "en", 160);
+        const titleAr = optStr(titleObj, "ar", 160) || titleEn;
+        const scopeType = optStr(payload, "scopeType", 32);
+        const scopeId = optStr(payload, "scopeId", 80);
+
+        runTransaction(db, () => {
+          const existing = db
+            .prepare("SELECT status, scope_type, scope_id, scope_name_en, scope_name_ar FROM audit_sessions WHERE id = ?")
+            .get(sessionId) as
+            | {
+                status: string;
+                scope_type: "department" | "warehouse";
+                scope_id: string;
+                scope_name_en: string;
+                scope_name_ar: string;
+              }
+            | undefined;
+          if (!existing) throw new ApiError(404, "Audit session not found.");
+          if (existing.status !== "in_progress") {
+            throw new ApiError(409, "Only in-progress audit sessions can be edited.");
+          }
+
+          let nextScopeType = existing.scope_type;
+          let nextScopeId = existing.scope_id;
+          let nextScopeNameEn = existing.scope_name_en;
+          let nextScopeNameAr = existing.scope_name_ar;
+
+          if (
+            scopeType &&
+            scopeId &&
+            (scopeType !== existing.scope_type || scopeId !== existing.scope_id)
+          ) {
+            if (scopeType !== "department" && scopeType !== "warehouse") {
+              throw new ApiError(400, "Invalid audit scope type.");
+            }
+            const itemCount = db
+              .prepare("SELECT COUNT(*) as cnt FROM audit_items WHERE session_id = ?")
+              .get(sessionId) as { cnt: number };
+            if (itemCount.cnt > 0) {
+              throw new ApiError(
+                409,
+                "Cannot change audit scope after items have been counted."
+              );
+            }
+            const scope = (
+              scopeType === "department"
+                ? db.prepare("SELECT name_en, name_ar FROM departments WHERE id = ?").get(scopeId)
+                : db.prepare("SELECT name_en, name_ar FROM warehouses WHERE id = ?").get(scopeId)
+            ) as { name_en: string; name_ar: string } | undefined;
+            if (!scope) throw new ApiError(404, "Scope not found.");
+            nextScopeType = scopeType;
+            nextScopeId = scopeId;
+            nextScopeNameEn = scope.name_en;
+            nextScopeNameAr = scope.name_ar;
+          }
+
+          db.prepare(`
+            UPDATE audit_sessions
+            SET title_en = ?, title_ar = ?, scope_type = ?, scope_id = ?, scope_name_en = ?, scope_name_ar = ?
+            WHERE id = ?
+          `).run(
+            titleEn,
+            titleAr,
+            nextScopeType,
+            nextScopeId,
+            nextScopeNameEn,
+            nextScopeNameAr,
+            sessionId
+          );
+
+          insertAuditLog(
+            db,
+            role,
+            "audit.update",
+            "audit",
+            sessionId,
+            `Updated audit session ${sessionId} (${titleEn}).`,
+            `تحديث بيانات جلسة الجرد ${sessionId} (${titleAr}).`,
+            actor
+          );
+        });
+        break;
+      }
+
+      case "audit.delete": {
+        assertPerm(role, "audit:create");
+        const sessionId = reqStr(payload, "sessionId", 80);
+        runTransaction(db, () => {
+          const existing = db
+            .prepare("SELECT status, title_en, title_ar FROM audit_sessions WHERE id = ?")
+            .get(sessionId) as { status: string; title_en: string; title_ar: string } | undefined;
+          if (!existing) throw new ApiError(404, "Audit session not found.");
+          if (existing.status === "approved") {
+            throw new ApiError(409, "Approved audit sessions are locked and cannot be deleted.");
+          }
+          db.prepare("DELETE FROM audit_sessions WHERE id = ?").run(sessionId);
+          insertAuditLog(
+            db,
+            role,
+            "audit.delete",
+            "audit",
+            sessionId,
+            `Deleted audit session ${sessionId} (${existing.title_en}).`,
+            `حذف جلسة الجرد ${sessionId} (${existing.title_ar}).`,
+            actor
+          );
+        });
+        break;
+      }
+
       case "audit.recordItem": {
         assertPerm(role, "audit:count");
         const sessionId = reqStr(payload, "sessionId", 80);
@@ -1197,6 +1314,348 @@ export async function POST(req: NextRequest) {
             sessionId,
             `${decision === "approved" ? "Approved" : "Rejected & reopened"} audit ${sessionId}.`,
             `${decision === "approved" ? "اعتماد" : "رفض وإعادة فتح"} جلسة الجرد ${sessionId}.`,
+            actor
+          );
+        });
+        break;
+      }
+
+      case "annual.create": {
+        assertPerm(role, "audit:create");
+        const parsedYear = Math.floor(Number(payload.fiscalYear ?? new Date().getFullYear()));
+        if (!Number.isFinite(parsedYear) || parsedYear < 2000 || parsedYear > 2100) {
+          throw new ApiError(400, "Invalid fiscal year.");
+        }
+        const includeAssets = payload.includeAssets !== false;
+        const includeSupplies = payload.includeSupplies !== false;
+        if (!includeAssets && !includeSupplies) {
+          throw new ApiError(400, "Select at least assets or supplies for the annual campaign.");
+        }
+        const titleObj = payload.title ? asObj(payload.title) : null;
+        const notes = optStr(payload, "notes", 400) || null;
+
+        runTransaction(db, () => {
+          const maxSeqRow = db
+            .prepare("SELECT COALESCE(MAX(sequence_number), 0) as max_seq FROM annual_campaigns WHERE fiscal_year = ?")
+            .get(parsedYear) as { max_seq: number };
+          let seq = Number(maxSeqRow?.max_seq ?? 0) + 1;
+          let id = `ANN-${parsedYear}-${String(seq).padStart(2, "0")}`;
+          while (db.prepare("SELECT id FROM annual_campaigns WHERE id = ?").get(id)) {
+            seq += 1;
+            id = `ANN-${parsedYear}-${String(seq).padStart(2, "0")}`;
+          }
+          const titleEn =
+            (titleObj ? optStr(titleObj, "en", 160) : "") ||
+            `Annual Inventory ${parsedYear} — #${seq}`;
+          const titleAr =
+            (titleObj ? optStr(titleObj, "ar", 160) : "") ||
+            `الجرد السنوي ${parsedYear} — رقم ${seq}`;
+
+          db.prepare(`
+            INSERT INTO annual_campaigns (
+              id, fiscal_year, sequence_number, title_en, title_ar,
+              include_assets, include_supplies, status, started_by_en, started_by_ar, started_at, notes
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, 'in_progress', ?, ?, ?, ?)
+          `).run(
+            id,
+            parsedYear,
+            seq,
+            titleEn,
+            titleAr,
+            includeAssets ? 1 : 0,
+            includeSupplies ? 1 : 0,
+            actor.en,
+            actor.ar,
+            new Date().toISOString(),
+            notes
+          );
+
+          insertAuditLog(
+            db,
+            role,
+            "annual.create",
+            "audit",
+            id,
+            `Created annual inventory campaign ${id} (${titleEn}).`,
+            `إنشاء حملة الجرد السنوي ${id} (${titleAr}).`,
+            actor
+          );
+        });
+        break;
+      }
+
+      case "annual.recordItem": {
+        assertPerm(role, "audit:count");
+        const campaignId = reqStr(payload, "campaignId", 80);
+        const rawCode = reqStr(payload, "code", 80).toUpperCase();
+        const rawFinding = reqStr(payload, "finding", 32) as AuditItemFinding;
+        if (!VALID_FINDINGS.has(rawFinding)) throw new ApiError(400, "Invalid audit finding.");
+
+        const actualLocEn = optStr(payload, "actualLocationEn", 200) || optStr(payload, "actualLocation", 200);
+        const actualLocAr = optStr(payload, "actualLocationAr", 200) || actualLocEn;
+        const scopeBuildingId = optStr(payload, "buildingId", 80) || null;
+        const scopeFloorId = optStr(payload, "floorId", 80) || null;
+        const scopeDepartmentId = optStr(payload, "departmentId", 80) || null;
+        const scopeLocationId = optStr(payload, "locationId", 80) || null;
+        const warehouseId = optStr(payload, "warehouseId", 80) || null;
+        const notesInput = optStr(payload, "notes", 400);
+
+        let countedQtyInput: number | null = null;
+        if (payload.countedQty !== undefined && payload.countedQty !== null && payload.countedQty !== "") {
+          const parsed = Math.floor(Number(payload.countedQty));
+          if (!Number.isFinite(parsed) || parsed < 0 || parsed > 1_000_000) {
+            throw new ApiError(400, "Invalid counted quantity.");
+          }
+          countedQtyInput = parsed;
+        }
+
+        runTransaction(db, () => {
+          const camp = db
+            .prepare("SELECT status, title_en, title_ar FROM annual_campaigns WHERE id = ?")
+            .get(campaignId) as { status: string; title_en: string; title_ar: string } | undefined;
+          if (!camp) throw new ApiError(404, "Annual inventory campaign not found.");
+          if (camp.status !== "in_progress") {
+            throw new ApiError(409, "Campaign is locked and not open for counting.");
+          }
+
+          const asset = db
+            .prepare(`
+              SELECT a.id, a.name_en, a.name_ar, a.building_en, a.building_ar, a.floor, a.room,
+                     a.department_id, a.location_id, d.building_id AS dept_building_id, d.floor_id AS dept_floor_id
+              FROM assets a
+              LEFT JOIN departments d ON d.id = a.department_id
+              WHERE UPPER(a.id) = ? OR UPPER(a.serial_number) = ?
+            `)
+            .get(rawCode, rawCode) as
+            | {
+                id: string;
+                name_en: string;
+                name_ar: string;
+                building_en: string;
+                building_ar: string;
+                floor: string;
+                room: string;
+                department_id: string;
+                location_id: string | null;
+                dept_building_id: string | null;
+                dept_floor_id: string | null;
+              }
+            | undefined;
+
+          const supply = !asset
+            ? (db
+                .prepare("SELECT id, sku, name_en, name_ar FROM supply_items WHERE UPPER(sku) = ? OR UPPER(id) = ?")
+                .get(rawCode, rawCode) as
+                | { id: string; sku: string; name_en: string; name_ar: string }
+                | undefined)
+            : undefined;
+
+          const canonicalCode = asset ? asset.id : supply ? supply.sku : rawCode;
+          const entityType = asset ? "asset" : supply ? "supply" : "unknown";
+          const nameEn = asset
+            ? asset.name_en
+            : supply
+            ? supply.name_en
+            : `Unregistered Tag (${canonicalCode})`;
+          const nameAr = asset
+            ? asset.name_ar
+            : supply
+            ? supply.name_ar
+            : `وسم غير مسجل (${canonicalCode})`;
+
+          const expEn = asset
+            ? `${asset.building_en} · F${asset.floor} · ${asset.room}`
+            : supply
+            ? warehouseId || "Warehouse Stock"
+            : "Not in Registry";
+          const expAr = asset
+            ? `${asset.building_ar} · ط${asset.floor} · ${asset.room}`
+            : supply
+            ? warehouseId || "رصيد المستودع"
+            : "غير موجود بالسجل";
+
+          const resolvedBuildingId = asset ? asset.dept_building_id ?? scopeBuildingId : scopeBuildingId;
+          const resolvedFloorId = asset ? asset.dept_floor_id ?? scopeFloorId : scopeFloorId;
+          const resolvedDepartmentId = asset ? asset.department_id : scopeDepartmentId;
+          const resolvedLocationId = asset ? asset.location_id ?? scopeLocationId : scopeLocationId;
+
+          let expectedQty: number | null = null;
+          let countedQty: number | null = countedQtyInput;
+          if (supply) {
+            if (warehouseId) {
+              const stockRow = db
+                .prepare("SELECT quantity FROM warehouse_stock WHERE item_id = ? AND warehouse_id = ?")
+                .get(supply.id, warehouseId) as { quantity: number } | undefined;
+              expectedQty = Number(stockRow?.quantity ?? 0);
+            } else {
+              const totalRow = db
+                .prepare("SELECT COALESCE(SUM(quantity), 0) as qty FROM warehouse_stock WHERE item_id = ?")
+                .get(supply.id) as { qty: number };
+              expectedQty = Number(totalRow?.qty ?? 0);
+            }
+            if (countedQty === null && rawFinding === "matched") {
+              countedQty = expectedQty;
+            } else if (countedQty === null && rawFinding === "missing") {
+              countedQty = 0;
+            }
+          }
+
+          const finding: AuditItemFinding = entityType === "unknown" ? "unregistered" : rawFinding;
+          const varianceNote =
+            expectedQty !== null && countedQty !== null && countedQty !== expectedQty
+              ? `Variance ${countedQty - expectedQty > 0 ? "+" : ""}${countedQty - expectedQty} (${countedQty}/${expectedQty})`
+              : null;
+          const resolvedNotes = notesInput || varianceNote;
+          const nowIso = new Date().toISOString();
+
+          const existing = db
+            .prepare("SELECT id FROM annual_count_entries WHERE campaign_id = ? AND UPPER(code) = ?")
+            .get(campaignId, canonicalCode.toUpperCase()) as { id: string } | undefined;
+
+          if (existing) {
+            db.prepare(`
+              UPDATE annual_count_entries
+              SET entity_type = ?, name_en = ?, name_ar = ?,
+                  building_id = ?, floor_id = ?, department_id = ?, location_id = ?,
+                  expected_location_en = ?, expected_location_ar = ?,
+                  actual_location_en = ?, actual_location_ar = ?,
+                  finding = ?, expected_qty = ?, counted_qty = ?,
+                  counted_by_en = ?, counted_by_ar = ?, timestamp = ?, notes = ?
+              WHERE id = ? AND campaign_id = ?
+            `).run(
+              entityType,
+              nameEn,
+              nameAr,
+              resolvedBuildingId,
+              resolvedFloorId,
+              resolvedDepartmentId,
+              resolvedLocationId,
+              expEn,
+              expAr,
+              actualLocEn || expEn,
+              actualLocAr || expAr,
+              finding,
+              expectedQty,
+              countedQty,
+              actor.en,
+              actor.ar,
+              nowIso,
+              resolvedNotes,
+              existing.id,
+              campaignId
+            );
+          } else {
+            db.prepare(`
+              INSERT INTO annual_count_entries (
+                id, campaign_id, code, entity_type, name_en, name_ar,
+                building_id, floor_id, department_id, location_id,
+                expected_location_en, expected_location_ar,
+                actual_location_en, actual_location_ar,
+                finding, expected_qty, counted_qty, counted_by_en, counted_by_ar, timestamp, notes
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            `).run(
+              generateId("ANN"),
+              campaignId,
+              canonicalCode,
+              entityType,
+              nameEn,
+              nameAr,
+              resolvedBuildingId,
+              resolvedFloorId,
+              resolvedDepartmentId,
+              resolvedLocationId,
+              expEn,
+              expAr,
+              actualLocEn || expEn,
+              actualLocAr || expAr,
+              finding,
+              expectedQty,
+              countedQty,
+              actor.en,
+              actor.ar,
+              nowIso,
+              resolvedNotes
+            );
+          }
+
+          insertAuditLog(
+            db,
+            role,
+            "annual.record",
+            "audit",
+            campaignId,
+            `Annual audit ${campaignId}: ${canonicalCode} marked ${finding}.`,
+            `الجرد السنوي ${campaignId}: تسجيل ${canonicalCode} (${finding}).`,
+            actor
+          );
+        });
+        break;
+      }
+
+      case "annual.removeItem": {
+        assertPerm(role, "audit:count");
+        const campaignId = reqStr(payload, "campaignId", 80);
+        const entryId = reqStr(payload, "entryId", 80);
+        runTransaction(db, () => {
+          const camp = db
+            .prepare("SELECT status FROM annual_campaigns WHERE id = ?")
+            .get(campaignId) as { status: string } | undefined;
+          if (!camp) throw new ApiError(404, "Annual inventory campaign not found.");
+          if (camp.status !== "in_progress") {
+            throw new ApiError(409, "Only active campaigns can be modified.");
+          }
+          const entry = db
+            .prepare("SELECT id, code FROM annual_count_entries WHERE id = ? AND campaign_id = ?")
+            .get(entryId, campaignId) as { id: string; code: string } | undefined;
+          if (!entry) throw new ApiError(404, "Annual count entry not found.");
+          db.prepare("DELETE FROM annual_count_entries WHERE id = ? AND campaign_id = ?").run(
+            entryId,
+            campaignId
+          );
+          insertAuditLog(
+            db,
+            role,
+            "annual.remove",
+            "audit",
+            campaignId,
+            `Removed ${entry.code} from annual campaign ${campaignId}.`,
+            `إزالة ${entry.code} من حملة الجرد السنوي ${campaignId}.`,
+            actor
+          );
+        });
+        break;
+      }
+
+      case "annual.updateStatus": {
+        const campaignId = reqStr(payload, "campaignId", 80);
+        const status = reqStr(payload, "status", 32);
+        if (!["in_progress", "pending_approval", "completed", "archived"].includes(status)) {
+          throw new ApiError(400, "Invalid campaign status.");
+        }
+        if (status === "completed" || status === "archived") {
+          assertPerm(role, "audit:approve");
+        } else {
+          assertPerm(role, "audit:count");
+        }
+        runTransaction(db, () => {
+          const camp = db
+            .prepare("SELECT status FROM annual_campaigns WHERE id = ?")
+            .get(campaignId) as { status: string } | undefined;
+          if (!camp) throw new ApiError(404, "Annual inventory campaign not found.");
+          const completedAt = status === "completed" ? new Date().toISOString() : null;
+          db.prepare("UPDATE annual_campaigns SET status = ?, completed_at = COALESCE(?, completed_at) WHERE id = ?").run(
+            status,
+            completedAt,
+            campaignId
+          );
+          insertAuditLog(
+            db,
+            role,
+            status === "completed" ? "annual.complete" : "annual.reopen",
+            "audit",
+            campaignId,
+            `Updated annual campaign ${campaignId} status to ${status}.`,
+            `تحديث حالة الجرد السنوي ${campaignId} إلى ${status}.`,
             actor
           );
         });
@@ -3024,6 +3483,990 @@ export async function POST(req: NextRequest) {
             id,
             `Posted manual journal entry ${entryNumber} (Balanced: ${sumDebit} YER).`,
             `ترحيل قيد يومية متوازن ${entryNumber} (المبلغ: ${sumDebit} ريال يمني).`,
+            actor
+          );
+        });
+        break;
+      }
+
+      case "asset.delete": {
+        assertPerm(role, "asset:deactivate");
+        const id = reqStr(payload, "id", 80);
+        runTransaction(db, () => {
+          const existing = db.prepare("SELECT id, name_en, name_ar FROM assets WHERE id = ?").get(id) as
+            | { id: string; name_en: string; name_ar: string }
+            | undefined;
+          if (!existing) throw new ApiError(404, "Asset not found.");
+          const custodyRef = db.prepare("SELECT COUNT(*) as cnt FROM custody_records WHERE asset_id = ?").get(id) as { cnt: number };
+          const depRef = db.prepare("SELECT COUNT(*) as cnt FROM depreciation_run_lines WHERE asset_id = ?").get(id) as { cnt: number };
+          const jeRef = db.prepare("SELECT COUNT(*) as cnt FROM journal_lines WHERE asset_id = ?").get(id) as { cnt: number };
+          if (custodyRef.cnt > 0 || depRef.cnt > 0 || jeRef.cnt > 0) {
+            throw new ApiError(
+              409,
+              "This asset has linked custody, depreciation, or GL history and cannot be deleted. Deactivate it instead."
+            );
+          }
+          db.prepare("DELETE FROM asset_book_settings WHERE asset_id = ?").run(id);
+          db.prepare("DELETE FROM assets WHERE id = ?").run(id);
+          insertAuditLog(
+            db,
+            role,
+            "asset.delete",
+            "asset",
+            id,
+            `Deleted unreferenced asset ${id} (${existing.name_en}).`,
+            `حذف الأصل غير المرتبط ${id} (${existing.name_ar}).`,
+            actor
+          );
+        });
+        break;
+      }
+
+      case "supply.update": {
+        assertPerm(role, "inventory:create");
+        const id = reqStr(payload, "id", 80);
+        const existing = db.prepare("SELECT * FROM supply_items WHERE id = ?").get(id) as
+          | Record<string, unknown>
+          | undefined;
+        if (!existing) throw new ApiError(404, "Supply item not found.");
+        const category = (optStr(payload, "category", 40) || String(existing.category)) as SupplyItem["category"];
+        if (!VALID_SUPPLY_CATS.has(category)) throw new ApiError(400, "Invalid supply category.");
+        const nameObj = payload.name ? asObj(payload.name) : null;
+        const unitObj = payload.unit ? asObj(payload.unit) : null;
+        const nameEn = nameObj ? reqStr(nameObj, "en", 160) : String(existing.name_en);
+        const nameAr = nameObj ? optStr(nameObj, "ar", 160) || nameEn : String(existing.name_ar);
+        const unitEn = unitObj ? reqStr(unitObj, "en", 60) : String(existing.unit_en);
+        const unitAr = unitObj ? optStr(unitObj, "ar", 60) || unitEn : String(existing.unit_ar);
+        const minStock =
+          payload.minStock !== undefined ? Math.max(0, Math.floor(reqNum(payload, "minStock"))) : Number(existing.min_stock);
+        const unitCost =
+          payload.unitCost !== undefined ? Math.max(0, reqNum(payload, "unitCost")) : Number(existing.unit_cost);
+        const batchNumber = optStr(payload, "batchNumber", 80) || String(existing.batch_number);
+        const expiryDate =
+          payload.expiryDate !== undefined ? optStr(payload, "expiryDate", 32) || null : (existing.expiry_date as string | null);
+
+        runTransaction(db, () => {
+          db.prepare(`
+            UPDATE supply_items
+            SET name_en = ?, name_ar = ?, category = ?, unit_en = ?, unit_ar = ?,
+                min_stock = ?, batch_number = ?, expiry_date = ?, unit_cost = ?
+            WHERE id = ?
+          `).run(nameEn, nameAr, category, unitEn, unitAr, minStock, batchNumber, expiryDate, unitCost, id);
+          insertAuditLog(
+            db,
+            role,
+            "inventory.update",
+            "supply",
+            id,
+            `Updated supply item ${id} (${nameEn}).`,
+            `تحديث الصنف المخزني ${id} (${nameAr}).`,
+            actor
+          );
+        });
+        break;
+      }
+
+      case "supply.delete": {
+        assertPerm(role, "inventory:create");
+        const id = reqStr(payload, "id", 80);
+        runTransaction(db, () => {
+          const existing = db.prepare("SELECT id, sku, name_en, name_ar FROM supply_items WHERE id = ?").get(id) as
+            | { id: string; sku: string; name_en: string; name_ar: string }
+            | undefined;
+          if (!existing) throw new ApiError(404, "Supply item not found.");
+          const movRef = db.prepare("SELECT COUNT(*) as cnt FROM stock_movements WHERE item_id = ?").get(id) as { cnt: number };
+          const reqRef = db.prepare("SELECT COUNT(*) as cnt FROM requisitions WHERE item_id = ?").get(id) as { cnt: number };
+          const poRef = db.prepare("SELECT COUNT(*) as cnt FROM purchase_orders WHERE item_id = ?").get(id) as { cnt: number };
+          const partRef = db.prepare("SELECT COUNT(*) as cnt FROM maintenance_parts WHERE item_id = ?").get(id) as { cnt: number };
+          if (movRef.cnt > 0 || reqRef.cnt > 0 || poRef.cnt > 0 || partRef.cnt > 0) {
+            throw new ApiError(
+              409,
+              "This supply item has linked stock movements, requisitions, purchase orders, or maintenance history and cannot be deleted."
+            );
+          }
+          db.prepare("DELETE FROM supply_items WHERE id = ?").run(id);
+          insertAuditLog(
+            db,
+            role,
+            "inventory.delete",
+            "supply",
+            id,
+            `Deleted supply item ${existing.sku} (${existing.name_en}).`,
+            `حذف الصنف المخزني ${existing.sku} (${existing.name_ar}).`,
+            actor
+          );
+        });
+        break;
+      }
+
+      case "enterprise.org_update": {
+        assertPerm(role, "enterprise:manage");
+        const org = db.prepare("SELECT * FROM organizations LIMIT 1").get() as Record<string, unknown> | undefined;
+        if (!org) throw new ApiError(404, "Organization record not found.");
+        const legalObj = payload.legalName ? asObj(payload.legalName) : null;
+        const cityObj = payload.city ? asObj(payload.city) : null;
+        const legalNameEn = legalObj ? reqStr(legalObj, "en", 200) : String(org.legal_name_en);
+        const legalNameAr = legalObj ? optStr(legalObj, "ar", 200) || legalNameEn : String(org.legal_name_ar);
+        const registrationRef = optStr(payload, "registrationRef", 100) || String(org.registration_ref);
+        const taxNumber = optStr(payload, "taxNumber", 100) || String(org.tax_number);
+        const fiscalYearStart = optStr(payload, "fiscalYearStart", 16) || String(org.fiscal_year_start);
+        const timezone = optStr(payload, "timezone", 80) || String(org.timezone);
+        const cityEn = cityObj ? optStr(cityObj, "en", 100) || String(org.city_en) : String(org.city_en);
+        const cityAr = cityObj ? optStr(cityObj, "ar", 100) || cityEn : String(org.city_ar);
+        const status = optStr(payload, "status", 20) === "suspended" ? "suspended" : "active";
+
+        runTransaction(db, () => {
+          db.prepare(`
+            UPDATE organizations
+            SET legal_name_en = ?, legal_name_ar = ?, registration_ref = ?, tax_number = ?,
+                fiscal_year_start = ?, timezone = ?, city_en = ?, city_ar = ?, status = ?
+            WHERE id = ?
+          `).run(
+            legalNameEn,
+            legalNameAr,
+            registrationRef,
+            taxNumber,
+            fiscalYearStart,
+            timezone,
+            cityEn,
+            cityAr,
+            status,
+            String(org.id)
+          );
+          insertAuditLog(
+            db,
+            role,
+            "enterprise.org_update",
+            "enterprise",
+            String(org.id),
+            `Updated organization profile (${legalNameEn}).`,
+            `تحديث بيانات الكيان المؤسسي (${legalNameAr}).`,
+            actor
+          );
+        });
+        break;
+      }
+
+      case "enterprise.branch_update": {
+        if (!hasPermission(role, "enterprise:manage") && !hasPermission(role, "admin:manage")) {
+          throw new ApiError(403, "Permission enterprise:manage required.");
+        }
+        const id = reqStr(payload, "id", 80);
+        const existing = db.prepare("SELECT * FROM branches WHERE id = ?").get(id) as Record<string, unknown> | undefined;
+        if (!existing) throw new ApiError(404, "Branch not found.");
+        const branchCode = (optStr(payload, "branchCode", 40) || String(existing.branch_code)).toUpperCase();
+        const nameObj = payload.name ? asObj(payload.name) : null;
+        const addrObj = payload.address ? asObj(payload.address) : null;
+        const nameEn = nameObj ? reqStr(nameObj, "en", 160) : String(existing.name_en);
+        const nameAr = nameObj ? optStr(nameObj, "ar", 160) || nameEn : String(existing.name_ar);
+        const addressEn = addrObj ? optStr(addrObj, "en", 300) || String(existing.address_en) : String(existing.address_en);
+        const addressAr = addrObj ? optStr(addrObj, "ar", 300) || addressEn : String(existing.address_ar);
+        const cityId = payload.cityId !== undefined ? optStr(payload, "cityId", 80) || null : (existing.city_id as string | null);
+        const countryCode = optStr(payload, "countryCode", 10) || String(existing.country_code);
+        const isHq = payload.isHeadquarters !== undefined ? Boolean(payload.isHeadquarters) : Number(existing.is_headquarters) === 1;
+        const status = optStr(payload, "status", 20) === "inactive" ? "inactive" : "active";
+
+        runTransaction(db, () => {
+          db.prepare(`
+            UPDATE branches
+            SET branch_code = ?, name_en = ?, name_ar = ?, country_code = ?, city_id = ?,
+                address_en = ?, address_ar = ?, is_headquarters = ?, status = ?
+            WHERE id = ?
+          `).run(branchCode, nameEn, nameAr, countryCode, cityId, addressEn, addressAr, isHq ? 1 : 0, status, id);
+          insertAuditLog(
+            db,
+            role,
+            "enterprise.branch_update",
+            "enterprise",
+            id,
+            `Updated branch ${branchCode} (${nameEn}).`,
+            `تحديث بيانات الفرع ${branchCode} (${nameAr}).`,
+            actor
+          );
+        });
+        break;
+      }
+
+      case "enterprise.branch_delete": {
+        if (!hasPermission(role, "enterprise:manage") && !hasPermission(role, "admin:manage")) {
+          throw new ApiError(403, "Permission enterprise:manage required.");
+        }
+        const id = reqStr(payload, "id", 80);
+        runTransaction(db, () => {
+          const existing = db.prepare("SELECT branch_code, name_en, name_ar, is_headquarters FROM branches WHERE id = ?").get(id) as
+            | { branch_code: string; name_en: string; name_ar: string; is_headquarters: number }
+            | undefined;
+          if (!existing) throw new ApiError(404, "Branch not found.");
+          if (existing.is_headquarters === 1) {
+            throw new ApiError(409, "The headquarters branch cannot be deleted.");
+          }
+          const ccCnt = (db.prepare("SELECT COUNT(*) as cnt FROM cost_centers WHERE branch_id = ?").get(id) as { cnt: number }).cnt;
+          const pplCnt = (db.prepare("SELECT COUNT(*) as cnt FROM people WHERE branch_id = ?").get(id) as { cnt: number }).cnt;
+          const jlCnt = (db.prepare("SELECT COUNT(*) as cnt FROM journal_lines WHERE branch_id = ?").get(id) as { cnt: number }).cnt;
+          if (ccCnt > 0 || pplCnt > 0 || jlCnt > 0) {
+            throw new ApiError(
+              409,
+              "Cannot delete branch referenced by cost centers, personnel, or GL journal lines."
+            );
+          }
+          db.prepare("DELETE FROM branches WHERE id = ?").run(id);
+          insertAuditLog(
+            db,
+            role,
+            "enterprise.branch_delete",
+            "enterprise",
+            id,
+            `Deleted branch ${existing.branch_code} (${existing.name_en}).`,
+            `حذف الفرع ${existing.branch_code} (${existing.name_ar}).`,
+            actor
+          );
+        });
+        break;
+      }
+
+      case "enterprise.cost_center_create": {
+        assertPerm(role, "enterprise:manage");
+        const branchId = reqStr(payload, "branchId", 80);
+        const code = reqStr(payload, "code", 40).toUpperCase();
+        const nameObj = asObj(payload.name);
+        const nameEn = reqStr(nameObj, "en", 160);
+        const nameAr = optStr(nameObj, "ar", 160) || nameEn;
+        const managerName = optStr(payload, "managerName", 140) || "Department Head";
+        const id = generateId("CC");
+
+        runTransaction(db, () => {
+          const br = db.prepare("SELECT id FROM branches WHERE id = ?").get(branchId);
+          if (!br) throw new ApiError(400, "Selected branch does not exist.");
+          db.prepare(`
+            INSERT INTO cost_centers (id, branch_id, code, name_en, name_ar, manager_name)
+            VALUES (?, ?, ?, ?, ?, ?)
+          `).run(id, branchId, code, nameEn, nameAr, managerName);
+          insertAuditLog(
+            db,
+            role,
+            "enterprise.cost_center_create",
+            "enterprise",
+            id,
+            `Created cost center ${code} (${nameEn}).`,
+            `إضافة مركز التكلفة ${code} (${nameAr}).`,
+            actor
+          );
+        });
+        break;
+      }
+
+      case "enterprise.cost_center_update": {
+        assertPerm(role, "enterprise:manage");
+        const id = reqStr(payload, "id", 80);
+        const existing = db.prepare("SELECT * FROM cost_centers WHERE id = ?").get(id) as Record<string, unknown> | undefined;
+        if (!existing) throw new ApiError(404, "Cost center not found.");
+        const branchId = optStr(payload, "branchId", 80) || String(existing.branch_id);
+        const code = (optStr(payload, "code", 40) || String(existing.code)).toUpperCase();
+        const nameObj = payload.name ? asObj(payload.name) : null;
+        const nameEn = nameObj ? reqStr(nameObj, "en", 160) : String(existing.name_en);
+        const nameAr = nameObj ? optStr(nameObj, "ar", 160) || nameEn : String(existing.name_ar);
+        const managerName = optStr(payload, "managerName", 140) || String(existing.manager_name);
+
+        runTransaction(db, () => {
+          db.prepare(`
+            UPDATE cost_centers
+            SET branch_id = ?, code = ?, name_en = ?, name_ar = ?, manager_name = ?
+            WHERE id = ?
+          `).run(branchId, code, nameEn, nameAr, managerName, id);
+          insertAuditLog(
+            db,
+            role,
+            "enterprise.cost_center_update",
+            "enterprise",
+            id,
+            `Updated cost center ${code} (${nameEn}).`,
+            `تحديث مركز التكلفة ${code} (${nameAr}).`,
+            actor
+          );
+        });
+        break;
+      }
+
+      case "enterprise.cost_center_delete": {
+        assertPerm(role, "enterprise:manage");
+        const id = reqStr(payload, "id", 80);
+        runTransaction(db, () => {
+          const existing = db.prepare("SELECT code, name_en, name_ar FROM cost_centers WHERE id = ?").get(id) as
+            | { code: string; name_en: string; name_ar: string }
+            | undefined;
+          if (!existing) throw new ApiError(404, "Cost center not found.");
+          db.prepare("DELETE FROM cost_centers WHERE id = ?").run(id);
+          insertAuditLog(
+            db,
+            role,
+            "enterprise.cost_center_delete",
+            "enterprise",
+            id,
+            `Deleted cost center ${existing.code} (${existing.name_en}).`,
+            `حذف مركز التكلفة ${existing.code} (${existing.name_ar}).`,
+            actor
+          );
+        });
+        break;
+      }
+
+      case "enterprise.exchange_rate_update": {
+        assertPerm(role, "enterprise:manage");
+        const id = reqStr(payload, "id", 80);
+        const existing = db.prepare("SELECT * FROM exchange_rates WHERE id = ?").get(id) as Record<string, unknown> | undefined;
+        if (!existing) throw new ApiError(404, "Exchange rate not found.");
+        const fromCurrency = (optStr(payload, "fromCurrency", 10) || String(existing.from_currency)).toUpperCase();
+        const toCurrency = (optStr(payload, "toCurrency", 10) || String(existing.to_currency)).toUpperCase();
+        const rate = payload.rate !== undefined ? reqNum(payload, "rate") : Number(existing.rate);
+        if (rate <= 0) throw new ApiError(400, "Exchange rate must be positive.");
+        const source = optStr(payload, "source", 140) || String(existing.source);
+        const rateDate = optStr(payload, "rateDate", 32) || String(existing.rate_date);
+        const rawStatus = optStr(payload, "approvalStatus", 20);
+        const approvalStatus =
+          rawStatus === "pending" || rawStatus === "rejected" || rawStatus === "approved"
+            ? rawStatus
+            : String(existing.approval_status);
+
+        runTransaction(db, () => {
+          db.prepare(`
+            UPDATE exchange_rates
+            SET from_currency = ?, to_currency = ?, rate = ?, rate_date = ?, source = ?, approval_status = ?
+            WHERE id = ?
+          `).run(fromCurrency, toCurrency, rate, rateDate, source, approvalStatus, id);
+          insertAuditLog(
+            db,
+            role,
+            "enterprise.exchange_rate_update",
+            "enterprise",
+            id,
+            `Updated exchange rate ${fromCurrency}/${toCurrency} = ${rate}.`,
+            `تحديث سعر الصرف ${fromCurrency}/${toCurrency} = ${rate}.`,
+            actor
+          );
+        });
+        break;
+      }
+
+      case "enterprise.exchange_rate_delete": {
+        assertPerm(role, "enterprise:manage");
+        const id = reqStr(payload, "id", 80);
+        runTransaction(db, () => {
+          const existing = db.prepare("SELECT from_currency, to_currency, rate FROM exchange_rates WHERE id = ?").get(id) as
+            | { from_currency: string; to_currency: string; rate: number }
+            | undefined;
+          if (!existing) throw new ApiError(404, "Exchange rate not found.");
+          db.prepare("DELETE FROM exchange_rates WHERE id = ?").run(id);
+          insertAuditLog(
+            db,
+            role,
+            "enterprise.exchange_rate_delete",
+            "enterprise",
+            id,
+            `Deleted exchange rate ${existing.from_currency}/${existing.to_currency}.`,
+            `حذف سعر الصرف ${existing.from_currency}/${existing.to_currency}.`,
+            actor
+          );
+        });
+        break;
+      }
+
+      case "enterprise.category_create": {
+        assertPerm(role, "enterprise:manage");
+        const code = reqStr(payload, "code", 40).toUpperCase();
+        const nameObj = asObj(payload.name);
+        const nameEn = reqStr(nameObj, "en", 160);
+        const nameAr = optStr(nameObj, "ar", 160) || nameEn;
+        const parentId = optStr(payload, "parentId", 80) || null;
+        const usefulLifeYears = Math.max(1, reqNum(payload, "usefulLifeYears"));
+        const method =
+          optStr(payload, "depreciationMethod", 32) === "declining_balance"
+            ? "declining_balance"
+            : "straight_line";
+        const id = generateId("CAT");
+
+        runTransaction(db, () => {
+          db.prepare(`
+            INSERT INTO asset_categories_efam (id, code, name_en, name_ar, parent_id, useful_life_years, depreciation_method)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+          `).run(id, code, nameEn, nameAr, parentId, usefulLifeYears, method);
+          insertAuditLog(
+            db,
+            role,
+            "enterprise.category_create",
+            "enterprise",
+            id,
+            `Created asset category ${code} (${nameEn}).`,
+            `إضافة تصنيف أصول ${code} (${nameAr}).`,
+            actor
+          );
+        });
+        break;
+      }
+
+      case "enterprise.category_update": {
+        assertPerm(role, "enterprise:manage");
+        const id = reqStr(payload, "id", 80);
+        const existing = db.prepare("SELECT * FROM asset_categories_efam WHERE id = ?").get(id) as Record<string, unknown> | undefined;
+        if (!existing) throw new ApiError(404, "Category not found.");
+        const code = (optStr(payload, "code", 40) || String(existing.code)).toUpperCase();
+        const nameObj = payload.name ? asObj(payload.name) : null;
+        const nameEn = nameObj ? reqStr(nameObj, "en", 160) : String(existing.name_en);
+        const nameAr = nameObj ? optStr(nameObj, "ar", 160) || nameEn : String(existing.name_ar);
+        const usefulLifeYears =
+          payload.usefulLifeYears !== undefined
+            ? Math.max(1, reqNum(payload, "usefulLifeYears"))
+            : Number(existing.useful_life_years);
+        const rawMethod = optStr(payload, "depreciationMethod", 32);
+        const method =
+          rawMethod === "declining_balance" || rawMethod === "straight_line"
+            ? rawMethod
+            : String(existing.depreciation_method);
+
+        runTransaction(db, () => {
+          db.prepare(`
+            UPDATE asset_categories_efam
+            SET code = ?, name_en = ?, name_ar = ?, useful_life_years = ?, depreciation_method = ?
+            WHERE id = ?
+          `).run(code, nameEn, nameAr, usefulLifeYears, method, id);
+          insertAuditLog(
+            db,
+            role,
+            "enterprise.category_update",
+            "enterprise",
+            id,
+            `Updated asset category ${code} (${nameEn}).`,
+            `تحديث تصنيف الأصول ${code} (${nameAr}).`,
+            actor
+          );
+        });
+        break;
+      }
+
+      case "enterprise.category_delete": {
+        assertPerm(role, "enterprise:manage");
+        const id = reqStr(payload, "id", 80);
+        runTransaction(db, () => {
+          const existing = db.prepare("SELECT code, name_en, name_ar FROM asset_categories_efam WHERE id = ?").get(id) as
+            | { code: string; name_en: string; name_ar: string }
+            | undefined;
+          if (!existing) throw new ApiError(404, "Category not found.");
+          const clsCnt = (db.prepare("SELECT COUNT(*) as cnt FROM asset_classes_efam WHERE category_id = ?").get(id) as { cnt: number }).cnt;
+          const childCnt = (db.prepare("SELECT COUNT(*) as cnt FROM asset_categories_efam WHERE parent_id = ?").get(id) as { cnt: number }).cnt;
+          if (clsCnt > 0 || childCnt > 0) {
+            throw new ApiError(409, "Cannot delete a category that has child categories or asset classes.");
+          }
+          db.prepare("DELETE FROM asset_categories_efam WHERE id = ?").run(id);
+          insertAuditLog(
+            db,
+            role,
+            "enterprise.category_delete",
+            "enterprise",
+            id,
+            `Deleted asset category ${existing.code} (${existing.name_en}).`,
+            `حذف تصنيف الأصول ${existing.code} (${existing.name_ar}).`,
+            actor
+          );
+        });
+        break;
+      }
+
+      case "enterprise.person_update": {
+        assertPerm(role, "enterprise:manage");
+        const id = reqStr(payload, "id", 80);
+        const existing = db.prepare("SELECT * FROM people WHERE id = ?").get(id) as Record<string, unknown> | undefined;
+        if (!existing) throw new ApiError(404, "Person not found.");
+        const employeeCode = (optStr(payload, "employeeCode", 50) || String(existing.employee_code)).toUpperCase();
+        const nameObj = payload.name ? asObj(payload.name) : null;
+        const titleObj = payload.title ? asObj(payload.title) : null;
+        const nameEn = nameObj ? reqStr(nameObj, "en", 160) : String(existing.name_en);
+        const nameAr = nameObj ? optStr(nameObj, "ar", 160) || nameEn : String(existing.name_ar);
+        const titleEn = titleObj ? optStr(titleObj, "en", 140) || String(existing.title_en) : String(existing.title_en);
+        const titleAr = titleObj ? optStr(titleObj, "ar", 140) || titleEn : String(existing.title_ar);
+        const email = optStr(payload, "email", 140) || String(existing.email);
+        const phone = optStr(payload, "phone", 50) || String(existing.phone);
+        const branchId = optStr(payload, "branchId", 80) || String(existing.branch_id);
+        const departmentId = optStr(payload, "departmentId", 80) || String(existing.department_id);
+        const status = optStr(payload, "status", 20) === "inactive" ? "inactive" : "active";
+
+        runTransaction(db, () => {
+          db.prepare(`
+            UPDATE people
+            SET employee_code = ?, name_en = ?, name_ar = ?, email = ?, phone = ?,
+                branch_id = ?, department_id = ?, title_en = ?, title_ar = ?, status = ?
+            WHERE id = ?
+          `).run(employeeCode, nameEn, nameAr, email, phone, branchId, departmentId, titleEn, titleAr, status, id);
+          insertAuditLog(
+            db,
+            role,
+            "enterprise.person_update",
+            "enterprise",
+            id,
+            `Updated custodian profile ${employeeCode} (${nameEn}).`,
+            `تحديث بيانات أمين العهدة ${employeeCode} (${nameAr}).`,
+            actor
+          );
+        });
+        break;
+      }
+
+      case "enterprise.person_delete": {
+        assertPerm(role, "enterprise:manage");
+        const id = reqStr(payload, "id", 80);
+        runTransaction(db, () => {
+          const existing = db.prepare("SELECT employee_code, name_en, name_ar FROM people WHERE id = ?").get(id) as
+            | { employee_code: string; name_en: string; name_ar: string }
+            | undefined;
+          if (!existing) throw new ApiError(404, "Person not found.");
+          db.prepare("DELETE FROM people WHERE id = ?").run(id);
+          insertAuditLog(
+            db,
+            role,
+            "enterprise.person_delete",
+            "enterprise",
+            id,
+            `Deleted custodian profile ${existing.employee_code} (${existing.name_en}).`,
+            `حذف ملف أمين العهدة ${existing.employee_code} (${existing.name_ar}).`,
+            actor
+          );
+        });
+        break;
+      }
+
+      case "enterprise.company_update": {
+        assertPerm(role, "enterprise:manage");
+        const id = reqStr(payload, "id", 80);
+        const existing = db.prepare("SELECT * FROM companies WHERE id = ?").get(id) as Record<string, unknown> | undefined;
+        if (!existing) throw new ApiError(404, "Company not found.");
+        const code = (optStr(payload, "code", 50) || String(existing.code)).toUpperCase();
+        const nameObj = payload.name ? asObj(payload.name) : null;
+        const cityObj = payload.city ? asObj(payload.city) : null;
+        const nameEn = nameObj ? reqStr(nameObj, "en", 160) : String(existing.name_en);
+        const nameAr = nameObj ? optStr(nameObj, "ar", 160) || nameEn : String(existing.name_ar);
+        const taxReference = optStr(payload, "taxReference", 80) || String(existing.tax_reference);
+        const contactPerson = optStr(payload, "contactPerson", 120) || String(existing.contact_person);
+        const phone = optStr(payload, "phone", 50) || String(existing.phone);
+        const email = optStr(payload, "email", 120) || String(existing.email);
+        const cityEn = cityObj ? optStr(cityObj, "en", 80) || String(existing.city_en) : String(existing.city_en);
+        const cityAr = cityObj ? optStr(cityObj, "ar", 80) || cityEn : String(existing.city_ar);
+        const countryCode = optStr(payload, "countryCode", 10) || String(existing.country_code);
+        const status = optStr(payload, "status", 20) === "inactive" ? "inactive" : "active";
+
+        runTransaction(db, () => {
+          db.prepare(`
+            UPDATE companies
+            SET code = ?, name_en = ?, name_ar = ?, tax_reference = ?, contact_person = ?,
+                phone = ?, email = ?, city_en = ?, city_ar = ?, country_code = ?, status = ?
+            WHERE id = ?
+          `).run(code, nameEn, nameAr, taxReference, contactPerson, phone, email, cityEn, cityAr, countryCode, status, id);
+          insertAuditLog(
+            db,
+            role,
+            "enterprise.company_update",
+            "enterprise",
+            id,
+            `Updated company/supplier ${code} (${nameEn}).`,
+            `تحديث بيانات الشركة/المورد ${code} (${nameAr}).`,
+            actor
+          );
+        });
+        break;
+      }
+
+      case "enterprise.company_delete": {
+        assertPerm(role, "enterprise:manage");
+        const id = reqStr(payload, "id", 80);
+        runTransaction(db, () => {
+          const existing = db.prepare("SELECT code, name_en, name_ar FROM companies WHERE id = ?").get(id) as
+            | { code: string; name_en: string; name_ar: string }
+            | undefined;
+          if (!existing) throw new ApiError(404, "Company not found.");
+          db.prepare("DELETE FROM companies WHERE id = ?").run(id);
+          insertAuditLog(
+            db,
+            role,
+            "enterprise.company_delete",
+            "enterprise",
+            id,
+            `Deleted company/supplier ${existing.code} (${existing.name_en}).`,
+            `حذف الشركة/المورد ${existing.code} (${existing.name_ar}).`,
+            actor
+          );
+        });
+        break;
+      }
+
+      case "enterprise.journal_entry_reverse": {
+        assertPerm(role, "enterprise:manage");
+        const id = reqStr(payload, "id", 80);
+        runTransaction(db, () => {
+          const orig = db.prepare("SELECT * FROM journal_entries WHERE id = ?").get(id) as Record<string, unknown> | undefined;
+          if (!orig) throw new ApiError(404, "Journal entry not found.");
+          if (String(orig.status) === "reversed") {
+            throw new ApiError(409, "This journal entry has already been reversed.");
+          }
+          const origLines = db.prepare("SELECT * FROM journal_lines WHERE entry_id = ?").all(id) as Record<string, unknown>[];
+          const revId = generateId("JE");
+          const revNum = `REV-${String(orig.entry_number)}`.slice(0, 50);
+          const now = new Date().toISOString();
+
+          db.prepare("UPDATE journal_entries SET status = 'reversed' WHERE id = ?").run(id);
+          db.prepare(`
+            INSERT INTO journal_entries (id, book_id, entry_number, accounting_date, description_en, description_ar, total_debit, total_credit, status, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'posted', ?)
+          `).run(
+            revId,
+            String(orig.book_id),
+            revNum,
+            now.slice(0, 10),
+            `Reversal of ${String(orig.entry_number)}`,
+            `قيد عكسي للقيد ${String(orig.entry_number)}`,
+            Number(orig.total_credit),
+            Number(orig.total_debit),
+            now
+          );
+
+          const insJl = db.prepare(`
+            INSERT INTO journal_lines (id, entry_id, account_id, debit, credit, currency_code, functional_amount, branch_id, asset_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `);
+          for (const l of origLines) {
+            insJl.run(
+              generateId("JEL"),
+              revId,
+              String(l.account_id),
+              Number(l.credit),
+              Number(l.debit),
+              String(l.currency_code),
+              Number(l.functional_amount),
+              (l.branch_id as string | null) ?? null,
+              (l.asset_id as string | null) ?? null
+            );
+          }
+
+          insertAuditLog(
+            db,
+            role,
+            "enterprise.journal_entry_reverse",
+            "enterprise",
+            id,
+            `Reversed journal entry ${String(orig.entry_number)} via balanced entry ${revNum}.`,
+            `عكس قيد اليومية ${String(orig.entry_number)} بالقيد المتوازن ${revNum}.`,
+            actor
+          );
+        });
+        break;
+      }
+
+      case "settings.update": {
+        assertPerm(role, "admin:manage");
+        const rawLang = reqStr(payload, "defaultLanguage", 5);
+        if (rawLang !== "en" && rawLang !== "ar") {
+          throw new ApiError(400, "Invalid defaultLanguage.");
+        }
+        const defaultLanguage: Language = rawLang;
+        const defaultCurrency = reqStr(payload, "defaultCurrency", 10).toUpperCase();
+        const currExists = db
+          .prepare("SELECT code FROM currencies WHERE code = ?")
+          .get(defaultCurrency) as { code: string } | undefined;
+        if (!currExists) {
+          throw new ApiError(400, "Selected defaultCurrency does not exist.");
+        }
+
+        const fiscalYearStartMonth = Math.round(reqNum(payload, "fiscalYearStartMonth"));
+        if (fiscalYearStartMonth < 1 || fiscalYearStartMonth > 12) {
+          throw new ApiError(400, "fiscalYearStartMonth must be between 1 and 12.");
+        }
+
+        const dateFormat = reqStr(payload, "dateFormat", 20) as DateFormatOption;
+        if (!VALID_DATE_FORMATS.has(dateFormat)) {
+          throw new ApiError(400, "Invalid dateFormat.");
+        }
+
+        const assetTagPrefix = reqStr(payload, "assetTagPrefix", 16).toUpperCase();
+        const supplySkuPrefix = reqStr(payload, "supplySkuPrefix", 16).toUpperCase();
+        if (!/^[A-Z0-9-]{2,16}$/.test(assetTagPrefix) || !/^[A-Z0-9-]{2,16}$/.test(supplySkuPrefix)) {
+          throw new ApiError(400, "Prefixes must be 2–16 alphanumeric or hyphen characters.");
+        }
+
+        const autoGenerateTags = Boolean(payload.autoGenerateTags);
+        const warrantyAlertDays = Math.round(reqNum(payload, "warrantyAlertDays"));
+        if (warrantyAlertDays < 0 || warrantyAlertDays > 730) {
+          throw new ApiError(400, "warrantyAlertDays must be between 0 and 730.");
+        }
+        const expiryAlertDays = Math.round(reqNum(payload, "expiryAlertDays"));
+        if (expiryAlertDays < 0 || expiryAlertDays > 730) {
+          throw new ApiError(400, "expiryAlertDays must be between 0 and 730.");
+        }
+        const lowStockThresholdPercent = Math.round(reqNum(payload, "lowStockThresholdPercent"));
+        if (lowStockThresholdPercent < 10 || lowStockThresholdPercent > 300) {
+          throw new ApiError(400, "lowStockThresholdPercent must be between 10 and 300.");
+        }
+        const enforceFefoIssue = Boolean(payload.enforceFefoIssue);
+        const requirePoApprovalAbove = Number(reqNum(payload, "requirePoApprovalAbove"));
+        if (requirePoApprovalAbove < 0 || requirePoApprovalAbove > 100000000) {
+          throw new ApiError(400, "requirePoApprovalAbove must be non-negative.");
+        }
+        const requireCustodyChecklist = Boolean(payload.requireCustodyChecklist);
+        const custodyAckSlaDays = Math.round(reqNum(payload, "custodyAckSlaDays"));
+        if (custodyAckSlaDays < 1 || custodyAckSlaDays > 90) {
+          throw new ApiError(400, "custodyAckSlaDays must be between 1 and 90.");
+        }
+        const allowUnregisteredAuditTags = Boolean(payload.allowUnregisteredAuditTags);
+        const continuousBarcodeScanDefault = Boolean(payload.continuousBarcodeScanDefault);
+        const annualFiscalYear = Math.round(reqNum(payload, "annualFiscalYear"));
+        if (annualFiscalYear < 2020 || annualFiscalYear > 2050) {
+          throw new ApiError(400, "annualFiscalYear must be between 2020 and 2050.");
+        }
+        const sessionTimeoutMinutes = Math.round(reqNum(payload, "sessionTimeoutMinutes"));
+        if (sessionTimeoutMinutes < 15 || sessionTimeoutMinutes > 1440) {
+          throw new ApiError(400, "sessionTimeoutMinutes must be between 15 and 1440.");
+        }
+        const auditLogRetentionDays = Math.round(reqNum(payload, "auditLogRetentionDays"));
+        if (auditLogRetentionDays < 30 || auditLogRetentionDays > 3650) {
+          throw new ApiError(400, "auditLogRetentionDays must be between 30 and 3650.");
+        }
+        const now = new Date().toISOString();
+
+        runTransaction(db, () => {
+          db.prepare(`
+            INSERT INTO system_settings (
+              id, default_language, default_currency, fiscal_year_start_month, date_format,
+              asset_tag_prefix, supply_sku_prefix, auto_generate_tags,
+              warranty_alert_days, expiry_alert_days, low_stock_threshold_percent,
+              enforce_fefo_issue, require_po_approval_above,
+              require_custody_checklist, custody_ack_sla_days,
+              allow_unregistered_audit_tags, continuous_barcode_scan_default, annual_fiscal_year,
+              session_timeout_minutes, audit_log_retention_days, updated_at
+            ) VALUES ('default', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+              default_language = excluded.default_language,
+              default_currency = excluded.default_currency,
+              fiscal_year_start_month = excluded.fiscal_year_start_month,
+              date_format = excluded.date_format,
+              asset_tag_prefix = excluded.asset_tag_prefix,
+              supply_sku_prefix = excluded.supply_sku_prefix,
+              auto_generate_tags = excluded.auto_generate_tags,
+              warranty_alert_days = excluded.warranty_alert_days,
+              expiry_alert_days = excluded.expiry_alert_days,
+              low_stock_threshold_percent = excluded.low_stock_threshold_percent,
+              enforce_fefo_issue = excluded.enforce_fefo_issue,
+              require_po_approval_above = excluded.require_po_approval_above,
+              require_custody_checklist = excluded.require_custody_checklist,
+              custody_ack_sla_days = excluded.custody_ack_sla_days,
+              allow_unregistered_audit_tags = excluded.allow_unregistered_audit_tags,
+              continuous_barcode_scan_default = excluded.continuous_barcode_scan_default,
+              annual_fiscal_year = excluded.annual_fiscal_year,
+              session_timeout_minutes = excluded.session_timeout_minutes,
+              audit_log_retention_days = excluded.audit_log_retention_days,
+              updated_at = excluded.updated_at
+          `).run(
+            defaultLanguage,
+            defaultCurrency,
+            fiscalYearStartMonth,
+            dateFormat,
+            assetTagPrefix,
+            supplySkuPrefix,
+            autoGenerateTags ? 1 : 0,
+            warrantyAlertDays,
+            expiryAlertDays,
+            lowStockThresholdPercent,
+            enforceFefoIssue ? 1 : 0,
+            requirePoApprovalAbove,
+            requireCustodyChecklist ? 1 : 0,
+            custodyAckSlaDays,
+            allowUnregisteredAuditTags ? 1 : 0,
+            continuousBarcodeScanDefault ? 1 : 0,
+            annualFiscalYear,
+            sessionTimeoutMinutes,
+            auditLogRetentionDays,
+            now
+          );
+
+          insertAuditLog(
+            db,
+            role,
+            "settings.update",
+            "system",
+            "default",
+            `Updated workspace system settings (${assetTagPrefix} / ${defaultCurrency}, warranty ${warrantyAlertDays}d, expiry ${expiryAlertDays}d).`,
+            `تحديث إعدادات وتكوينات النظام (${assetTagPrefix} / ${defaultCurrency}، الضمان ${warrantyAlertDays} يوم، الصلاحية ${expiryAlertDays} يوم).`,
+            actor
+          );
+        });
+        break;
+      }
+
+      case "asset.scan_ping": {
+        const assetId = reqStr(payload, "assetId", 80);
+        const locEn = optStr(payload, "locationEn", 160);
+        const locAr = optStr(payload, "locationAr", 160) || locEn;
+        const now = new Date().toISOString();
+        runTransaction(db, () => {
+          const existing = db.prepare("SELECT id, name_en, name_ar FROM assets WHERE id = ?").get(assetId) as
+            | { id: string; name_en: string; name_ar: string }
+            | undefined;
+          if (!existing) return;
+          db.prepare(`
+            UPDATE assets
+            SET last_seen_at = ?,
+                last_seen_location_en = CASE WHEN ? <> '' THEN ? ELSE last_seen_location_en END,
+                last_seen_location_ar = CASE WHEN ? <> '' THEN ? ELSE last_seen_location_ar END,
+                last_seen_by_en = ?,
+                last_seen_by_ar = ?
+            WHERE id = ?
+          `).run(now, locEn, locEn, locAr, locAr, actor.en, actor.ar, assetId);
+        });
+        break;
+      }
+
+      case "asset.link_tag": {
+        assertPerm(role, "asset:edit");
+        const assetId = reqStr(payload, "assetId", 80);
+        const newTag = reqStr(payload, "newTag", 80).toUpperCase();
+        runTransaction(db, () => {
+          const existing = db.prepare("SELECT * FROM assets WHERE id = ?").get(assetId) as
+            | Record<string, unknown>
+            | undefined;
+          if (!existing) throw new ApiError(404, "Target asset not found.");
+          if (assetId === newTag) return;
+          const conflict = db.prepare("SELECT id FROM assets WHERE id = ?").get(newTag);
+          if (conflict) {
+            throw new ApiError(409, `Tag ${newTag} is already registered to another asset.`);
+          }
+          const skuConflict = db.prepare("SELECT id FROM supply_items WHERE id = ? OR sku = ?").get(newTag, newTag);
+          if (skuConflict) {
+            throw new ApiError(409, `Tag ${newTag} is already registered to a warehouse item.`);
+          }
+
+          db.prepare("UPDATE custody_records SET asset_id = ? WHERE asset_id = ?").run(newTag, assetId);
+          db.prepare("UPDATE maintenance_orders SET asset_id = ? WHERE asset_id = ?").run(newTag, assetId);
+          db.prepare("UPDATE asset_documents SET asset_id = ? WHERE asset_id = ?").run(newTag, assetId);
+          db.prepare("UPDATE asset_book_settings SET asset_id = ? WHERE asset_id = ?").run(newTag, assetId);
+          db.prepare("UPDATE journal_lines SET asset_id = ? WHERE asset_id = ?").run(newTag, assetId);
+          db.prepare("UPDATE assets SET id = ? WHERE id = ?").run(newTag, assetId);
+
+          insertAuditLog(
+            db,
+            role,
+            "asset.link_tag",
+            "asset",
+            newTag,
+            `Linked physical QR tag ${newTag} to asset (${String(existing.name_en)}). Previous ID: ${assetId}.`,
+            `ربط ملصق الباركود ${newTag} بالأصل (${String(existing.name_ar)}). الرمز السابق: ${assetId}.`,
+            actor
+          );
+        });
+        break;
+      }
+
+      case "asset.quick_onboard": {
+        assertPerm(role, "asset:create");
+        const scannedTag = reqStr(payload, "tag", 80).toUpperCase();
+        const conflict = db.prepare("SELECT id FROM assets WHERE id = ?").get(scannedTag);
+        if (conflict) {
+          throw new ApiError(409, `Tag ${scannedTag} is already registered to an asset.`);
+        }
+        const nameEn = reqStr(payload, "nameEn", 160);
+        const nameAr = optStr(payload, "nameAr", 160) || nameEn;
+        const rawCat = optStr(payload, "category", 50) || "medical";
+        const category = VALID_CATEGORIES.has(rawCat) ? (rawCat as AssetCategory) : "medical";
+        const deptId = reqStr(payload, "departmentId", 80);
+        const dept = db.prepare("SELECT * FROM departments WHERE id = ?").get(deptId) as Record<string, unknown> | undefined;
+        if (!dept) throw new ApiError(400, "Selected department does not exist.");
+
+        const room = optStr(payload, "room", 80) || "Floor Area";
+        const serialNumber = optStr(payload, "serialNumber", 100) || `SN-${scannedTag}`;
+        const condition = optStr(payload, "condition", 20) || "good";
+        const now = new Date().toISOString();
+        const today = now.slice(0, 10);
+        const warrantyDate = new Date();
+        warrantyDate.setFullYear(warrantyDate.getFullYear() + 2);
+
+        runTransaction(db, () => {
+          db.prepare(`
+            INSERT INTO assets (
+              id, category, name_en, name_ar, description_en, description_ar,
+              manufacturer, model, serial_number, acquisition_date, acquisition_cost,
+              warranty_until, condition, status, department_id, location_id, building_en, building_ar,
+              floor, room, custodian_id, custodian_name_en, custodian_name_ar, last_maintenance_date, notes,
+              last_seen_at, last_seen_location_en, last_seen_location_ar, last_seen_by_en, last_seen_by_ar, is_kit
+            ) VALUES (?, ?, ?, ?, '', '', 'Hospital Inbound', 'Model-Standard', ?, ?, 0, ?, ?, 'active', ?, NULL, ?, ?, ?, ?, NULL, NULL, NULL, ?, 'Field quick-onboarded via scan', ?, ?, ?, ?, ?, 0)
+          `).run(
+            scannedTag,
+            category,
+            nameEn,
+            nameAr,
+            serialNumber,
+            today,
+            warrantyDate.toISOString().slice(0, 10),
+            VALID_CONDITIONS.has(condition) ? condition : "good",
+            deptId,
+            String(dept.building_en),
+            String(dept.building_ar),
+            String(dept.floor),
+            room,
+            today,
+            now,
+            `${String(dept.building_en)} - ${room}`,
+            `${String(dept.building_ar)} - ${room}`,
+            actor.en,
+            actor.ar
+          );
+
+          insertAuditLog(
+            db,
+            role,
+            "asset.quick_onboard",
+            "asset",
+            scannedTag,
+            `Fast onboarded field asset ${scannedTag} (${nameEn}) in ${String(dept.building_en)} ${room}.`,
+            `تسجيل ميداني سريع للأصل ${scannedTag} (${nameAr}) في ${String(dept.building_ar)} ${room}.`,
+            actor
+          );
+        });
+        break;
+      }
+
+      case "asset.report_issue": {
+        const assetId = reqStr(payload, "assetId", 80);
+        const titleEn = reqStr(payload, "titleEn", 200);
+        const titleAr = optStr(payload, "titleAr", 200) || titleEn;
+        const notes = optStr(payload, "notes", 600);
+        const type = optStr(payload, "type", 40) || "corrective";
+        const today = new Date().toISOString().slice(0, 10);
+        const orderId = generateId("MO");
+
+        runTransaction(db, () => {
+          const asset = db.prepare("SELECT * FROM assets WHERE id = ?").get(assetId) as Record<string, unknown> | undefined;
+          if (!asset) throw new ApiError(404, "Asset not found.");
+
+          db.prepare(`
+            INSERT INTO maintenance_orders (
+              id, asset_id, type, title_en, title_ar, scheduled_date, status,
+              technician_en, technician_ar, cost, notes, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, 'scheduled', 'Biomedical On-Call Team', 'فريق الصيانة الطبية المناوب', 0, ?, datetime('now'))
+          `).run(
+            orderId,
+            assetId,
+            VALID_MAINT_TYPES.has(type) ? type : "corrective",
+            titleEn,
+            titleAr,
+            today,
+            notes || `Reported via QR label quick scan by ${actor.en}`
+          );
+
+          if (String(asset.status) === "active") {
+            db.prepare("UPDATE assets SET status = 'in_maintenance' WHERE id = ?").run(assetId);
+          }
+
+          insertAuditLog(
+            db,
+            role,
+            "asset.report_issue",
+            "asset",
+            assetId,
+            `Reported urgent issue on ${assetId}: ${titleEn}. Work order: ${orderId}.`,
+            `إبلاغ عن عطل طارئ في الأصل ${assetId}: ${titleAr}. أمر عمل الصيانة: ${orderId}.`,
             actor
           );
         });

@@ -7,6 +7,7 @@ import {
   Check,
   ClipboardCheck,
   Download,
+  Eye,
   FileText,
   PackagePlus,
   Pencil,
@@ -38,6 +39,15 @@ import {
   QrCodeGraphic,
 } from "./BarcodeQr";
 import BatchAssetQrLabelModal from "./BatchAssetQrLabelModal";
+import { DataTableToolbar, EmptyState, SkeletonTable, getDensityClasses } from "./ui/primitives";
+import {
+  FluentMessageBar,
+  FluentPageHeader,
+  ViewLayoutToggle,
+  fluentBtnPrimary,
+  fluentBtnSecondary,
+  fluentBtnSubtleAccent,
+} from "./ui/CrudPageLayout";
 
 function splitCsvLine(line: string): string[] {
   const result: string[] = [];
@@ -192,7 +202,6 @@ export default function AssetsView() {
     can,
     createAsset,
     updateAsset,
-    toggleAssetDeactivation,
     bulkImportAssets,
     uploadAssetDocument,
     deleteAssetDocument,
@@ -202,8 +211,20 @@ export default function AssetsView() {
     focusedAssetId,
     setFocusedAssetId,
     setScannerOpen,
+    setLabelStudioOpen,
+    setLabelStudioAssetId,
     setActiveNav,
+    hydrated,
+    tableDensity,
+    setTableDensity,
+    savedViews,
+    saveTableView,
+    deleteTableView,
+    openCrudPage,
+    viewLayout,
+    setViewLayout,
   } = useMandab();
+  const assetDc = getDensityClasses(tableDensity);
 
   const [query, setQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<"all" | AssetCategory>("all");
@@ -610,33 +631,6 @@ export default function AssetsView() {
     }
   };
 
-  const openCreateModal = () => {
-    setEditingAsset(null);
-    const defaultBld = state.buildings[0];
-    const defaultFlr = defaultBld
-      ? state.floors.find((f) => f.buildingId === defaultBld.id)
-      : state.floors[0];
-    const defaultDept =
-      (defaultFlr && state.departments.find((d) => d.floorId === defaultFlr.id)) ||
-      (defaultBld && state.departments.find((d) => d.buildingId === defaultBld.id)) ||
-      state.departments[0];
-    const defaultLoc = defaultDept
-      ? state.locations.find((l) => l.departmentId === defaultDept.id)
-      : undefined;
-    setForm({
-      ...emptyForm(defaultDept?.id ?? "dept-icu"),
-      buildingId: defaultBld?.id ?? "",
-      floorId: defaultFlr?.id ?? "",
-      locationId: defaultLoc?.id ?? "",
-      buildingEn: defaultBld?.name.en ?? "Tower A",
-      buildingAr: defaultBld?.name.ar ?? "البرج أ",
-      floor: defaultFlr?.code ?? "1",
-      room: defaultLoc?.code ?? "",
-    });
-    setFormError(null);
-    setFormOpen(true);
-  };
-
   const openEditModal = (asset: Asset) => {
     setEditingAsset(asset);
     const loc = asset.locationId ? state.locations.find((l) => l.id === asset.locationId) : undefined;
@@ -764,150 +758,166 @@ export default function AssetsView() {
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{t.assets.title}</h1>
-          <p className="text-sm text-slate-500 mt-1">{t.assets.subtitle}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => setScannerOpen(true)}
-            className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <QrCode className="w-4 h-4 text-teal-700" />
-            {t.common.scanLabel}
-          </button>
-          <button
-            type="button"
-            onClick={() => setBatchQrModalOpen(true)}
-            disabled={filtered.length === 0}
-            className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-teal-900 bg-teal-50 hover:bg-teal-100 border border-teal-200 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
-            title={
-              lang === "ar"
-                ? "طباعة ملصقات QR المجمعة للأصول المفلترة"
-                : "Print batch QR code labels for filtered assets"
-            }
-          >
-            <QrCode className="w-4 h-4 text-teal-700" />
-            {checkedIds.length > 0
-              ? lang === "ar"
-                ? `طباعة ملصقات QR (${checkedIds.length})`
-                : `Batch QR Labels (${checkedIds.length})`
-              : lang === "ar"
-              ? `طباعة ملصقات QR (${filtered.length})`
-              : `Batch QR Labels (${filtered.length})`}
-          </button>
-          <button
-            type="button"
-            onClick={() => setRosterReportOpen(true)}
-            disabled={filtered.length === 0}
-            className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <ClipboardCheck className="w-4 h-4 text-teal-700" />
-            {lang === "ar" ? "تقرير الأصول" : "Roster Report"}
-          </button>
-          {can("asset:create") && (
+      <FluentPageHeader
+        title={t.assets.title}
+        subtitle={t.assets.subtitle}
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={() => setScannerOpen(true)}
+              className={fluentBtnSecondary}
+            >
+              <QrCode className="w-4 h-4 text-[var(--primary)]" />
+              {t.common.scanLabel}
+            </button>
             <button
               type="button"
               onClick={() => {
-                setImportSummary(null);
-                setImportOpen(true);
+                setLabelStudioAssetId(null);
+                setLabelStudioOpen(true);
               }}
-              className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className={fluentBtnSecondary}
+              title={
+                lang === "ar"
+                  ? "استوديو طباعة الباركود والملصقات الحرارية"
+                  : "Label Print Studio (Barcodes & QR)"
+              }
             >
-              <Upload className="w-4 h-4 text-slate-500" />
-              {lang === "ar" ? "استيراد CSV" : "Import CSV"}
+              <Printer className="w-4 h-4 text-[var(--primary)]" />
+              <span>{lang === "ar" ? "استوديو الملصقات" : "Label Studio"}</span>
             </button>
-          )}
-          {can("export:csv") && (
             <button
               type="button"
-              onClick={handleExport}
-              className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              onClick={() => setBatchQrModalOpen(true)}
+              disabled={filtered.length === 0}
+              className={fluentBtnSubtleAccent}
+              title={
+                lang === "ar"
+                  ? "طباعة ملصقات QR المجمعة للأصول المفلترة"
+                  : "Print batch QR code labels for filtered assets"
+              }
             >
-              <Download className="w-4 h-4 text-slate-500" />
-              {t.common.exportCsv}
+              <QrCode className="w-4 h-4" />
+              {checkedIds.length > 0
+                ? lang === "ar"
+                  ? `طباعة ملصقات QR (${checkedIds.length})`
+                  : `Batch QR Labels (${checkedIds.length})`
+                : lang === "ar"
+                ? `طباعة ملصقات QR (${filtered.length})`
+                : `Batch QR Labels (${filtered.length})`}
             </button>
-          )}
-          {can("asset:create") && (
             <button
               type="button"
-              onClick={openCreateModal}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              onClick={() => setRosterReportOpen(true)}
+              disabled={filtered.length === 0}
+              className={fluentBtnSecondary}
             >
-              <Plus className="w-4 h-4" />
-              {t.assets.addAsset}
+              <ClipboardCheck className="w-4 h-4 text-[var(--primary)]" />
+              {lang === "ar" ? "تقرير الأصول" : "Roster Report"}
             </button>
-          )}
-        </div>
-      </div>
+            {can("asset:create") && (
+              <button
+                type="button"
+                onClick={() => {
+                  setImportSummary(null);
+                  setImportOpen(true);
+                }}
+                className={fluentBtnSecondary}
+              >
+                <Upload className="w-4 h-4 text-[var(--muted)]" />
+                {lang === "ar" ? "استيراد CSV" : "Import CSV"}
+              </button>
+            )}
+            {can("export:csv") && (
+              <button
+                type="button"
+                onClick={handleExport}
+                className={fluentBtnSecondary}
+              >
+                <Download className="w-4 h-4 text-[var(--muted)]" />
+                {t.common.exportCsv}
+              </button>
+            )}
+            {can("asset:create") && (
+              <button
+                type="button"
+                onClick={() => openCrudPage("asset", "create")}
+                className={fluentBtnPrimary}
+              >
+                <Plus className="w-4 h-4" />
+                {t.assets.addAsset}
+              </button>
+            )}
+          </>
+        }
+      />
 
       {/* Overdue maintenance & Warranty expiry notices */}
       {(overdueMaintenanceCount > 0 || warrantyAlertStats.totalAlerts > 0) && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
           {overdueMaintenanceCount > 0 && (
-            <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 flex items-center justify-between gap-3 text-xs text-amber-900">
-              <div className="flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" />
-                <span>
-                  {lang === "ar"
-                    ? `${overdueMaintenanceCount} أمر صيانة متأخر عن موعده المجدول.`
-                    : `${overdueMaintenanceCount} scheduled maintenance work order(s) overdue.`}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  const firstOverdue = state.maintenanceOrders.find((m) => m.status === "overdue");
-                  if (firstOverdue) setSelectedAssetId(firstOverdue.assetId);
-                }}
-                className="font-semibold text-amber-900 underline whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                {lang === "ar" ? "عرض الأصل" : "Inspect"}
-              </button>
-            </div>
+            <FluentMessageBar
+              intent="warning"
+              icon={AlertTriangle}
+              action={
+                <button
+                  type="button"
+                  onClick={() => {
+                    const firstOverdue = state.maintenanceOrders.find((m) => m.status === "overdue");
+                    if (firstOverdue) setSelectedAssetId(firstOverdue.assetId);
+                  }}
+                  className="font-semibold text-[var(--status-warn)] underline whitespace-nowrap cursor-pointer"
+                >
+                  {lang === "ar" ? "عرض الأصل" : "Inspect"}
+                </button>
+              }
+            >
+              {lang === "ar"
+                ? `${overdueMaintenanceCount} أمر صيانة متأخر عن موعده المجدول.`
+                : `${overdueMaintenanceCount} scheduled maintenance work order(s) overdue.`}
+            </FluentMessageBar>
           )}
           {warrantyAlertStats.totalAlerts > 0 && (
-            <div className="bg-red-50/80 border border-red-200 rounded-xl px-4 py-3 flex items-center justify-between gap-3 text-xs text-red-950">
-              <div className="flex items-center gap-2">
-                <ShieldAlert className="w-4 h-4 text-red-700 shrink-0" />
-                <span>
-                  {lang === "ar"
-                    ? `تنبيهات الضمان: ${warrantyAlertStats.expiredCount} منتهٍ · ${warrantyAlertStats.expiringSoonCount} ينتهي خلال 60 يوماً.`
-                    : `Warranty alerts: ${warrantyAlertStats.expiredCount} expired · ${warrantyAlertStats.expiringSoonCount} expiring within 60 days.`}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() =>
-                  setWarrantyFilter((prev) => (prev === "expiring_60" ? "all" : "expiring_60"))
-                }
-                className="font-semibold text-red-900 underline whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                {warrantyFilter === "expiring_60"
-                  ? lang === "ar"
-                    ? "إظهار الكل"
-                    : "Show All"
-                  : lang === "ar"
-                  ? "تصفية الضمانات"
-                  : "Filter Alerts"}
-              </button>
-            </div>
+            <FluentMessageBar
+              intent="error"
+              icon={ShieldAlert}
+              action={
+                <button
+                  type="button"
+                  onClick={() =>
+                    setWarrantyFilter((prev) => (prev === "expiring_60" ? "all" : "expiring_60"))
+                  }
+                  className="font-semibold text-[var(--status-err)] underline whitespace-nowrap cursor-pointer"
+                >
+                  {warrantyFilter === "expiring_60"
+                    ? lang === "ar"
+                      ? "إظهار الكل"
+                      : "Show All"
+                    : lang === "ar"
+                    ? "تصفية الضمانات"
+                    : "Filter Alerts"}
+                </button>
+              }
+            >
+              {lang === "ar"
+                ? `تنبيهات الضمان: ${warrantyAlertStats.expiredCount} منتهٍ · ${warrantyAlertStats.expiringSoonCount} ينتهي خلال 60 يوماً.`
+                : `Warranty alerts: ${warrantyAlertStats.expiredCount} expired · ${warrantyAlertStats.expiringSoonCount} expiring within 60 days.`}
+            </FluentMessageBar>
           )}
         </div>
       )}
 
       {/* Filters Toolbar */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col lg:flex-row lg:items-center gap-3">
+      <div className="fluent-card p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center gap-3">
         <div className="relative flex-1 min-w-[200px]">
-          <Search className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" />
+          <Search className="w-4 h-4 text-[var(--muted)] absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t.common.searchPlaceholder}
-            className="w-full ps-9 pe-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/25 focus:border-teal-700"
+            className="fluent-input w-full min-h-[40px] sm:min-h-[36px] ps-9 pe-3 text-sm"
           />
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -915,7 +925,7 @@ export default function AssetsView() {
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value as "all" | AssetCategory)}
             aria-label={t.common.category}
-            className="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white text-slate-700 focus:outline-none focus:border-teal-700"
+            className="fluent-input min-h-[40px] sm:min-h-[36px] px-3 text-xs sm:text-sm"
           >
             <option value="all">{t.common.category}: {t.common.all}</option>
             <option value="medical">{t.categories.medical}</option>
@@ -931,7 +941,7 @@ export default function AssetsView() {
               setFloorFilter("all");
             }}
             aria-label={t.common.building}
-            className="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white text-slate-700 focus:outline-none focus:border-teal-700"
+            className="fluent-input min-h-[40px] sm:min-h-[36px] px-3 text-xs sm:text-sm"
           >
             <option value="all">{t.common.building}: {t.common.all}</option>
             {state.buildings.map((b) => (
@@ -946,7 +956,7 @@ export default function AssetsView() {
               value={floorFilter}
               onChange={(e) => setFloorFilter(e.target.value)}
               aria-label={t.common.floor}
-              className="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white text-slate-700 focus:outline-none focus:border-teal-700"
+              className="fluent-input min-h-[40px] sm:min-h-[36px] px-3 text-xs sm:text-sm"
             >
               <option value="all">{t.common.floor}: {t.common.all}</option>
               {filterFloors.map((f) => (
@@ -961,7 +971,7 @@ export default function AssetsView() {
             value={deptFilter}
             onChange={(e) => setDeptFilter(e.target.value)}
             aria-label={t.common.department}
-            className="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white text-slate-700 focus:outline-none focus:border-teal-700"
+            className="fluent-input min-h-[40px] sm:min-h-[36px] px-3 text-xs sm:text-sm"
           >
             <option value="all">{t.common.department}: {t.common.all}</option>
             {state.departments.map((d) => (
@@ -975,7 +985,7 @@ export default function AssetsView() {
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as "all" | AssetStatus)}
             aria-label={t.common.status}
-            className="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white text-slate-700 focus:outline-none focus:border-teal-700"
+            className="fluent-input min-h-[40px] sm:min-h-[36px] px-3 text-xs sm:text-sm"
           >
             <option value="all">{t.common.status}: {t.common.all}</option>
             <option value="active">{t.assetStatuses.active}</option>
@@ -990,7 +1000,7 @@ export default function AssetsView() {
               setWarrantyFilter(e.target.value as "all" | "expiring_60" | "expired")
             }
             aria-label={t.assets.warrantyUntil}
-            className="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white text-slate-700 focus:outline-none focus:border-teal-700"
+            className="fluent-input min-h-[40px] sm:min-h-[36px] px-3 text-xs sm:text-sm"
           >
             <option value="all">
               {t.assets.warrantyUntil}: {t.common.all}
@@ -1004,24 +1014,62 @@ export default function AssetsView() {
       </div>
 
       {/* Data Table */}
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-5 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-          <span>
-            {t.assets.showing} <strong className="font-mono text-slate-800">{filtered.length}</strong>{" "}
-            {t.assets.of} <strong className="font-mono text-slate-800">{state.assets.length}</strong>
-          </span>
-          <span>
-            {t.assets.totalValue}:{" "}
-            <strong className="font-mono text-slate-900 tabular-nums">
-              {formatCurrency(totalBookValue, lang)}
-            </strong>
-          </span>
+      {!hydrated ? (
+        <SkeletonTable rows={8} cols={7} />
+      ) : (
+      <div className="fluent-card overflow-hidden">
+        <div className="px-4 sm:px-5 py-3 border-b border-[var(--border)] flex flex-col gap-3 text-xs text-[var(--muted)]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              {t.assets.showing} <strong className="font-mono text-[var(--foreground)]">{filtered.length}</strong>{" "}
+              {t.assets.of} <strong className="font-mono text-[var(--foreground)]">{state.assets.length}</strong>
+            </span>
+            <span>
+              {t.assets.totalValue}:{" "}
+              <strong className="font-mono text-[var(--foreground)] tabular-nums">
+                {formatCurrency(totalBookValue, lang)}
+              </strong>
+            </span>
+          </div>
+          <DataTableToolbar
+            lang={lang}
+            tableKey="assets_register"
+            density={tableDensity}
+            onDensityChange={setTableDensity}
+            savedViews={savedViews}
+            currentFilters={{
+              query,
+              category: categoryFilter,
+              building: buildingFilter,
+              dept: deptFilter,
+              status: statusFilter,
+              warranty: warrantyFilter,
+            }}
+            onApplyView={(v) => {
+              setTableDensity(v.density);
+              if (typeof v.filters.query === "string") setQuery(v.filters.query);
+              if (typeof v.filters.category === "string") setCategoryFilter(v.filters.category as "all" | AssetCategory);
+              if (typeof v.filters.building === "string") setBuildingFilter(v.filters.building);
+              if (typeof v.filters.dept === "string") setDeptFilter(v.filters.dept);
+              if (typeof v.filters.status === "string") setStatusFilter(v.filters.status as "all" | AssetStatus);
+              if (typeof v.filters.warranty === "string") setWarrantyFilter(v.filters.warranty as "all" | "expiring_60" | "expired");
+            }}
+            onSaveView={saveTableView}
+            onDeleteView={deleteTableView}
+            rightSlot={
+              <ViewLayoutToggle
+                value={viewLayout}
+                onChange={setViewLayout}
+                lang={lang}
+              />
+            }
+          />
         </div>
 
         {/* Selected Rows Quick-Action Banner */}
         {checkedIds.length > 0 && (
-          <div className="px-5 py-2.5 bg-teal-50/90 border-b border-teal-200 flex flex-wrap items-center justify-between gap-2 text-xs text-teal-950">
-            <span className="font-medium">
+          <div className="px-5 py-2.5 bg-[var(--primary-soft)] border-b border-[var(--primary)]/20 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--foreground)]">
+            <span className="font-semibold">
               {lang === "ar"
                 ? `تم تحديد ${checkedIds.length} أصل من الأصول المفلترة`
                 : `${checkedIds.length} asset(s) selected from filtered list`}
@@ -1030,7 +1078,7 @@ export default function AssetsView() {
               <button
                 type="button"
                 onClick={() => setBatchQrModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-md cursor-pointer transition-colors shadow-xs"
+                className={fluentBtnPrimary}
               >
                 <QrCode className="w-3.5 h-3.5" />
                 {lang === "ar"
@@ -1040,7 +1088,7 @@ export default function AssetsView() {
               <button
                 type="button"
                 onClick={() => setCheckedIds([])}
-                className="px-2.5 py-1 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-white/80 rounded-md cursor-pointer transition-colors"
+                className={fluentBtnSecondary}
               >
                 {lang === "ar" ? "إلغاء التحديد" : "Clear selection"}
               </button>
@@ -1048,6 +1096,191 @@ export default function AssetsView() {
           </div>
         )}
 
+        {viewLayout === "grid" ? (
+          <div className="p-3.5 sm:p-4 bg-[var(--background)]/40">
+            {filtered.length === 0 ? (
+              <EmptyState
+                title={t.common.noResults}
+                description={
+                  lang === "ar"
+                    ? "جرّب تعديل معايير البحث أو إعادة ضبط الفلاتر لعرض جميع الأصول."
+                    : "Adjust your search terms or reset active filters to inspect all assets."
+                }
+                actionLabel={t.common.resetFilters}
+                onAction={() => {
+                  setQuery("");
+                  setCategoryFilter("all");
+                  setBuildingFilter("all");
+                  setFloorFilter("all");
+                  setDeptFilter("all");
+                  setStatusFilter("all");
+                  setWarrantyFilter("all");
+                }}
+              />
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
+                {filtered.map((asset) => {
+                  const dept = state.departments.find((d) => d.id === asset.departmentId);
+                  const isChecked = checkedIds.includes(asset.id);
+                  const hasOverdueMaint = state.maintenanceOrders.some(
+                    (m) => m.assetId === asset.id && m.status === "overdue"
+                  );
+                  const warrantyDays = getDaysUntil(asset.warrantyUntil);
+                  const warrantyWarning =
+                    asset.status !== "deactivated" && warrantyDays !== null && warrantyDays <= 60;
+                  return (
+                    <article
+                      key={asset.id}
+                      onClick={() => openCrudPage("asset", "view", asset.id)}
+                      className={`fluent-card p-4 flex flex-col justify-between gap-3 cursor-pointer transition-all hover:border-[var(--primary)]/50 ${
+                        isChecked ? "ring-2 ring-[var(--primary)]/40 border-[var(--primary)]" : ""
+                      }`}
+                    >
+                      <div className="space-y-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onClick={(e) => e.stopPropagation()}
+                              onChange={() => toggleRowCheck(asset.id)}
+                              aria-label={`Select ${asset.id}`}
+                              className="w-4 h-4 rounded border-slate-300 text-[var(--primary)] cursor-pointer shrink-0"
+                            />
+                            <span className="font-mono text-xs font-semibold text-[var(--primary)] truncate">
+                              {asset.id}
+                            </span>
+                          </div>
+                          <span className={`text-[11px] font-semibold shrink-0 ${statusColor[asset.status]}`}>
+                            {t.assetStatuses[asset.status]}
+                          </span>
+                        </div>
+
+                        <div>
+                          <h3 className="text-sm font-semibold text-[var(--foreground)] leading-snug line-clamp-2">
+                            {localize(asset.name, lang)}
+                          </h3>
+                          <p className="text-xs text-[var(--muted)] mt-0.5 truncate">
+                            {t.categories[asset.category]} · {asset.manufacturer} ·{" "}
+                            <span className="font-mono">{asset.serialNumber}</span>
+                          </p>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 pt-2 border-t border-[var(--border)] text-[11px]">
+                          <div className="min-w-0">
+                            <div className="text-[var(--muted)]">{t.common.location}</div>
+                            <div className="font-medium text-[var(--foreground)] truncate">
+                              {dept ? localize(dept.name, lang) : "—"} · {asset.room}
+                            </div>
+                          </div>
+                          <div className="min-w-0 text-end">
+                            <div className="text-[var(--muted)]">{t.assets.acquisitionCost}</div>
+                            <div className="font-mono font-semibold text-[var(--foreground)] tabular-nums truncate">
+                              {formatCurrency(asset.acquisitionCost, lang)}
+                            </div>
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-[var(--muted)]">{t.assets.custodian}</div>
+                            <div className="font-medium text-[var(--foreground)] truncate">
+                              {asset.custodianName ? localize(asset.custodianName, lang) : t.assets.unassigned}
+                            </div>
+                          </div>
+                          <div className="min-w-0 text-end">
+                            <div className="text-[var(--muted)]">{t.common.condition}</div>
+                            <div className="font-medium text-[var(--foreground)] truncate">
+                              {t.conditions[asset.condition]}
+                            </div>
+                          </div>
+                        </div>
+
+                        {(hasOverdueMaint || (warrantyWarning && warrantyDays !== null)) && (
+                          <div className="flex flex-wrap gap-2 text-[11px] font-medium">
+                            {hasOverdueMaint && (
+                              <span className="text-red-700 dark:text-red-400">
+                                {lang === "ar" ? "صيانة متأخرة" : "Maint. Overdue"}
+                              </span>
+                            )}
+                            {warrantyWarning && warrantyDays !== null && (
+                              <span className={warrantyDays <= 0 ? "text-red-700 dark:text-red-400" : "text-amber-700 dark:text-amber-400"}>
+                                {warrantyDays <= 0
+                                  ? lang === "ar"
+                                    ? "ضمان منتهي"
+                                    : "Warranty Expired"
+                                  : lang === "ar"
+                                  ? `ضمان ${warrantyDays}ي`
+                                  : `Warranty ${warrantyDays}d`}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      <div
+                        className="flex items-center justify-between gap-1 pt-2.5 border-t border-[var(--border)]"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => openCrudPage("asset", "view", asset.id)}
+                          className="inline-flex items-center justify-center gap-1 min-h-[38px] px-2.5 rounded text-xs font-medium text-[var(--primary)] hover:bg-[var(--primary-soft)] cursor-pointer flex-1"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>{lang === "ar" ? "عرض" : "View"}</span>
+                        </button>
+                        {can("asset:edit") && (
+                          <button
+                            type="button"
+                            onClick={() => openCrudPage("asset", "edit", asset.id)}
+                            aria-label={t.common.edit}
+                            title={t.common.edit}
+                            className="inline-flex items-center justify-center min-w-[38px] min-h-[38px] rounded text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface-subtle)] cursor-pointer"
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => openCrudPage("asset", "print", asset.id)}
+                          aria-label={lang === "ar" ? "طباعة" : "Print"}
+                          title={lang === "ar" ? "طباعة" : "Print"}
+                          className="inline-flex items-center justify-center min-w-[38px] min-h-[38px] rounded text-[var(--muted)] hover:text-[var(--primary)] hover:bg-[var(--primary-soft)] cursor-pointer"
+                        >
+                          <Printer className="w-4 h-4" />
+                        </button>
+                        {can("asset:deactivate") && (
+                          <button
+                            type="button"
+                            onClick={() => openCrudPage("asset", "disable", asset.id)}
+                            aria-label={asset.status === "deactivated" ? t.assets.reactivate : t.assets.deactivate}
+                            title={asset.status === "deactivated" ? t.assets.reactivate : t.assets.deactivate}
+                            className="inline-flex items-center justify-center min-w-[38px] min-h-[38px] rounded text-[var(--muted)] hover:text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-950/40 cursor-pointer"
+                          >
+                            {asset.status === "deactivated" ? (
+                              <RotateCcw className="w-4 h-4" />
+                            ) : (
+                              <Ban className="w-4 h-4" />
+                            )}
+                          </button>
+                        )}
+                        {can("asset:deactivate") && (
+                          <button
+                            type="button"
+                            onClick={() => openCrudPage("asset", "delete", asset.id)}
+                            aria-label={lang === "ar" ? "حذف" : "Delete"}
+                            title={lang === "ar" ? "حذف" : "Delete"}
+                            className="inline-flex items-center justify-center min-w-[38px] min-h-[38px] rounded text-[var(--muted)] hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-start border-collapse">
             <thead>
@@ -1072,11 +1305,16 @@ export default function AssetsView() {
             <tbody className="divide-y divide-slate-100">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-5 py-10 text-center text-sm text-slate-500">
-                    <p>{t.common.noResults}</p>
-                    <button
-                      type="button"
-                      onClick={() => {
+                  <td colSpan={7}>
+                    <EmptyState
+                      title={t.common.noResults}
+                      description={
+                        lang === "ar"
+                          ? "جرّب تعديل معايير البحث أو إعادة ضبط الفلاتر لعرض جميع الأصول."
+                          : "Adjust your search terms or reset active filters to inspect all assets."
+                      }
+                      actionLabel={t.common.resetFilters}
+                      onAction={() => {
                         setQuery("");
                         setCategoryFilter("all");
                         setBuildingFilter("all");
@@ -1085,10 +1323,7 @@ export default function AssetsView() {
                         setStatusFilter("all");
                         setWarrantyFilter("all");
                       }}
-                      className="mt-2 text-xs font-medium text-teal-700 hover:underline cursor-pointer"
-                    >
-                      {t.common.resetFilters}
-                    </button>
+                    />
                   </td>
                 </tr>
               ) : (
@@ -1105,7 +1340,7 @@ export default function AssetsView() {
                     <tr
                       key={asset.id}
                       onClick={() => setSelectedAssetId(asset.id)}
-                      className={`hover:bg-slate-50/80 transition-colors cursor-pointer ${
+                      className={`hover:bg-slate-50/80 transition-colors cursor-pointer ${assetDc.row} ${
                         isChecked ? "bg-teal-50/40" : ""
                       }`}
                     >
@@ -1189,18 +1424,26 @@ export default function AssetsView() {
                         <div className="inline-flex items-center gap-1">
                           <button
                             type="button"
-                            onClick={() => setLabelAsset(asset)}
-                            title={t.common.printLabel}
-                            className="p-1.5 rounded-md text-slate-500 hover:text-teal-800 hover:bg-teal-50 transition-colors cursor-pointer"
+                            onClick={() => openCrudPage("asset", "print", asset.id)}
+                            title={lang === "ar" ? "صفحة الطباعة" : "Print Sheet"}
+                            className="p-1.5 rounded text-slate-500 hover:text-[var(--primary)] hover:bg-[var(--primary-soft)] transition-colors cursor-pointer"
                           >
                             <Printer className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openCrudPage("asset", "view", asset.id)}
+                            title={lang === "ar" ? "عرض صفحة كاملة" : "View Full Page"}
+                            className="p-1.5 rounded text-slate-500 hover:text-[var(--primary)] hover:bg-[var(--primary-soft)] transition-colors cursor-pointer"
+                          >
+                            <Eye className="w-4 h-4" />
                           </button>
                           {can("asset:edit") && (
                             <button
                               type="button"
-                              onClick={() => openEditModal(asset)}
+                              onClick={() => openCrudPage("asset", "edit", asset.id)}
                               title={t.common.edit}
-                              className="p-1.5 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+                              className="p-1.5 rounded text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
                             >
                               <Pencil className="w-4 h-4" />
                             </button>
@@ -1208,19 +1451,29 @@ export default function AssetsView() {
                           {can("asset:deactivate") && (
                             <button
                               type="button"
-                              onClick={() => toggleAssetDeactivation(asset.id)}
+                              onClick={() => openCrudPage("asset", "disable", asset.id)}
                               title={
                                 asset.status === "deactivated"
                                   ? t.assets.reactivate
                                   : t.assets.deactivate
                               }
-                              className="p-1.5 rounded-md text-slate-500 hover:text-red-700 hover:bg-red-50 transition-colors cursor-pointer"
+                              className="p-1.5 rounded text-slate-500 hover:text-amber-700 hover:bg-amber-50 transition-colors cursor-pointer"
                             >
                               {asset.status === "deactivated" ? (
                                 <RotateCcw className="w-4 h-4" />
                               ) : (
                                 <Ban className="w-4 h-4" />
                               )}
+                            </button>
+                          )}
+                          {can("asset:deactivate") && (
+                            <button
+                              type="button"
+                              onClick={() => openCrudPage("asset", "delete", asset.id)}
+                              title={lang === "ar" ? "حذف الأصل" : "Delete Asset"}
+                              className="p-1.5 rounded text-slate-500 hover:text-red-700 hover:bg-red-50 transition-colors cursor-pointer"
+                            >
+                              <Trash2 className="w-4 h-4" />
                             </button>
                           )}
                         </div>
@@ -1232,7 +1485,9 @@ export default function AssetsView() {
             </tbody>
           </table>
         </div>
+        )}
       </div>
+      )}
 
       {/* Asset Detail Drawer */}
       {selectedAsset && (
@@ -1274,16 +1529,73 @@ export default function AssetsView() {
                 <QrCodeGraphic value={selectedAsset.id} size={96} />
                 <div className="flex-1 min-w-0 w-full">
                   <LinearBarcode value={selectedAsset.id} height={34} />
-                  <button
-                    type="button"
-                    onClick={() => setLabelAsset(selectedAsset)}
-                    className="mt-3 w-full inline-flex items-center justify-center gap-2 px-3 py-1.5 text-xs font-medium text-teal-800 bg-white border border-slate-300 hover:bg-teal-50 rounded-md cursor-pointer"
-                  >
-                    <Printer className="w-3.5 h-3.5" />
-                    {t.common.printLabel}
-                  </button>
+                  <div className="flex gap-2 mt-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLabelStudioAssetId(selectedAsset.id);
+                        setLabelStudioOpen(true);
+                      }}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-teal-900 bg-white border border-teal-300 hover:bg-teal-50 rounded-md cursor-pointer"
+                    >
+                      <Printer className="w-3.5 h-3.5 text-teal-700" />
+                      <span>{lang === "ar" ? "استوديو الطباعة والباركود" : "Thermal / A4 Studio"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLabelAsset(selectedAsset)}
+                      className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-md cursor-pointer"
+                      title={t.common.printLabel}
+                    >
+                      <Printer className="w-3.5 h-3.5 text-slate-500" />
+                    </button>
+                  </div>
                 </div>
               </div>
+
+              {/* Shelf.nu Inspired Last Seen Presence Breadcrumb */}
+              {selectedAsset.lastSeenAt && (
+                <div className="p-2.5 rounded-lg border border-teal-200 bg-teal-50/70 text-xs flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-teal-900">
+                    <span className="w-2 h-2 rounded-full bg-teal-600 animate-pulse" />
+                    <span>
+                      {lang === "ar" ? "آخر رصد بالميدان:" : "Last Seen Presence:"}{" "}
+                      <strong>{formatDateTime(selectedAsset.lastSeenAt, lang)}</strong>
+                    </span>
+                  </div>
+                  <span className="font-mono text-[11px] text-teal-800">
+                    {typeof selectedAsset.lastSeenLocation === "object" && selectedAsset.lastSeenLocation !== null
+                      ? localize(selectedAsset.lastSeenLocation, lang)
+                      : selectedAsset.lastSeenLocation || selectedAsset.room || selectedAsset.departmentId}
+                  </span>
+                </div>
+              )}
+
+              {/* Shelf.nu Inspired Composite Kit Bundle Components */}
+              {selectedAsset.isKit && selectedAsset.kitComponents && selectedAsset.kitComponents.length > 0 && (
+                <div className="p-3 rounded-lg border border-purple-200 bg-purple-50/70 space-y-2">
+                  <div className="flex items-center justify-between text-xs font-bold text-purple-900">
+                    <span>
+                      {lang === "ar"
+                        ? `مكونات الطاقم المركّب (${selectedAsset.kitComponents.length})`
+                        : `Kit Components (${selectedAsset.kitComponents.length})`}
+                    </span>
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-200 text-purple-800 font-semibold">
+                      Composite Kit
+                    </span>
+                  </div>
+                  <div className="divide-y divide-purple-200/80 text-xs">
+                    {selectedAsset.kitComponents.map((c) => (
+                      <div key={c.id} className="py-1.5 flex items-center justify-between">
+                        <span className="font-medium text-slate-800">{localize(c.name, lang)}</span>
+                        <span className="font-mono text-[11px] text-slate-600">
+                          {c.serialNumber || c.model || "Verified"}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Description */}
               <p className="text-sm text-slate-600 leading-relaxed">
@@ -1788,13 +2100,13 @@ export default function AssetsView() {
       {/* Create / Edit Asset Modal */}
       {formOpen && (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
           role="dialog"
           aria-modal="true"
         >
           <form
             onSubmit={handleSave}
-            className="bg-white border border-slate-200 rounded-xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-xl overflow-hidden"
+            className="bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl w-full max-w-2xl max-h-[92vh] flex flex-col shadow-[var(--shadow-16)] overflow-hidden pb-safe"
           >
             <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
               <h2 className="text-base font-semibold text-slate-900">
@@ -1803,7 +2115,7 @@ export default function AssetsView() {
               <button
                 type="button"
                 onClick={() => setFormOpen(false)}
-                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+                className="inline-flex items-center justify-center h-9 w-9 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2171,12 +2483,12 @@ export default function AssetsView() {
       {/* CSV Bulk Import Modal */}
       {importOpen && (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-label={lang === "ar" ? "استيراد الأصول عبر CSV" : "CSV Bulk Import"}
         >
-          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-xl overflow-hidden">
+          <div className="bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl w-full max-w-2xl max-h-[92vh] flex flex-col shadow-[var(--shadow-16)] overflow-hidden pb-safe">
             <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
               <div>
                 <h2 className="text-base font-semibold text-slate-900">
@@ -2191,7 +2503,7 @@ export default function AssetsView() {
               <button
                 type="button"
                 onClick={() => setImportOpen(false)}
-                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+                className="inline-flex items-center justify-center h-9 w-9 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2311,11 +2623,11 @@ export default function AssetsView() {
       {/* Printable Executive Asset Roster Report Modal */}
       {rosterReportOpen && (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-5xl max-h-[92vh] flex flex-col shadow-xl overflow-hidden">
+          <div className="bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl w-full max-w-5xl max-h-[92vh] flex flex-col shadow-[var(--shadow-16)] overflow-hidden pb-safe">
             <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between no-print">
               <h2 className="text-base font-semibold text-slate-900">
                 {lang === "ar" ? "معاينة تقرير جرد وقيمة الأصول التنفيذي" : "Executive Asset Roster & Valuation Report"}
@@ -2324,7 +2636,7 @@ export default function AssetsView() {
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-lg cursor-pointer"
+                  className="inline-flex items-center gap-1.5 h-9 sm:h-8 px-3.5 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-lg cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   {lang === "ar" ? "طباعة التقرير" : "Print Report"}
@@ -2332,7 +2644,7 @@ export default function AssetsView() {
                 <button
                   type="button"
                   onClick={() => setRosterReportOpen(false)}
-                  className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+                  className="inline-flex items-center justify-center h-9 w-9 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer shrink-0"
                 >
                   <X className="w-4 h-4" />
                 </button>
