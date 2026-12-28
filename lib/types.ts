@@ -468,6 +468,8 @@ export interface AuditLogEntry {
     | "enterprise.depreciation_run"
     | "enterprise.journal_entry_create"
     | "enterprise.journal_entry_reverse"
+    | "enterprise.period_close"
+    | "enterprise.period_reopen"
     | "settings.update"
     | "asset.link_tag"
     | "asset.quick_onboard"
