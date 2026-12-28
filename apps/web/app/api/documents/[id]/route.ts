@@ -43,7 +43,15 @@ export async function DELETE(req: NextRequest, context: { params: Promise<{ id: 
     if (!row) return NextResponse.json({ ok: false, error: 'Document not found.' }, { status: 404 });
 
     const state = readFullState(getDb());
-    state.assetDocuments = await database.legacyDocuments.list();
+    state.assetDocuments = (await database.legacyDocuments.list()).map((row: any) => ({
+      id: row.id,
+      assetId: row.assetId,
+      fileName: row.fileName,
+      mimeType: row.mimeType,
+      sizeBytes: row.sizeBytes,
+      uploadedBy: { en: row.uploadedByEn, ar: row.uploadedByAr },
+      uploadedAt: row.uploadedAt,
+    }));
     return NextResponse.json({ ok: true, state });
   } catch (err) {
     console.error('[DELETE /api/documents/[id]]', err);

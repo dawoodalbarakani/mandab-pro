@@ -68,7 +68,7 @@ export function createLegacyDocumentRepository(db: any, schema: any, dialect: 's
       db.transaction((tx: any) => {
         tx.insert(documents).values(values).run();
         tx.insert(auditLogs).values(audit).run();
-      })();
+      });
       return;
     }
     await db.transaction(async (tx: any) => {
@@ -96,7 +96,7 @@ export function createLegacyDocumentRepository(db: any, schema: any, dialect: 's
           summaryAr: `حذف المستند "${row.fileName}" من الأصل ${row.assetId}.`,
         }).run();
         return row;
-      })();
+      });
     }
     return db.transaction(async (tx: any) => {
       const row = (await tx.select().from(documents).where(eq(documents.id, id)).limit(1))[0];

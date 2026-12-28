@@ -67,7 +67,15 @@ export async function POST(req: NextRequest) {
     });
 
     const state = readFullState(getDb());
-    state.assetDocuments = await database.legacyDocuments.list();
+    state.assetDocuments = (await database.legacyDocuments.list()).map((row: any) => ({
+      id: row.id,
+      assetId: row.assetId,
+      fileName: row.fileName,
+      mimeType: row.mimeType,
+      sizeBytes: row.sizeBytes,
+      uploadedBy: { en: row.uploadedByEn, ar: row.uploadedByAr },
+      uploadedAt: row.uploadedAt,
+    }));
     return NextResponse.json({ ok: true, state });
   } catch (err) {
     console.error('[POST /api/documents]', err);
