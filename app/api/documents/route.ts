@@ -64,7 +64,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "Asset not found." }, { status: 404 });
     }
     if (
-      actor.userId &&
       (actor.role === "department_custodian" || actor.role === "biomedical_staff") &&
       actor.departmentId !== assetExists.department_id
     ) {
