@@ -3591,15 +3591,36 @@ export async function POST(req: NextRequest) {
         const fromCurrency = reqStr(payload, "fromCurrency", 10).toUpperCase();
         const toCurrency = optStr(payload, "toCurrency", 10).toUpperCase() || "YER";
         const rate = reqNum(payload, "rate");
-        if (rate <= 0) throw new ApiError(400, "Exchange rate must be positive.");
+        if (fromCurrency === toCurrency) {
+          throw new ApiError(400, "Source and target currencies must be different.");
+        }
+        if (!Number.isFinite(rate) || rate <= 0 || rate > 1000000000000) {
+          throw new ApiError(400, "Exchange rate must be a positive finite value within the supported limit.");
+        }
+        const fromExists = db.prepare(
+          "SELECT code FROM currencies WHERE code = ? AND active = 1"
+        ).get(fromCurrency);
+        const toExists = db.prepare(
+          "SELECT code FROM currencies WHERE code = ? AND active = 1"
+        ).get(toCurrency);
+        if (!fromExists || !toExists) {
+          throw new ApiError(400, "Both currencies must exist and be active before registering an exchange rate.");
+        }
         const source = optStr(payload, "source", 140) || "Commercial Central Rate";
         const id = generateId("XR");
+        const rateDate = new Date().toISOString().slice(0, 10);
 
         runTransaction(db, () => {
+          const duplicate = db.prepare(
+            "SELECT id FROM exchange_rates WHERE from_currency = ? AND to_currency = ? AND rate_date = ?"
+          ).get(fromCurrency, toCurrency, rateDate);
+          if (duplicate) {
+            throw new ApiError(409, "An exchange rate for this currency pair already exists for today.");
+          }
           db.prepare(`
             INSERT INTO exchange_rates (id, from_currency, to_currency, rate, rate_date, source, approval_status)
             VALUES (?, ?, ?, ?, ?, ?, 'approved')
-          `).run(id, fromCurrency, toCurrency, rate, new Date().toISOString().slice(0, 10), source);
+          `).run(id, fromCurrency, toCurrency, rate, rateDate, source);
           insertAuditLog(
             db,
             role,
