@@ -10,9 +10,12 @@ export async function POST(req: NextRequest) {
       extractBearerToken(req),
       req.cookies.get("mandab_session")?.value ?? null,
     ]);
-    const db = getDb();
-    for (const token of tokens) {
-      if (token && /^[a-f0-9]{64}$/i.test(token)) {
+    const activeTokens = [...tokens].filter(
+      (token): token is string => typeof token === "string" && /^[a-f0-9]{64}$/i.test(token)
+    );
+    if (activeTokens.length > 0) {
+      const db = getDb();
+      for (const token of activeTokens) {
         db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(hashSessionToken(token));
       }
     }
