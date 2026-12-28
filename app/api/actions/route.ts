@@ -221,6 +221,9 @@ function deductStockWithFefo(
       });
       remaining -= take;
     }
+  } else {
+    // Non-lot-tracked stock is deducted from the warehouse balance only.
+    remaining = 0;
   }
 
   if (remaining !== 0) {
