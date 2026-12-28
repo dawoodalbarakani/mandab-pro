@@ -43,6 +43,26 @@ async function main() {
     body: JSON.stringify({ action: "enterprise.journal_entry_create", payload }),
   });
 
+  const invalidExchangeCurrency = await request("/api/actions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({
+      action: "enterprise.exchange_rate_add",
+      payload: { fromCurrency: "CI-UNKNOWN", toCurrency: book.functionalCurrency, rate: 1.25 },
+    }),
+  });
+  assert.equal(invalidExchangeCurrency.status, 400, "Exchange rates must reference active currencies");
+
+  const sameCurrencyRate = await request("/api/actions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({
+      action: "enterprise.exchange_rate_add",
+      payload: { fromCurrency: book.functionalCurrency, toCurrency: book.functionalCurrency, rate: 1 },
+    }),
+  });
+  assert.equal(sameCurrencyRate.status, 400, "Exchange rates cannot map a currency to itself");
+
   const entryNumber = `CI-JE-${Date.now()}`;
   const validJournal = {
     bookId: book.id,
