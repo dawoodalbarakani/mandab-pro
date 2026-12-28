@@ -15,6 +15,13 @@
       "when": 1798445078940,
       "tag": "0003_legacy_persistence",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798452221816,
+      "tag": "0002_known_northstar",
+      "breakpoints": true
     }
   ]
 }
