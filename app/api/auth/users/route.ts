@@ -58,6 +58,15 @@ export async function POST(req: NextRequest) {
     if (!VALID_ROLES.has(roleRaw)) {
       return NextResponse.json({ ok: false, error: "Invalid role." }, { status: 400 });
     }
+    if ((roleRaw === "department_custodian" || roleRaw === "biomedical_staff") && !departmentId) {
+      return NextResponse.json(
+        { ok: false, error: "A department must be assigned to department-scoped user roles." },
+        { status: 400 }
+      );
+    }
+    if (departmentId && !db.prepare("SELECT 1 FROM departments WHERE id = ?").get(departmentId)) {
+      return NextResponse.json({ ok: false, error: "Selected department does not exist." }, { status: 400 });
+    }
 
     runTransaction(db, () => {
       const exists = db.prepare("SELECT 1 FROM users WHERE username = ?").get(username);
