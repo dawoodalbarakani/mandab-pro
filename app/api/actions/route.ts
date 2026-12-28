@@ -3020,10 +3020,18 @@ export async function POST(req: NextRequest) {
             throw new ApiError(409, "Only open purchase orders can be received.");
           }
 
-          const receivedQty =
-            payload.receivedQty !== undefined && Number(payload.receivedQty) > 0
-              ? Math.floor(Number(payload.receivedQty))
-              : Number(po.quantity);
+          const receivedQtyRaw = payload.receivedQty !== undefined
+            ? Number(payload.receivedQty)
+            : Number(po.quantity);
+          if (
+            !Number.isSafeInteger(receivedQtyRaw) ||
+            receivedQtyRaw < 1 ||
+            receivedQtyRaw > 500000 ||
+            receivedQtyRaw > Number(po.quantity)
+          ) {
+            throw new ApiError(400, "Received quantity must be a whole number from 1 up to the purchase order quantity (maximum 500,000).");
+          }
+          const receivedQty = receivedQtyRaw;
           const item = db
             .prepare("SELECT name_en, name_ar FROM supply_items WHERE id = ?")
             .get(po.item_id) as { name_en: string; name_ar: string } | undefined;
@@ -3031,6 +3039,56 @@ export async function POST(req: NextRequest) {
 
           const now = new Date().toISOString();
           const todayStr = now.slice(0, 10);
+          if (expiryDate) {
+            const parsedExpiry = new Date(expiryDate);
+            if (
+              !/^\d{4}-\d{2}-\d{2}$/.test(expiryDate) ||
+              Number.isNaN(parsedExpiry.getTime()) ||
+              parsedExpiry.toISOString().slice(0, 10) !== expiryDate ||
+              expiryDate <= todayStr
+            ) {
+              throw new ApiError(400, "Received lot expiry must be a valid future YYYY-MM-DD date.");
+            }
+          }
+
+          assertWarehouseLotBalance(db, po.item_id, po.warehouse_id);
+          const matchingLots = db.prepare(
+            "SELECT id, quantity, expiry_date, quarantined FROM supply_lots WHERE item_id = ? AND warehouse_id = ? AND batch_number = ?"
+          ).all(po.item_id, po.warehouse_id, batchNumber) as {
+            id: string; quantity: number; expiry_date: string | null; quarantined: number;
+          }[];
+          if (matchingLots.length > 1) {
+            throw new ApiError(409, "Duplicate lot records exist for this batch; reconcile before receiving the purchase order.");
+          }
+          const existingLot = matchingLots[0];
+          if (existingLot) {
+            if (existingLot.quarantined === 1) {
+              throw new ApiError(409, "This batch is quarantined and cannot receive available stock.");
+            }
+            if (existingLot.expiry_date !== null && existingLot.expiry_date <= todayStr) {
+              throw new ApiError(409, "This batch is expired and cannot receive available stock.");
+            }
+            if (expiryDate && existingLot.expiry_date && expiryDate !== existingLot.expiry_date) {
+              throw new ApiError(409, "This batch already has a different expiry date.");
+            }
+            if (expiryDate && !existingLot.expiry_date) {
+              db.prepare("UPDATE supply_lots SET quantity = ?, expiry_date = ? WHERE id = ?").run(
+                Number(existingLot.quantity) + receivedQty,
+                expiryDate,
+                existingLot.id
+              );
+            } else {
+              db.prepare("UPDATE supply_lots SET quantity = ? WHERE id = ?").run(
+                Number(existingLot.quantity) + receivedQty,
+                existingLot.id
+              );
+            }
+          } else {
+            db.prepare(`
+              INSERT INTO supply_lots (id, item_id, warehouse_id, batch_number, expiry_date, quantity, received_at, quarantined)
+              VALUES (?, ?, ?, ?, ?, ?, ?, 0)
+            `).run(generateId("LOT"), po.item_id, po.warehouse_id, batchNumber, expiryDate, receivedQty, now);
+          }
 
           db.prepare(`
             UPDATE purchase_orders
@@ -3064,12 +3122,6 @@ export async function POST(req: NextRequest) {
             VALUES (?, ?, ?)
             ON CONFLICT(item_id, warehouse_id) DO UPDATE SET quantity = excluded.quantity
           `).run(po.item_id, po.warehouse_id, (curStock?.quantity ?? 0) + receivedQty);
-
-          const lotId = generateId("LOT");
-          db.prepare(`
-            INSERT INTO supply_lots (id, item_id, warehouse_id, batch_number, expiry_date, quantity, received_at, quarantined)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 0)
-          `).run(lotId, po.item_id, po.warehouse_id, batchNumber, expiryDate, receivedQty, now);
 
           const movId = generateId("MOV");
           db.prepare(`
