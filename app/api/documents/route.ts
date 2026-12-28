@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isDemoModeEnabled, resolveRequestActor } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
 import { getDb, insertAuditLog, readFullState, runTransaction } from "@/lib/sqlite";
+import { scopeStateForActor } from "@/lib/state-scope";
 import { generateId } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -58,9 +59,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const assetExists = db.prepare("SELECT 1 FROM assets WHERE id = ?").get(assetId);
+    const assetExists = db.prepare("SELECT department_id FROM assets WHERE id = ?").get(assetId) as { department_id: string } | undefined;
     if (!assetExists) {
       return NextResponse.json({ ok: false, error: "Asset not found." }, { status: 404 });
+    }
+    if (
+      actor.userId &&
+      (actor.role === "department_custodian" || actor.role === "biomedical_staff") &&
+      actor.departmentId !== assetExists.department_id
+    ) {
+      return NextResponse.json({ ok: false, error: "You can only upload documents for assets in your assigned department." }, { status: 403 });
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
@@ -106,7 +114,7 @@ export async function POST(req: NextRequest) {
       );
     });
 
-    return NextResponse.json({ ok: true, state: readFullState(db) });
+    return NextResponse.json({ ok: true, state: scopeStateForActor(readFullState(db), actor) });
   } catch (err) {
     console.error("[POST /api/documents]", err);
     return NextResponse.json({ ok: false, error: "Document upload failed." }, { status: 500 });
