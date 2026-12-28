@@ -929,11 +929,11 @@ export async function POST(req: NextRequest) {
             | { id: string; name_en: string; name_ar: string }
             | undefined;
           if (!item) throw new ApiError(404, "Supply item not found.");
-          if (type !== "adjustment" && (!Number.isSafeInteger(quantity) || quantity <= 0)) {
-            throw new ApiError(400, "Movement quantity must be a positive whole number.");
+          if (type !== "adjustment" && (!Number.isSafeInteger(quantity) || quantity <= 0 || quantity > 500000)) {
+            throw new ApiError(400, "Movement quantity must be between 1 and 500,000 whole units.");
           }
-          if (type === "adjustment" && (!Number.isSafeInteger(delta) || delta === 0)) {
-            throw new ApiError(400, "Stock adjustment must be a non-zero whole number.");
+          if (type === "adjustment" && (!Number.isSafeInteger(delta) || delta === 0 || Math.abs(delta) > 500000)) {
+            throw new ApiError(400, "Stock adjustment must be a non-zero whole number within 500,000 units.");
           }
           const lotCount = db.prepare("SELECT COUNT(*) AS count FROM supply_lots WHERE item_id = ?").get(itemId) as { count: number };
           const lotTracked = Number(lotCount.count) > 0;
