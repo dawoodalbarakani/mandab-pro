@@ -6,12 +6,20 @@ import { getDb, insertAuditLog, readFullState, runTransaction } from "@/lib/sqli
 export const dynamic = "force-dynamic";
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = await context.params;
     const db = getDb();
+    const actor = resolveRequestActor(db, req);
+    if (!actor) {
+      return NextResponse.json(
+        { ok: false, error: "Authentication required. Please sign in." },
+        { status: 401 }
+      );
+    }
+
+    const { id } = await context.params;
     const row = db
       .prepare("SELECT file_name, mime_type, content FROM asset_documents WHERE id = ?")
       .get(id) as { file_name: string; mime_type: string; content: Uint8Array } | undefined;
@@ -72,6 +80,6 @@ export async function DELETE(
       return NextResponse.json({ ok: false, error: "Document not found." }, { status: 404 });
     }
     console.error("[DELETE /api/documents/[id]]", err);
-    return NextResponse.json({ ok: false, error: "Failed to delete document." }, { status: 500 });
+    return NextResponse.json({ ok: false, error: "Failed to read document." }, { status: 500 });
   }
 }
