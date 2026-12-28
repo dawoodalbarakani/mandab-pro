@@ -953,7 +953,7 @@ export async function POST(req: NextRequest) {
               if (expiryDate <= todayStr) throw new ApiError(409, "Expired batches cannot be received into available stock.");
             }
             const matches = db.prepare(
-              "SELECT id, expiry_date, quantity, quarantined FROM supply_lots WHERE item_id = ? AND warehouse_id = ? AND batch_number = ?"
+              "SELECT id, expiry_date, quantity, quarantined FROM supply_lots WHERE item_id = ? AND warehouse_id = ? AND UPPER(batch_number) = UPPER(?)"
             ).all(itemId, warehouseId, batchNumber) as {
               id: string; expiry_date: string | null; quantity: number; quarantined: number;
             }[];
@@ -1046,7 +1046,7 @@ export async function POST(req: NextRequest) {
             const nowIso = new Date().toISOString();
             for (const b of deductedBatches) {
               const destLots = db
-                .prepare("SELECT id, quantity, expiry_date, quarantined FROM supply_lots WHERE item_id = ? AND warehouse_id = ? AND batch_number = ?")
+                .prepare("SELECT id, quantity, expiry_date, quarantined FROM supply_lots WHERE item_id = ? AND warehouse_id = ? AND UPPER(batch_number) = UPPER(?)")
                 .all(itemId, toWh, b.batchNumber) as { id: string; quantity: number; expiry_date: string | null; quarantined: number }[];
               if (destLots.length > 1) {
                 throw new ApiError(409, `Duplicate destination lot records exist for batch ${b.batchNumber}.`);
@@ -2711,7 +2711,7 @@ export async function POST(req: NextRequest) {
             }
           }
           const matchingLots = db.prepare(
-            "SELECT id, quantity, expiry_date, quarantined FROM supply_lots WHERE item_id = ? AND warehouse_id = ? AND batch_number = ?"
+            "SELECT id, quantity, expiry_date, quarantined FROM supply_lots WHERE item_id = ? AND warehouse_id = ? AND UPPER(batch_number) = UPPER(?)"
           ).all(itemId, warehouseId, batchNumber) as {
             id: string; quantity: number; expiry_date: string | null; quarantined: number;
           }[];
@@ -3053,7 +3053,7 @@ export async function POST(req: NextRequest) {
 
           assertWarehouseLotBalance(db, po.item_id, po.warehouse_id);
           const matchingLots = db.prepare(
-            "SELECT id, quantity, expiry_date, quarantined FROM supply_lots WHERE item_id = ? AND warehouse_id = ? AND batch_number = ?"
+            "SELECT id, quantity, expiry_date, quarantined FROM supply_lots WHERE item_id = ? AND warehouse_id = ? AND UPPER(batch_number) = UPPER(?)"
           ).all(po.item_id, po.warehouse_id, batchNumber) as {
             id: string; quantity: number; expiry_date: string | null; quarantined: number;
           }[];
