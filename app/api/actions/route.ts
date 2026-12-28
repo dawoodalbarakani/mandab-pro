@@ -208,6 +208,8 @@ export async function POST(req: NextRequest) {
     }
     const role = resolved.role;
     const actor = resolved.displayName;
+    const actorUserId = resolved.userId;
+    const actorDepartmentId = resolved.departmentId;
     const action = reqStr(body, "action", 64);
     const payload = asObj(body.payload ?? {});
     let extraResponse: Record<string, unknown> = {};
@@ -526,13 +528,25 @@ export async function POST(req: NextRequest) {
         assertPerm(role, "custody:acknowledge");
         const custodyId = reqStr(payload, "custodyId", 80);
         runTransaction(db, () => {
-          const rec = db.prepare("SELECT asset_id FROM custody_records WHERE id = ?").get(custodyId) as
-            | { asset_id: string }
+          const rec = db.prepare("SELECT asset_id, department_id, status FROM custody_records WHERE id = ?").get(custodyId) as
+            | { asset_id: string; department_id: string; status: string }
             | undefined;
           if (!rec) throw new ApiError(404, "Custody record not found.");
-          db.prepare(`
-            UPDATE custody_records SET status = 'acknowledged', acknowledged_date = ? WHERE id = ?
+          if (
+            actorUserId &&
+            role !== "system_admin" &&
+            role !== "asset_manager" &&
+            (!actorDepartmentId || actorDepartmentId !== rec.department_id)
+          ) {
+            throw new ApiError(403, "You can only acknowledge custody records in your assigned department.");
+          }
+          if (rec.status !== "pending_ack" && rec.status !== "overdue") {
+            throw new ApiError(409, "Only pending custody receipts can be acknowledged.");
+          }
+          const update = db.prepare(`
+            UPDATE custody_records SET status = 'acknowledged', acknowledged_date = ? WHERE id = ? AND status IN ('pending_ack', 'overdue')
           `).run(new Date().toISOString(), custodyId);
+          if (Number(update.changes) !== 1) throw new ApiError(409, "Custody record state changed; refresh and retry.");
           insertAuditLog(
             db,
             role,
@@ -556,10 +570,21 @@ export async function POST(req: NextRequest) {
           throw new ApiError(400, "Invalid condition.");
         }
         runTransaction(db, () => {
-          const rec = db.prepare("SELECT asset_id, notes FROM custody_records WHERE id = ?").get(custodyId) as
-            | { asset_id: string; notes: string | null }
+          const rec = db.prepare("SELECT asset_id, notes, department_id, status FROM custody_records WHERE id = ?").get(custodyId) as
+            | { asset_id: string; notes: string | null; department_id: string; status: string }
             | undefined;
           if (!rec) throw new ApiError(404, "Custody record not found.");
+          if (
+            actorUserId &&
+            role !== "system_admin" &&
+            role !== "asset_manager" &&
+            (!actorDepartmentId || actorDepartmentId !== rec.department_id)
+          ) {
+            throw new ApiError(403, "You can only return custody records in your assigned department.");
+          }
+          if (rec.status !== "acknowledged" && rec.status !== "pending_ack" && rec.status !== "overdue") {
+            throw new ApiError(409, "This custody record has already been returned or closed.");
+          }
           const mergedNotes = returnNotes
             ? `${rec.notes ? rec.notes + " | " : ""}${returnNotes}`
             : rec.notes;
@@ -620,9 +645,18 @@ export async function POST(req: NextRequest) {
 
         runTransaction(db, () => {
           const rec = db
-            .prepare("SELECT id, asset_id, status FROM custody_records WHERE id = ?")
-            .get(custodyId) as { id: string; asset_id: string; status: string } | undefined;
+            .prepare("SELECT id, asset_id, department_id, status FROM custody_records WHERE id = ?")
+            .get(custodyId) as { id: string; asset_id: string; department_id: string; status: string } | undefined;
           if (!rec) throw new ApiError(404, "Custody record not found.");
+          if (
+            actorUserId &&
+            role !== "system_admin" &&
+            role !== "asset_manager" &&
+            (!actorDepartmentId || actorDepartmentId !== rec.department_id)
+          ) {
+            throw new ApiError(403, "You can only sign custody receipts in your assigned department.");
+          }
+          if (rec.status === "returned") throw new ApiError(409, "Returned custody records cannot be edited.");
           const now = new Date().toISOString();
 
           db.prepare(`
@@ -2741,6 +2775,13 @@ export async function POST(req: NextRequest) {
       case "requisition.create": {
         assertPerm(role, "requisition:create");
         const departmentId = reqStr(payload, "departmentId", 80);
+        if (
+          actorUserId &&
+          (role === "department_custodian" || role === "biomedical_staff") &&
+          (!actorDepartmentId || actorDepartmentId !== departmentId)
+        ) {
+          throw new ApiError(403, "You can only submit requisitions for your assigned department.");
+        }
         const locationId = optStr(payload, "locationId", 80) || null;
         const itemId = reqStr(payload, "itemId", 80);
         const warehouseId = reqStr(payload, "warehouseId", 80);
