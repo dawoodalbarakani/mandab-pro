@@ -25,6 +25,9 @@ try {
     FROM warehouse_stock ws
     LEFT JOIN supply_lots sl
       ON sl.item_id = ws.item_id AND sl.warehouse_id = ws.warehouse_id
+    WHERE EXISTS (
+      SELECT 1 FROM supply_lots tracked WHERE tracked.item_id = ws.item_id
+    )
     GROUP BY ws.item_id, ws.warehouse_id, ws.quantity
 
     UNION ALL
