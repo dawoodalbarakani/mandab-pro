@@ -4618,6 +4618,26 @@ export async function POST(req: NextRequest) {
           if (duplicate) {
             throw new ApiError(409, "Another exchange rate already exists for this currency pair and date.");
           }
+          const potentiallyReferenced = db.prepare(`
+            SELECT COUNT(*) AS count
+            FROM journal_lines l
+            INNER JOIN journal_entries e ON e.id = l.entry_id
+            INNER JOIN accounting_books b ON b.id = e.book_id
+            WHERE e.accounting_date >= ?
+              AND (
+                (l.currency_code = ? AND b.functional_currency = ?) OR
+                (l.currency_code = ? AND b.functional_currency = ?)
+              )
+          `).get(
+            String(existing.rate_date),
+            String(existing.from_currency),
+            String(existing.to_currency),
+            String(existing.to_currency),
+            String(existing.from_currency)
+          ) as { count: number };
+          if (Number(potentiallyReferenced.count) > 0) {
+            throw new ApiError(409, "This exchange rate may substantiate posted journal entries and cannot be edited. Register a corrected rate with a new effective date.");
+          }
           db.prepare(`
             UPDATE exchange_rates
             SET from_currency = ?, to_currency = ?, rate = ?, rate_date = ?, source = ?, approval_status = ?
