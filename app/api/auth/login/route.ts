@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
     }
 
     const { token } = createSession(db, String(row.id));
-    return NextResponse.json({
+    const response = NextResponse.json({
       ok: true,
       token,
       user: {
@@ -57,6 +57,14 @@ export async function POST(req: NextRequest) {
         createdAt: String(row.created_at),
       },
     });
+    response.cookies.set("mandab_session", token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      path: "/",
+      maxAge: 7 * 24 * 60 * 60,
+    });
+    return response;
   } catch (err) {
     console.error("[Auth POST /api/auth/login]", err);
     return NextResponse.json({ ok: false, error: "Sign-in failed." }, { status: 500 });
