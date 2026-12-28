@@ -3995,11 +3995,17 @@ export async function POST(req: NextRequest) {
         const functionalCurrency = db.prepare(
           "SELECT code, active, minor_unit FROM currencies WHERE code = ?"
         ).get(book.functional_currency) as { code: string; active: number; minor_unit: number } | undefined;
-        if (!functionalCurrency || functionalCurrency.active !== 1) {
-          throw new ApiError(409, "The accounting book's functional currency is missing or inactive.");
+        if (
+          !functionalCurrency ||
+          functionalCurrency.active !== 1 ||
+          !Number.isInteger(functionalCurrency.minor_unit) ||
+          functionalCurrency.minor_unit < 0 ||
+          functionalCurrency.minor_unit > 4
+        ) {
+          throw new ApiError(409, "The accounting book's functional currency is missing, inactive, or has invalid precision.");
         }
         const roundMoney = (value: number, minorUnit: number) => {
-          const scale = 10 ** Math.max(0, Math.min(4, Number(minorUnit)));
+          const scale = 10 ** minorUnit;
           return Math.round((value + Number.EPSILON) * scale) / scale;
         };
 
@@ -4009,8 +4015,14 @@ export async function POST(req: NextRequest) {
           const currency = db.prepare(
             "SELECT code, active, minor_unit FROM currencies WHERE code = ?"
           ).get(currencyCode) as { code: string; active: number; minor_unit: number } | undefined;
-          if (!currency || currency.active !== 1) {
-            throw new ApiError(400, `Journal line ${index + 1}: currency ${currencyCode} is missing or inactive.`);
+          if (
+            !currency ||
+            currency.active !== 1 ||
+            !Number.isInteger(currency.minor_unit) ||
+            currency.minor_unit < 0 ||
+            currency.minor_unit > 4
+          ) {
+            throw new ApiError(400, `Journal line ${index + 1}: currency ${currencyCode} is missing, inactive, or has invalid precision.`);
           }
           const debitRaw = reqNum(line, "debit");
           const creditRaw = reqNum(line, "credit");
@@ -4094,7 +4106,7 @@ export async function POST(req: NextRequest) {
           validatedLines.reduce((sum, line) => sum + (line.credit > 0 ? line.functionalAmount : 0), 0),
           functionalCurrency.minor_unit
         );
-        if (sumDebit <= 0 || sumCredit <= 0 || Math.abs(sumDebit - sumCredit) > 0.01) {
+        if (sumDebit <= 0 || sumCredit <= 0 || Math.abs(sumDebit - sumCredit) > 0.000001) {
           throw new ApiError(
             400,
             `Functional-currency imbalance: debit (${sumDebit}) must equal credit (${sumCredit}) and be greater than zero.`
