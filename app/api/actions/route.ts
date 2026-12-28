@@ -2948,6 +2948,13 @@ export async function POST(req: NextRequest) {
         const targetItemId = optStr(payload, "itemId", 80) || null;
         const preferredDeptId = optStr(payload, "departmentId", 80) || null;
         const preferredWhId = optStr(payload, "warehouseId", 80) || null;
+        if (
+          actorUserId &&
+          (role === "department_custodian" || role === "biomedical_staff") &&
+          (!actorDepartmentId || (preferredDeptId && preferredDeptId !== actorDepartmentId))
+        ) {
+          throw new ApiError(403, "You can only generate requisitions for your assigned department.");
+        }
 
         let createdCount = 0;
 
@@ -2961,13 +2968,17 @@ export async function POST(req: NextRequest) {
             if (!whExists) throw new ApiError(404, "Selected warehouse not found.");
           }
 
-          const allDepts = db.prepare("SELECT id, code, name_en, name_ar FROM departments").all() as {
+          const departmentRows = db.prepare("SELECT id, code, name_en, name_ar FROM departments").all() as {
             id: string;
             code: string;
             name_en: string;
             name_ar: string;
           }[];
-          if (allDepts.length === 0) throw new ApiError(400, "No departments configured.");
+          const allDepts =
+            actorUserId && (role === "department_custodian" || role === "biomedical_staff")
+              ? departmentRows.filter((department) => department.id === actorDepartmentId)
+              : departmentRows;
+          if (allDepts.length === 0) throw new ApiError(400, "No departments configured for this user.");
 
           const allWarehouses = db.prepare("SELECT id FROM warehouses").all() as { id: string }[];
           if (allWarehouses.length === 0) throw new ApiError(400, "No warehouses configured.");
