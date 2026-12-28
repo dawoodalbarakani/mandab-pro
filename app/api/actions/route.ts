@@ -116,6 +116,27 @@ interface DeductedBatch {
   taken: number;
 }
 
+function assertWarehouseLotBalance(
+  db: ReturnType<typeof getDb>,
+  itemId: string,
+  warehouseId: string
+): void {
+  const stockRow = db
+    .prepare("SELECT quantity FROM warehouse_stock WHERE item_id = ? AND warehouse_id = ?")
+    .get(itemId, warehouseId) as { quantity: number } | undefined;
+  const lotRow = db
+    .prepare("SELECT COALESCE(SUM(quantity), 0) AS quantity FROM supply_lots WHERE item_id = ? AND warehouse_id = ?")
+    .get(itemId, warehouseId) as { quantity: number };
+  const warehouseQty = Number(stockRow?.quantity ?? 0);
+  const lotQty = Number(lotRow.quantity);
+  if (warehouseQty !== lotQty) {
+    throw new ApiError(
+      409,
+      `Lot reconciliation required for item ${itemId} in warehouse ${warehouseId}: warehouse balance is ${warehouseQty}, but lot balance is ${lotQty}.`
+    );
+  }
+}
+
 function deductStockWithFefo(
   db: ReturnType<typeof getDb>,
   itemId: string,
@@ -942,6 +963,7 @@ export async function POST(req: NextRequest) {
 
           if (type === "receipt" || type === "return") {
             if (!toWh || quantity <= 0) throw new ApiError(400, "Invalid warehouse or quantity.");
+            if (lotTracked) assertWarehouseLotBalance(db, itemId, toWh);
             if (lotTracked && type === "receipt") {
               const batchNumber = reqStr(payload, "batchNumber", 80);
               const expiryDate = optStr(payload, "expiryDate", 32) || null;
@@ -972,6 +994,7 @@ export async function POST(req: NextRequest) {
               throw new ApiError(400, "Source and destination warehouses must be different.");
             }
             const { deductedBatches } = deductStockWithFefo(db, itemId, fromWh, quantity, lotId);
+            if (lotTracked) assertWarehouseLotBalance(db, itemId, toWh);
             setStock(toWh, getStock(toWh) + quantity);
             const nowIso = new Date().toISOString();
             for (const b of deductedBatches) {
@@ -1000,6 +1023,7 @@ export async function POST(req: NextRequest) {
             if (lotTracked && delta < 0) {
               deductStockWithFefo(db, itemId, targetWh, Math.abs(delta));
             } else if (lotTracked && delta > 0) {
+              assertWarehouseLotBalance(db, itemId, targetWh);
               const batchNumber = reqStr(payload, "batchNumber", 80);
               const expiryDate = optStr(payload, "expiryDate", 32) || null;
               addToLot(targetWh, batchNumber, expiryDate, delta);
@@ -2620,6 +2644,22 @@ export async function POST(req: NextRequest) {
             | { name_en: string; name_ar: string }
             | undefined;
           if (!item) throw new ApiError(404, "Supply item not found.");
+          if (!db.prepare("SELECT 1 FROM warehouses WHERE id = ?").get(warehouseId)) {
+            throw new ApiError(404, "Warehouse not found.");
+          }
+          assertWarehouseLotBalance(db, itemId, warehouseId);
+          if (expiryDate) {
+            const parsedExpiry = new Date(expiryDate);
+            const today = new Date().toISOString().slice(0, 10);
+            if (
+              !/^\\d{4}-\\d{2}-\\d{2}$/.test(expiryDate) ||
+              Number.isNaN(parsedExpiry.getTime()) ||
+              parsedExpiry.toISOString().slice(0, 10) !== expiryDate ||
+              expiryDate <= today
+            ) {
+              throw new ApiError(400, "Lot expiry must be a valid future YYYY-MM-DD date.");
+            }
+          }
           const lotId = generateId("LOT");
           db.prepare(`
             INSERT INTO supply_lots (id, item_id, warehouse_id, batch_number, expiry_date, quantity, received_at, quarantined)
