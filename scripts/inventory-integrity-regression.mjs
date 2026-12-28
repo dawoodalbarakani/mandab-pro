@@ -245,6 +245,48 @@ async function main() {
   });
   assert.equal(oversizeReceipt.status, 400, "Purchase orders must reject receipts above the ordered quantity");
 
+  const createRequisition = await action(cookie, "requisition.create", {
+    departmentId,
+    itemId,
+    warehouseId: sourceWarehouse,
+    quantity: 1,
+    priority: "routine",
+    reason: "CI requisition state transition test",
+  });
+  assert.equal(createRequisition.status, 200, "CI requisition should be created");
+  state = await getState(cookie);
+  const testRequisition = state.requisitions.find(
+    (requisition) => requisition.itemId === itemId &&
+      requisition.departmentId === departmentId &&
+      requisition.reason === "CI requisition state transition test"
+  );
+  assert.ok(testRequisition, "Created requisition must be present in state");
+  const beforeApproval = stockFor(state, itemId, sourceWarehouse);
+  const approved = await action(cookie, "requisition.review", {
+    id: testRequisition.id,
+    decision: "approved",
+    note: "CI approval",
+  });
+  assert.equal(approved.status, 200, "Approving a requisition should deduct stock once");
+  state = await getState(cookie);
+  const afterApproval = stockFor(state, itemId, sourceWarehouse);
+  assert.equal(afterApproval, beforeApproval - 1, "Approval must deduct the requested quantity exactly once");
+
+  const fulfilled = await action(cookie, "requisition.review", {
+    id: testRequisition.id,
+    decision: "fulfilled",
+    note: "CI fulfillment confirmation",
+  });
+  assert.equal(fulfilled.status, 200, "An approved requisition should be markable as fulfilled");
+  state = await getState(cookie);
+  assert.equal(stockFor(state, itemId, sourceWarehouse), afterApproval, "Fulfillment confirmation must not deduct stock again");
+
+  const duplicateFulfillment = await action(cookie, "requisition.review", {
+    id: testRequisition.id,
+    decision: "fulfilled",
+  });
+  assert.equal(duplicateFulfillment.status, 409, "A fulfilled requisition cannot be fulfilled twice");
+
   state = await getState(cookie);
   for (const warehouseId of [sourceWarehouse, destinationWarehouse]) {
     assert.equal(
