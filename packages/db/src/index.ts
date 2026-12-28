@@ -4,6 +4,7 @@ import { dirname, isAbsolute, resolve } from 'node:path';
 import { resolveDatabaseConfig } from './config';
 import { createInventoryService } from './inventory';
 import { createLegacyAuthRepository } from './legacy-auth';
+import { createLegacyDocumentRepository } from './legacy-documents';
 
 export { resolveDatabaseConfig } from './config';
 export type { DatabaseConfig, DatabaseDialect } from './config';
@@ -63,6 +64,8 @@ export async function createDatabase() {
       hasHospitalPermission,
       inventory: createInventoryService(db, schema, 'sqlite'),
       legacyAuth: createLegacyAuthRepository(legacyDb, legacySchema),
+    legacyDocuments: createLegacyDocumentRepository(legacyDb, legacySchema, 'postgresql'),
+      legacyDocuments: createLegacyDocumentRepository(legacyDb, legacySchema, 'sqlite'),
       close: () => {
         client.close();
       },
