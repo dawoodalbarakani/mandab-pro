@@ -934,10 +934,18 @@ export async function POST(req: NextRequest) {
               if (expiryDate && existingLot.expiry_date && expiryDate !== existingLot.expiry_date) {
                 throw new ApiError(409, `Batch ${batchNumber} already has a different expiry date.`);
               }
-              db.prepare("UPDATE supply_lots SET quantity = ? WHERE id = ?").run(
-                Number(existingLot.quantity) + addQty,
-                existingLot.id
-              );
+              if (expiryDate && !existingLot.expiry_date) {
+                db.prepare("UPDATE supply_lots SET quantity = ?, expiry_date = ? WHERE id = ?").run(
+                  Number(existingLot.quantity) + addQty,
+                  expiryDate,
+                  existingLot.id
+                );
+              } else {
+                db.prepare("UPDATE supply_lots SET quantity = ? WHERE id = ?").run(
+                  Number(existingLot.quantity) + addQty,
+                  existingLot.id
+                );
+              }
             } else {
               db.prepare(`
                 INSERT INTO supply_lots (id, item_id, warehouse_id, batch_number, expiry_date, quantity, received_at, quarantined)
@@ -2684,10 +2692,18 @@ export async function POST(req: NextRequest) {
             if (expiryDate && existingLot.expiry_date && expiryDate !== existingLot.expiry_date) {
               throw new ApiError(409, "This batch already has a different expiry date.");
             }
-            db.prepare("UPDATE supply_lots SET quantity = ? WHERE id = ?").run(
-              Number(existingLot.quantity) + quantity,
-              existingLot.id
-            );
+            if (expiryDate && !existingLot.expiry_date) {
+              db.prepare("UPDATE supply_lots SET quantity = ?, expiry_date = ? WHERE id = ?").run(
+                Number(existingLot.quantity) + quantity,
+                expiryDate,
+                existingLot.id
+              );
+            } else {
+              db.prepare("UPDATE supply_lots SET quantity = ? WHERE id = ?").run(
+                Number(existingLot.quantity) + quantity,
+                existingLot.id
+              );
+            }
           } else {
             const lotId = generateId("LOT");
             db.prepare(`
