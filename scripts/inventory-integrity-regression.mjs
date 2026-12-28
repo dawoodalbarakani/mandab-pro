@@ -1,0 +1,208 @@
+import assert from "node:assert/strict";
+
+const BASE = process.env.MANDAB_BASE_URL || "http://127.0.0.1:3000";
+const ADMIN_USERNAME = "ci-regression-admin";
+const ADMIN_PASSWORD = "A-Strong-Test-Password-123!";
+
+async function request(path, options = {}) {
+  const response = await fetch(`${BASE}${path}`, options);
+  return { status: response.status, response };
+}
+
+function cookieFrom(response) {
+  const value = response.headers.get("set-cookie") || "";
+  const match = value.match(/mandab_session=([^;]+)/);
+  assert.ok(match?.[1], "Expected an HttpOnly session cookie");
+  return `mandab_session=${match[1]}`;
+}
+
+async function action(cookie, action, payload) {
+  return request("/api/actions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ action, payload }),
+  });
+}
+
+async function getState(cookie) {
+  const result = await request("/api/state", { headers: { Cookie: cookie } });
+  assert.equal(result.status, 200, "Administrator must be able to read inventory state");
+  return (await result.response.json()).state;
+}
+
+function stockFor(state, itemId, warehouseId) {
+  const item = state.supplies.find((s) => s.id === itemId);
+  return Number(item?.stockByWarehouse?.[warehouseId] ?? 0);
+}
+
+function lotBalance(state, itemId, warehouseId) {
+  return state.supplyLots
+    .filter((lot) => lot.itemId === itemId && lot.warehouseId === warehouseId)
+    .reduce((sum, lot) => sum + Number(lot.quantity), 0);
+}
+
+async function main() {
+  const login = await request("/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username: ADMIN_USERNAME, password: ADMIN_PASSWORD }),
+  });
+  assert.equal(login.status, 200, "CI administrator must sign in for inventory tests");
+  const cookie = cookieFrom(login.response);
+  const loginPayload = await login.response.json();
+  assert.equal(loginPayload.token, undefined, "Session token must not be exposed to JavaScript");
+
+  const initialState = await getState(cookie);
+  assert.ok(initialState.warehouses.length >= 2, "Inventory tests require two warehouses");
+  assert.ok(initialState.departments.length > 0, "Inventory tests require a department");
+
+  const itemId = "CI-LOT-INTEGRITY-001";
+  const sourceWarehouse = initialState.warehouses[0].id;
+  const destinationWarehouse = initialState.warehouses[1].id;
+  const departmentId = initialState.departments[0].id;
+  const futureExpiry = "2030-12-31";
+
+  const createItem = await action(cookie, "supply.create", {
+    sku: itemId,
+    category: "consumables",
+    name: { en: "CI Lot Integrity Item", ar: "صنف اختبار سلامة الدفعات" },
+    unit: { en: "Unit", ar: "وحدة" },
+    minStock: 0,
+    unitCost: 2,
+    batchNumber: "CI-INITIAL-BATCH",
+    expiryDate: futureExpiry,
+    initialWarehouseId: sourceWarehouse,
+    initialQty: 5,
+  });
+  assert.equal(createItem.status, 200, "Lot-tracked test item should be created with an opening lot");
+
+  let state = await getState(cookie);
+  assert.equal(stockFor(state, itemId, sourceWarehouse), 5);
+  assert.equal(lotBalance(state, itemId, sourceWarehouse), 5);
+
+  const issue = await action(cookie, "inventory.move", {
+    type: "issue",
+    itemId,
+    quantity: 2,
+    fromWarehouseId: sourceWarehouse,
+    departmentId,
+    reference: "CI-FEFO-ISSUE",
+  });
+  assert.equal(issue.status, 200, "FEFO issue should deduct the requested quantity");
+  state = await getState(cookie);
+  assert.equal(stockFor(state, itemId, sourceWarehouse), 3);
+  assert.equal(lotBalance(state, itemId, sourceWarehouse), 3);
+
+  const excessiveIssue = await action(cookie, "inventory.move", {
+    type: "issue",
+    itemId,
+    quantity: 10,
+    fromWarehouseId: sourceWarehouse,
+    departmentId,
+    reference: "CI-EXCESS-ISSUE",
+  });
+  assert.equal(excessiveIssue.status, 409, "Issue above available lot balance must be rejected");
+  state = await getState(cookie);
+  assert.equal(stockFor(state, itemId, sourceWarehouse), 3, "Rejected issue must not change warehouse balance");
+  assert.equal(lotBalance(state, itemId, sourceWarehouse), 3, "Rejected issue must not change lot balance");
+
+  const receipt = await action(cookie, "inventory.move", {
+    type: "receipt",
+    itemId,
+    quantity: 4,
+    toWarehouseId: sourceWarehouse,
+    batchNumber: "CI-RECEIPT-BATCH",
+    expiryDate: futureExpiry,
+    reference: "CI-RECEIPT",
+  });
+  assert.equal(receipt.status, 200, "Lot-tracked receipt should add both warehouse and lot quantity");
+
+  const transfer = await action(cookie, "inventory.move", {
+    type: "transfer",
+    itemId,
+    quantity: 2,
+    fromWarehouseId: sourceWarehouse,
+    toWarehouseId: destinationWarehouse,
+    reference: "CI-TRANSFER",
+  });
+  assert.equal(transfer.status, 200, "Lot-tracked transfer should move both warehouse and batch balances");
+  state = await getState(cookie);
+  assert.equal(stockFor(state, itemId, sourceWarehouse), 5);
+  assert.equal(lotBalance(state, itemId, sourceWarehouse), 5);
+  assert.equal(stockFor(state, itemId, destinationWarehouse), 2);
+  assert.equal(lotBalance(state, itemId, destinationWarehouse), 2);
+
+  const destinationLot = state.supplyLots.find(
+    (lot) => lot.itemId === itemId && lot.warehouseId === destinationWarehouse
+  );
+  assert.ok(destinationLot, "Transfer should create a destination lot record");
+  const returned = await action(cookie, "inventory.move", {
+    type: "return",
+    itemId,
+    quantity: 1,
+    toWarehouseId: destinationWarehouse,
+    lotId: destinationLot.id,
+    reference: "CI-RETURN",
+  });
+  assert.equal(returned.status, 200, "Return should restore the original lot and warehouse balance");
+
+  const positiveAdjustment = await action(cookie, "inventory.move", {
+    type: "adjustment",
+    itemId,
+    delta: 2,
+    toWarehouseId: destinationWarehouse,
+    batchNumber: "CI-ADJUSTMENT-BATCH",
+    expiryDate: futureExpiry,
+    reference: "CI-POSITIVE-ADJUSTMENT",
+  });
+  assert.equal(positiveAdjustment.status, 200, "Positive adjustment should create or increment a tracked lot");
+
+  const negativeAdjustment = await action(cookie, "inventory.move", {
+    type: "adjustment",
+    itemId,
+    delta: -1,
+    toWarehouseId: destinationWarehouse,
+    reference: "CI-NEGATIVE-ADJUSTMENT",
+  });
+  assert.equal(negativeAdjustment.status, 200, "Negative adjustment should deduct from FEFO lots");
+
+  const duplicateBatchReceipt = await action(cookie, "lot.add", {
+    itemId,
+    warehouseId: destinationWarehouse,
+    batchNumber: "CI-ADJUSTMENT-BATCH",
+    expiryDate: futureExpiry,
+    quantity: 1,
+  });
+  assert.equal(duplicateBatchReceipt.status, 200, "Receiving an existing batch should increment its existing lot row");
+
+  const expiredLot = await action(cookie, "lot.add", {
+    itemId,
+    warehouseId: destinationWarehouse,
+    batchNumber: "CI-EXPIRED-BATCH",
+    expiryDate: "2020-01-01",
+    quantity: 1,
+  });
+  assert.equal(expiredLot.status, 400, "Expired lots must not be received into available inventory");
+
+  state = await getState(cookie);
+  for (const warehouseId of [sourceWarehouse, destinationWarehouse]) {
+    assert.equal(
+      stockFor(state, itemId, warehouseId),
+      lotBalance(state, itemId, warehouseId),
+      `Warehouse balance and lot sum must reconcile in warehouse ${warehouseId}`
+    );
+  }
+  const adjustmentBatchRows = state.supplyLots.filter(
+    (lot) => lot.itemId === itemId &&
+      lot.warehouseId === destinationWarehouse &&
+      lot.batchNumber === "CI-ADJUSTMENT-BATCH"
+  );
+  assert.equal(adjustmentBatchRows.length, 1, "Duplicate batch receipt must not create duplicate lot rows");
+
+  console.log("[PASS] FEFO, insufficient-stock rollback, receipt, transfer, return, adjustments, duplicate batch and expiry guards");
+}
+
+main().catch((error) => {
+  console.error("[FAIL] Inventory integrity regression checks", error);
+  process.exitCode = 1;
+});
