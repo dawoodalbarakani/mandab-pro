@@ -43,7 +43,6 @@ export async function POST(req: NextRequest) {
     const { token } = createSession(db, String(row.id));
     const response = NextResponse.json({
       ok: true,
-      token,
       user: {
         id: String(row.id),
         username: String(row.username),
