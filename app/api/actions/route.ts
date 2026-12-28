@@ -4534,10 +4534,30 @@ export async function POST(req: NextRequest) {
         assertPerm(role, "enterprise:manage");
         const id = reqStr(payload, "id", 80);
         runTransaction(db, () => {
-          const existing = db.prepare("SELECT from_currency, to_currency, rate FROM exchange_rates WHERE id = ?").get(id) as
-            | { from_currency: string; to_currency: string; rate: number }
+          const existing = db.prepare("SELECT from_currency, to_currency, rate, rate_date FROM exchange_rates WHERE id = ?").get(id) as
+            | { from_currency: string; to_currency: string; rate: number; rate_date: string }
             | undefined;
           if (!existing) throw new ApiError(404, "Exchange rate not found.");
+          const potentiallyReferenced = db.prepare(`
+            SELECT COUNT(*) AS count
+            FROM journal_lines l
+            INNER JOIN journal_entries e ON e.id = l.entry_id
+            INNER JOIN accounting_books b ON b.id = e.book_id
+            WHERE e.accounting_date >= ?
+              AND (
+                (l.currency_code = ? AND b.functional_currency = ?) OR
+                (l.currency_code = ? AND b.functional_currency = ?)
+              )
+          `).get(
+            existing.rate_date,
+            existing.from_currency,
+            existing.to_currency,
+            existing.to_currency,
+            existing.from_currency
+          ) as { count: number };
+          if (Number(potentiallyReferenced.count) > 0) {
+            throw new ApiError(409, "This exchange rate may be required to substantiate posted journal entries; retain it for the audit trail.");
+          }
           db.prepare("DELETE FROM exchange_rates WHERE id = ?").run(id);
           insertAuditLog(
             db,
