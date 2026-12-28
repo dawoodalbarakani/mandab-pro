@@ -80,6 +80,6 @@ export async function DELETE(
       return NextResponse.json({ ok: false, error: "Document not found." }, { status: 404 });
     }
     console.error("[DELETE /api/documents/[id]]", err);
-    return NextResponse.json({ ok: false, error: "Failed to read document." }, { status: 500 });
+    return NextResponse.json({ ok: false, error: "Failed to delete document." }, { status: 500 });
   }
 }
