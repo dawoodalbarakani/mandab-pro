@@ -5,11 +5,54 @@ import { UserRole } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_MAX_FAILURES = 8;
+const loginFailures = new Map<string, { count: number; resetAt: number }>();
+
+function getLoginKey(req: NextRequest, username: string): string {
+  // In production, the reverse proxy must overwrite these headers rather than append client input.
+  const address =
+    req.headers.get("x-real-ip")?.trim() ||
+    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    "unknown";
+  return `${address.slice(0, 80)}:${username}`;
+}
+
+function isLoginRateLimited(key: string): boolean {
+  const now = Date.now();
+  for (const [entryKey, entry] of loginFailures) {
+    if (entry.resetAt <= now) loginFailures.delete(entryKey);
+  }
+  const entry = loginFailures.get(key);
+  return Boolean(entry && entry.count >= LOGIN_MAX_FAILURES && entry.resetAt > now);
+}
+
+function recordLoginFailure(key: string): void {
+  const now = Date.now();
+  const entry = loginFailures.get(key);
+  if (!entry || entry.resetAt <= now) {
+    loginFailures.set(key, { count: 1, resetAt: now + LOGIN_WINDOW_MS });
+  } else {
+    entry.count += 1;
+  }
+  if (loginFailures.size > 5000) {
+    const oldest = loginFailures.keys().next().value;
+    if (oldest) loginFailures.delete(oldest);
+  }
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as Record<string, unknown>;
     const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
     const password = typeof body.password === "string" ? body.password : "";
+    const loginKey = getLoginKey(req, username);
+    if (isLoginRateLimited(loginKey)) {
+      return NextResponse.json(
+        { ok: false, error: "Too many failed sign-in attempts. Try again in 15 minutes." },
+        { status: 429, headers: { "Retry-After": "900" } }
+      );
+    }
 
     if (username.length < 3 || password.length <= 3) {
       return NextResponse.json(
@@ -27,6 +70,7 @@ export async function POST(req: NextRequest) {
       .get(username) as Record<string, unknown> | undefined;
 
     if (!row || !verifyPassword(password, String(row.password_hash))) {
+      recordLoginFailure(loginKey);
       return NextResponse.json(
         { ok: false, error: "Invalid username or password." },
         { status: 401 }
@@ -40,6 +84,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    loginFailures.delete(loginKey);
     const { token } = createSession(db, String(row.id));
     const response = NextResponse.json({
       ok: true,
