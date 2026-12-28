@@ -3686,19 +3686,48 @@ export async function POST(req: NextRequest) {
       case "enterprise.depreciation_run": {
         assertPerm(role, "enterprise:manage");
         const bookId = reqStr(payload, "bookId", 50);
-        const periodCode = reqStr(payload, "periodCode", 20);
+        const periodCode = reqStr(payload, "periodCode", 7);
+        if (!/^\\d{4}-(0[1-9]|1[0-2])$/.test(periodCode)) {
+          throw new ApiError(400, "Depreciation period must use YYYY-MM format.");
+        }
+        const [periodYear, periodMonth] = periodCode.split("-").map(Number);
+        const periodEnd = new Date(Date.UTC(periodYear, periodMonth, 0));
+        const today = new Date();
+        const currentPeriod = `${today.getUTCFullYear()}-${String(today.getUTCMonth() + 1).padStart(2, "0")}`;
+        if (periodCode > currentPeriod) {
+          throw new ApiError(400, "Future depreciation periods cannot be posted.");
+        }
 
         runTransaction(db, () => {
-          const existingRun = db
-            .prepare("SELECT id FROM depreciation_runs WHERE book_id = ? AND period_code = ? AND status = 'posted'")
-            .get(bookId, periodCode) as { id: string } | undefined;
+          const book = db.prepare(
+            "SELECT id, functional_currency, active FROM accounting_books WHERE id = ?"
+          ).get(bookId) as { id: string; functional_currency: string; active: number } | undefined;
+          if (!book) throw new ApiError(404, "Accounting book not found.");
+          if (book.active !== 1) throw new ApiError(409, "The selected accounting book is inactive.");
+
+          const currency = db.prepare(
+            "SELECT code, active, minor_unit FROM currencies WHERE code = ?"
+          ).get(book.functional_currency) as { code: string; active: number; minor_unit: number } | undefined;
+          if (!currency || currency.active !== 1) {
+            throw new ApiError(409, "The accounting book's functional currency is missing or inactive.");
+          }
+          const scale = 10 ** Math.max(0, Math.min(4, Number(currency.minor_unit)));
+          const roundMoney = (value: number) => Math.round((value + Number.EPSILON) * scale) / scale;
+
+          const existingRun = db.prepare(
+            "SELECT id FROM depreciation_runs WHERE book_id = ? AND period_code = ?"
+          ).get(bookId, periodCode) as { id: string } | undefined;
           if (existingRun) {
-            throw new ApiError(409, `A posted depreciation run for period ${periodCode} already exists in this book.`);
+            throw new ApiError(409, `A depreciation run already exists for period ${periodCode} in this book.`);
           }
 
-          const settings = db
-            .prepare("SELECT * FROM asset_book_settings WHERE book_id = ? AND current_book_value > residual_value")
-            .all(bookId) as {
+          const settings = db.prepare(`
+            SELECT s.*, a.category, a.status AS asset_status
+            FROM asset_book_settings s
+            INNER JOIN assets a ON a.id = s.asset_id
+            WHERE s.book_id = ? AND s.current_book_value > s.residual_value
+            ORDER BY s.asset_id
+          `).all(bookId) as {
             id: string;
             asset_id: string;
             book_id: string;
@@ -3707,16 +3736,27 @@ export async function POST(req: NextRequest) {
             useful_life_years: number;
             accumulated_depreciation: number;
             current_book_value: number;
+            start_date: string;
+            category: string;
+            asset_status: string;
           }[];
 
           if (settings.length === 0) {
             throw new ApiError(400, "No depreciable asset settings with remaining book value found for this book.");
           }
 
+          const policies = db.prepare(
+            "SELECT code, method, useful_life_years, rate_percent, effective_from FROM depreciation_policies WHERE book_id = ?"
+          ).all(bookId) as {
+            code: string; method: string; useful_life_years: number; rate_percent: number; effective_from: string;
+          }[];
+          const policyByCode = new Map(policies.map((policy) => [policy.code, policy]));
           const runId = generateId("RUN");
           const jeId = generateId("JE");
+          const now = new Date().toISOString();
           let totalDep = 0;
           let assetCount = 0;
+          const postedLines: { assetId: string; amount: number; method: string }[] = [];
 
           const insLine = db.prepare(`
             INSERT INTO depreciation_run_lines (
@@ -3731,52 +3771,103 @@ export async function POST(req: NextRequest) {
           `);
 
           for (const s of settings) {
-            const monthlyDepRaw = (s.depreciable_basis - s.residual_value) / (s.useful_life_years * 12);
-            const depAmount = Math.min(
-              Math.round(monthlyDepRaw * 100) / 100,
-              Math.max(0, s.current_book_value - s.residual_value)
-            );
-            if (depAmount <= 0) continue;
+            if (s.asset_status === "retired" || s.asset_status === "deactivated") continue;
+            const basis = Number(s.depreciable_basis);
+            const residual = Number(s.residual_value);
+            const opening = Number(s.current_book_value);
+            const accumulated = Number(s.accumulated_depreciation);
+            const life = Number(s.useful_life_years);
+            const startDate = new Date(`${s.start_date}T00:00:00.000Z`);
+            if (
+              !Number.isFinite(basis) || basis <= 0 ||
+              !Number.isFinite(residual) || residual < 0 || residual >= basis ||
+              !Number.isFinite(opening) || opening <= residual ||
+              !Number.isFinite(accumulated) || accumulated < 0 ||
+              !Number.isFinite(life) || life <= 0 ||
+              Number.isNaN(startDate.getTime()) ||
+              startDate.toISOString().slice(0, 10) !== s.start_date
+            ) {
+              throw new ApiError(409, `Invalid depreciation basis or dates for asset ${s.asset_id}; correct its book settings before posting.`);
+            }
+            if (s.start_date.slice(0, 7) > periodCode) continue;
 
-            const closing = Math.round((s.current_book_value - depAmount) * 100) / 100;
-            const accum = Math.round((s.accumulated_depreciation + depAmount) * 100) / 100;
-            totalDep += depAmount;
+            const categoryCode = s.category === "medical"
+              ? (bookId === "bk-tax" ? "POL-TAX-MED" : "POL-FIN-MED")
+              : s.category === "it_equipment"
+                ? (bookId === "bk-tax" ? "POL-TAX-IT" : "POL-FIN-IT")
+                : "";
+            const policy = categoryCode ? policyByCode.get(categoryCode) : undefined;
+            const method = policy?.method || "straight_line";
+            const usefulLife = Number(policy?.useful_life_years || life);
+            const effectiveFrom = policy?.effective_from || s.start_date;
+            if (effectiveFrom.slice(0, 7) > periodCode) continue;
+            if (!Number.isFinite(usefulLife) || usefulLife <= 0) {
+              throw new ApiError(409, `Invalid useful life for asset ${s.asset_id}.`);
+            }
+
+            const monthlyRate = policy && Number(policy.rate_percent) > 0
+              ? Number(policy.rate_percent) / 100 / 12
+              : 1 / (usefulLife * 12);
+            const rawAmount = method === "declining_balance"
+              ? opening * monthlyRate
+              : (basis - residual) / (usefulLife * 12);
+            const cap = Math.min(opening - residual, Math.max(0, basis - residual - accumulated));
+            const depAmount = roundMoney(Math.min(rawAmount, cap));
+            if (!Number.isFinite(depAmount) || depAmount < 0) {
+              throw new ApiError(409, `Calculated depreciation is invalid for asset ${s.asset_id}.`);
+            }
+            if (depAmount === 0) continue;
+
+            const closing = roundMoney(opening - depAmount);
+            const nextAccumulated = roundMoney(accumulated + depAmount);
+            if (closing < residual - 1 / scale || nextAccumulated > basis - residual + 1 / scale) {
+              throw new ApiError(409, `Depreciation would exceed the depreciable amount for asset ${s.asset_id}.`);
+            }
+            totalDep = roundMoney(totalDep + depAmount);
             assetCount += 1;
-
-            insLine.run(generateId("DRL"), runId, s.asset_id, s.current_book_value, depAmount, accum, closing, "straight_line");
-            updSetting.run(accum, closing, s.id);
+            postedLines.push({ assetId: s.asset_id, amount: depAmount, method });
+            insLine.run(generateId("DRL"), runId, s.asset_id, opening, depAmount, nextAccumulated, closing, method);
+            updSetting.run(nextAccumulated, closing, s.id);
           }
 
-          totalDep = Math.round(totalDep * 100) / 100;
+          if (assetCount === 0 || totalDep <= 0) {
+            throw new ApiError(400, "No eligible depreciation amount exists for the selected period.");
+          }
 
-          const isTax = bookId === "bk-tax";
-          const descEn = isTax
-            ? `Tax Statutory Depreciation Run — Law No. 17 / Period ${periodCode}`
-            : `Commercial Depreciation Schedule — IFRS / Period ${periodCode}`;
-          const descAr = isTax
-            ? `جدول الإهلاك الضريبي النظامي — قانون الضرائب رقم 17 للفترة ${periodCode}`
-            : `جدول الاستهلاك المالي التجاري — المعايير الدولية للفترة ${periodCode}`;
+          const expenseAccountId = "acc-6500";
+          const accumulatedAccountId = "acc-1590";
+          const expenseAccount = db.prepare(
+            "SELECT id, type, is_active FROM chart_of_accounts WHERE id = ?"
+          ).get(expenseAccountId) as { id: string; type: string; is_active: number } | undefined;
+          const accumulatedAccount = db.prepare(
+            "SELECT id, type, is_active FROM chart_of_accounts WHERE id = ?"
+          ).get(accumulatedAccountId) as { id: string; type: string; is_active: number } | undefined;
+          if (!expenseAccount || expenseAccount.type !== "expense" || expenseAccount.is_active !== 1) {
+            throw new ApiError(409, "The configured depreciation expense account is missing, inactive, or not an expense account.");
+          }
+          if (!accumulatedAccount || accumulatedAccount.type !== "asset" || accumulatedAccount.is_active !== 1) {
+            throw new ApiError(409, "The configured accumulated depreciation account is missing, inactive, or not an asset account.");
+          }
 
+          const entryNum = `JE-${bookId.toUpperCase()}-DEP-${periodCode.replace("-", "")}`;
+          const descEn = `Depreciation Run — ${periodCode}`;
+          const descAr = `قيد الإهلاك للفترة ${periodCode}`;
           db.prepare(`
             INSERT INTO depreciation_runs (id, book_id, period_code, total_depreciation, assets_count, status, run_date, journal_entry_id)
             VALUES (?, ?, ?, ?, ?, 'posted', ?, ?)
-          `).run(runId, bookId, periodCode, totalDep, assetCount, new Date().toISOString(), jeId);
+          `).run(runId, bookId, periodCode, totalDep, assetCount, now, jeId);
 
-          const entryNum = `JE-${isTax ? "TAX" : "DEP"}-${periodCode.replace("-", "")}`;
           db.prepare(`
             INSERT INTO journal_entries (id, book_id, entry_number, accounting_date, description_en, description_ar, total_debit, total_credit, status, created_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'posted', ?)
-          `).run(jeId, bookId, entryNum, new Date().toISOString().slice(0, 10), descEn, descAr, totalDep, totalDep, new Date().toISOString());
+          `).run(jeId, bookId, entryNum, periodEnd.toISOString().slice(0, 10), descEn, descAr, totalDep, totalDep, now);
 
-          db.prepare(`
+          const insertJournalLine = db.prepare(`
             INSERT INTO journal_lines (id, entry_id, account_id, debit, credit, currency_code, functional_amount, branch_id)
-            VALUES (?, ?, 'acc-6500', ?, 0, 'YER', ?, 'br-sna-hq')
-          `).run(generateId("JEL"), jeId, totalDep, totalDep);
-
-          db.prepare(`
-            INSERT INTO journal_lines (id, entry_id, account_id, debit, credit, currency_code, functional_amount, branch_id)
-            VALUES (?, ?, 'acc-1590', 0, ?, 'YER', ?, 'br-sna-hq')
-          `).run(generateId("JEL"), jeId, totalDep, totalDep);
+            VALUES (?, ?, ?, ?, ?, ?, ?, NULL)
+          `);
+          insertJournalLine.run(generateId("JEL"), jeId, expenseAccountId, totalDep, 0, book.functional_currency, totalDep);
+          insertJournalLine.run(generateId("JEL"), jeId, accumulatedAccountId, 0, totalDep, book.functional_currency, totalDep);
 
           insertAuditLog(
             db,
@@ -3784,8 +3875,8 @@ export async function POST(req: NextRequest) {
             "enterprise.depreciation_run",
             "enterprise",
             runId,
-            `Posted depreciation run for ${bookId} (${periodCode}): ${totalDep} YER across ${assetCount} assets. Generated balanced entry ${entryNum}.`,
-            `اعتماد دورة استهلاك ${bookId} (${periodCode}): ${totalDep} ريال يمني على ${assetCount} أصل. إنشاء القيد المتوازن ${entryNum}.`,
+            `Posted depreciation run for ${bookId} (${periodCode}): ${totalDep} ${book.functional_currency} across ${assetCount} assets. Generated balanced entry ${entryNum}.`,
+            `اعتماد دورة إهلاك ${bookId} (${periodCode}): ${totalDep} ${book.functional_currency} على ${assetCount} أصل. إنشاء القيد المتوازن ${entryNum}.`,
             actor
           );
         });
