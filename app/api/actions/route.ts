@@ -2637,7 +2637,10 @@ export async function POST(req: NextRequest) {
         const warehouseId = reqStr(payload, "warehouseId", 80);
         const batchNumber = reqStr(payload, "batchNumber", 80);
         const expiryDate = optStr(payload, "expiryDate", 32) || null;
-        const quantity = Math.max(1, Math.floor(reqNum(payload, "quantity")));
+        const quantity = Math.floor(reqNum(payload, "quantity"));
+        if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 500000) {
+          throw new ApiError(400, "Lot quantity must be between 1 and 500,000.");
+        }
 
         runTransaction(db, () => {
           const item = db.prepare("SELECT name_en, name_ar FROM supply_items WHERE id = ?").get(itemId) as
@@ -2660,11 +2663,36 @@ export async function POST(req: NextRequest) {
               throw new ApiError(400, "Lot expiry must be a valid future YYYY-MM-DD date.");
             }
           }
-          const lotId = generateId("LOT");
-          db.prepare(`
-            INSERT INTO supply_lots (id, item_id, warehouse_id, batch_number, expiry_date, quantity, received_at, quarantined)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 0)
-          `).run(lotId, itemId, warehouseId, batchNumber, expiryDate, quantity, new Date().toISOString());
+          const matchingLots = db.prepare(
+            "SELECT id, quantity, expiry_date, quarantined FROM supply_lots WHERE item_id = ? AND warehouse_id = ? AND batch_number = ?"
+          ).all(itemId, warehouseId, batchNumber) as {
+            id: string; quantity: number; expiry_date: string | null; quarantined: number;
+          }[];
+          if (matchingLots.length > 1) {
+            throw new ApiError(409, "Duplicate lot records exist for this batch; reconcile before receiving more stock.");
+          }
+          const existingLot = matchingLots[0];
+          if (existingLot) {
+            if (existingLot.quarantined === 1) {
+              throw new ApiError(409, "This batch is quarantined and cannot receive available stock.");
+            }
+            if (existingLot.expiry_date !== null && existingLot.expiry_date <= new Date().toISOString().slice(0, 10)) {
+              throw new ApiError(409, "This batch is expired and cannot receive available stock.");
+            }
+            if (expiryDate && existingLot.expiry_date && expiryDate !== existingLot.expiry_date) {
+              throw new ApiError(409, "This batch already has a different expiry date.");
+            }
+            db.prepare("UPDATE supply_lots SET quantity = ? WHERE id = ?").run(
+              Number(existingLot.quantity) + quantity,
+              existingLot.id
+            );
+          } else {
+            const lotId = generateId("LOT");
+            db.prepare(`
+              INSERT INTO supply_lots (id, item_id, warehouse_id, batch_number, expiry_date, quantity, received_at, quarantined)
+              VALUES (?, ?, ?, ?, ?, ?, ?, 0)
+            `).run(lotId, itemId, warehouseId, batchNumber, expiryDate, quantity, new Date().toISOString());
+          }
 
           const cur = db
             .prepare("SELECT quantity FROM warehouse_stock WHERE item_id = ? AND warehouse_id = ?")
