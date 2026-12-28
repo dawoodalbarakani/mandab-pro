@@ -680,27 +680,40 @@ export function MandabProvider({ children }: { children: React.ReactNode }) {
     }
 
     Promise.all([
-      fetch("/api/state", { cache: "no-store" }),
-      fetch("/api/auth/me", { cache: "no-store" }),
+      fetch("/api/state", { cache: "no-store", credentials: "same-origin" }),
+      fetch("/api/auth/me", { cache: "no-store", credentials: "same-origin" }),
     ])
       .then(async ([stateRes, authRes]) => {
-        if (!stateRes.ok) throw new Error("Failed to load SQLite state.");
-        const stateData = (await stateRes.json()) as { state?: MandabState };
-        if (!cancelled && stateData.state) {
-          setState(stateData.state);
-          setDbError(null);
-        }
+        let authData: {
+          hasUsers?: boolean;
+          demoModeEnabled?: boolean;
+          user?: UserAccount | null;
+        } = {};
         if (authRes.ok) {
-          const authData = (await authRes.json()) as {
-            hasUsers?: boolean;
-            demoModeEnabled?: boolean;
-          };
+          authData = (await authRes.json()) as typeof authData;
           if (!cancelled) {
             setHasUsers(Boolean(authData.hasUsers));
+            setCurrentUser(authData.user ?? null);
             if (typeof authData.demoModeEnabled === "boolean") {
               setDemoModeEnabled(authData.demoModeEnabled);
             }
           }
+        }
+
+        if (stateRes.status === 401) {
+          if (!cancelled) {
+            setDbError(null);
+            setAuthModalOpen(true);
+          }
+          return;
+        }
+        if (!stateRes.ok) throw new Error("Failed to load SQLite state.");
+
+        const stateData = (await stateRes.json()) as { state?: MandabState };
+        if (!cancelled && stateData.state) {
+          setState(stateData.state);
+          setDbError(null);
+          setAuthModalOpen(false);
         }
       })
       .catch(() => {
@@ -966,6 +979,11 @@ export function MandabProvider({ children }: { children: React.ReactNode }) {
         setCurrentUser(data.user);
         setHasUsers(true);
         setAuthModalOpen(false);
+        const stateResponse = await fetch("/api/state", { cache: "no-store", credentials: "same-origin" });
+        if (stateResponse.ok) {
+          const stateData = (await stateResponse.json()) as { state?: MandabState };
+          if (stateData.state) setState(stateData.state);
+        }
         notify(
           lang === "ar"
             ? `أهلاً ${data.user.displayName.ar}`
