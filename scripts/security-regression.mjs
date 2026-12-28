@@ -160,6 +160,20 @@ async function main() {
     });
     assert.equal(createScopedUser.status, 200, "Administrator should create a department-scoped biomedical user");
 
+    const createCustodianUser = await request("/api/auth/users", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: adminCookie },
+      body: JSON.stringify({
+        username: "ci-custodian-permissions",
+        password: "A-Strong-User-Password-123!",
+        displayNameEn: "Custodian Permission Test",
+        displayNameAr: "اختبار صلاحيات أمين العهدة",
+        role: "department_custodian",
+        departmentId: ownDepartmentId,
+      }),
+    });
+    assert.equal(createCustodianUser.status, 200, "Administrator should create a department-scoped custodian");
+
     const scopedLogin = await request("/api/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -172,6 +186,17 @@ async function main() {
     const scopedCookie = cookieFrom(scopedLogin.response);
     const loginPayload = await scopedLogin.response.json();
     assert.equal(loginPayload.token, undefined, "Session token must not be exposed in the login JSON response");
+
+    const custodianLogin = await request("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        username: "ci-custodian-permissions",
+        password: "A-Strong-User-Password-123!",
+      }),
+    });
+    assert.equal(custodianLogin.status, 200, "Department custodian should be able to sign in");
+    const custodianCookie = cookieFrom(custodianLogin.response);
 
     const scopedStateResponse = await request("/api/state", { headers: { Cookie: scopedCookie } });
     assert.equal(scopedStateResponse.status, 200, "Authenticated department user should read their scoped state");
@@ -227,6 +252,26 @@ async function main() {
       }),
     });
     assert.equal(crossDepartmentIssue.status, 403, "Department users must not report issues against another department's assets");
+
+    const forbiddenOwnDepartmentScan = await request("/api/actions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: custodianCookie },
+      body: JSON.stringify({
+        action: "asset.scan_ping",
+        payload: { assetId: ownAsset.id, locationEn: "Unauthorized scan" },
+      }),
+    });
+    assert.equal(forbiddenOwnDepartmentScan.status, 403, "Department custodians without asset:edit must not mutate asset scan metadata");
+
+    const forbiddenOwnDepartmentIssue = await request("/api/actions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: custodianCookie },
+      body: JSON.stringify({
+        action: "asset.report_issue",
+        payload: { assetId: ownAsset.id, titleEn: "Unauthorized issue", titleAr: "بلاغ غير مصرح" },
+      }),
+    });
+    assert.equal(forbiddenOwnDepartmentIssue.status, 403, "Department custodians without maintenance:manage must not create maintenance orders");
 
     const forbiddenTransfer = await request("/api/actions", {
       method: "POST",
