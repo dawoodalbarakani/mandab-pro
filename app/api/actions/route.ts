@@ -3829,8 +3829,6 @@ export async function POST(req: NextRequest) {
           const now = new Date().toISOString();
           let totalDep = 0;
           let assetCount = 0;
-          const postedLines: { assetId: string; amount: number; method: string }[] = [];
-
           // The run header must exist before detail rows because run_id is a foreign key.
           db.prepare(`
             INSERT INTO depreciation_runs (id, book_id, period_code, total_depreciation, assets_count, status, run_date, journal_entry_id)
@@ -3909,7 +3907,6 @@ export async function POST(req: NextRequest) {
             }
             totalDep = roundMoney(totalDep + depAmount);
             assetCount += 1;
-            postedLines.push({ assetId: s.asset_id, amount: depAmount, method });
             insLine.run(generateId("DRL"), runId, s.asset_id, opening, depAmount, nextAccumulated, closing, method);
             updSetting.run(nextAccumulated, closing, s.id);
           }
