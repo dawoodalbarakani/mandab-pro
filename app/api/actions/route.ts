@@ -4793,6 +4793,15 @@ export async function POST(req: NextRequest) {
             | { employee_code: string; name_en: string; name_ar: string }
             | undefined;
           if (!existing) throw new ApiError(404, "Person not found.");
+          const assetCustodyCount = db.prepare(
+            "SELECT COUNT(*) AS cnt FROM assets WHERE custodian_id = ?"
+          ).get(id) as { cnt: number };
+          const handoverCount = db.prepare(
+            "SELECT COUNT(*) AS cnt FROM custody_records WHERE assignee_type = 'employee' AND assignee_id = ?"
+          ).get(id) as { cnt: number };
+          if (assetCustodyCount.cnt > 0 || handoverCount.cnt > 0) {
+            throw new ApiError(409, "This person is referenced by active asset custody or custody history and cannot be deleted. Deactivate or reassign the person instead.");
+          }
           db.prepare("DELETE FROM people WHERE id = ?").run(id);
           insertAuditLog(
             db,
