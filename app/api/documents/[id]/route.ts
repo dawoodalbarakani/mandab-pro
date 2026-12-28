@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isDemoModeEnabled, resolveRequestActor } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
 import { getDb, insertAuditLog, readFullState, runTransaction } from "@/lib/sqlite";
+import { scopeStateForActor } from "@/lib/state-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -21,11 +22,21 @@ export async function GET(
 
     const { id } = await context.params;
     const row = db
-      .prepare("SELECT file_name, mime_type, content FROM asset_documents WHERE id = ?")
-      .get(id) as { file_name: string; mime_type: string; content: Uint8Array } | undefined;
+      .prepare(`SELECT d.file_name, d.mime_type, d.content, a.department_id
+        FROM asset_documents d
+        JOIN assets a ON a.id = d.asset_id
+        WHERE d.id = ?`)
+      .get(id) as { file_name: string; mime_type: string; content: Uint8Array; department_id: string } | undefined;
 
     if (!row) {
       return NextResponse.json({ error: "Document not found." }, { status: 404 });
+    }
+    if (
+      actor.userId &&
+      (actor.role === "department_custodian" || actor.role === "biomedical_staff") &&
+      actor.departmentId !== row.department_id
+    ) {
+      return NextResponse.json({ ok: false, error: "You can only download documents for assets in your assigned department." }, { status: 403 });
     }
 
     const safeName = row.file_name.replace(/[^a-zA-Z0-9._-]/g, "_");
@@ -63,9 +74,19 @@ export async function DELETE(
 
     runTransaction(db, () => {
       const row = db
-        .prepare("SELECT asset_id, file_name FROM asset_documents WHERE id = ?")
-        .get(id) as { asset_id: string; file_name: string } | undefined;
+        .prepare(`SELECT d.asset_id, d.file_name, a.department_id
+          FROM asset_documents d
+          JOIN assets a ON a.id = d.asset_id
+          WHERE d.id = ?`)
+        .get(id) as { asset_id: string; file_name: string; department_id: string } | undefined;
       if (!row) throw new Error("NOT_FOUND");
+      if (
+        actor.userId &&
+        (actor.role === "department_custodian" || actor.role === "biomedical_staff") &&
+        actor.departmentId !== row.department_id
+      ) {
+        throw new Error("FORBIDDEN");
+      }
       db.prepare("DELETE FROM asset_documents WHERE id = ?").run(id);
       insertAuditLog(
         db,
@@ -79,10 +100,13 @@ export async function DELETE(
       );
     });
 
-    return NextResponse.json({ ok: true, state: readFullState(db) });
+    return NextResponse.json({ ok: true, state: scopeStateForActor(readFullState(db), actor) });
   } catch (err) {
     if (err instanceof Error && err.message === "NOT_FOUND") {
       return NextResponse.json({ ok: false, error: "Document not found." }, { status: 404 });
+    }
+    if (err instanceof Error && err.message === "FORBIDDEN") {
+      return NextResponse.json({ ok: false, error: "You can only delete documents for assets in your assigned department." }, { status: 403 });
     }
     console.error("[DELETE /api/documents/[id]]", err);
     return NextResponse.json({ ok: false, error: "Failed to delete document." }, { status: 500 });
