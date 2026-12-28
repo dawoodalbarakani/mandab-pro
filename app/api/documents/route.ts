@@ -64,6 +64,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "Asset not found." }, { status: 404 });
     }
     const isDepartmentScopedRole = actor.role === "department_custodian" || actor.role === "biomedical_staff";
+    console.error("[document-upload-scope]", JSON.stringify({
+      userId: actor.userId,
+      authenticated: actor.authenticated,
+      role: actor.role,
+      actorDepartmentId: actor.departmentId,
+      assetId,
+      assetDepartmentId: assetExists.department_id,
+      isDepartmentScopedRole,
+    }));
     if (isDepartmentScopedRole || actor.departmentId !== null) {
       // Enforce the boundary against the authoritative asset row, not a hydrated
       // response projection. A missing department assignment must fail closed.
