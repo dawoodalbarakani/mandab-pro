@@ -19,6 +19,7 @@ export default function AuthModal() {
   const [password, setPassword] = useState("");
   const [displayNameEn, setDisplayNameEn] = useState("");
   const [displayNameAr, setDisplayNameAr] = useState("");
+  const [setupToken, setSetupToken] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -54,6 +55,7 @@ export default function AuthModal() {
             password,
             displayNameEn: displayNameEn.trim() || username.trim(),
             displayNameAr: displayNameAr.trim() || displayNameEn.trim() || username.trim(),
+            setupToken,
           })
         : await login(username.trim(), password);
     setSubmitting(false);
@@ -173,7 +175,20 @@ export default function AuthModal() {
           </div>
 
           {activeMode === "setup" && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  {lang === "ar" ? "رمز التهيئة الأولية (إذا تم ضبطه على الخادم)" : "Initial Setup Token (if configured on server)"}
+                </label>
+                <input
+                  type="password"
+                  autoComplete="off"
+                  value={setupToken}
+                  onChange={(e) => setSetupToken(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-teal-700"
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">
                   {lang === "ar" ? "الاسم (إنجليزي)" : "Display Name (EN)"}
@@ -197,7 +212,8 @@ export default function AuthModal() {
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-teal-700"
                 />
               </div>
-            </div>
+              </div>
+            </>
           )}
         </div>
 
