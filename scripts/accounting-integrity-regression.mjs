@@ -191,6 +191,14 @@ async function main() {
     body: JSON.stringify({ action: "enterprise.period_reopen", payload: { bookId: book.id, periodCode } }),
   });
   assert.equal(reopenPeriod.status, 200, "System administrator should reopen a closed period with an audit trail");
+
+  const reopenedJournal = await journalAction({
+    ...validJournal,
+    entryNumber: `JE-REOPENED-${Date.now()}`,
+    accountingDate: periodCode + "-16",
+  });
+  assert.equal(reopenedJournal.status, 200, "Manual journal posting should resume after an administrator reopens the period");
+
   console.log("[PASS] Journal balancing, account/date validation, duplicate protection, and depreciation posting/idempotency");
 }
 
