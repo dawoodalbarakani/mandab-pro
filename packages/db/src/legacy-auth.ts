@@ -19,7 +19,6 @@ export function createLegacyAuthRepository(db: any, schema: any) {
       auditId: string;
     }) {
       // better-sqlite3 and node-postgres expose different transaction client types.
-      // better-sqlite3 and node-postgres expose different transaction client types.
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       return db.transaction(async (tx: any) => {
         const [count] = await tx.select({ value: sql<number>`count(*)` }).from(schema.legacyUsers);
