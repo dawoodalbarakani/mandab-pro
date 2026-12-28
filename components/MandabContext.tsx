@@ -295,6 +295,8 @@ interface MandabContextValue {
     toWarehouseId?: string;
     departmentId?: string;
     lotId?: string;
+    batchNumber?: string;
+    expiryDate?: string;
     reference: string;
     notes?: string;
   }) => Promise<ActionResult>;
