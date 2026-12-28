@@ -72,6 +72,8 @@ export function CommandPalette() {
   }, [commandPaletteOpen]);
 
   const allItems = useMemo<PaletteItem[]>(() => {
+    if (!commandPaletteOpen) return [];
+
     const close = () => setCommandPaletteOpen(false);
     const items: PaletteItem[] = [
       // Navigation & Quick Actions
@@ -378,8 +380,9 @@ export function CommandPalette() {
     });
 
     // Custody Records
+    const assetById = new Map(state.assets.map((asset) => [asset.id, asset]));
     state.custodyRecords.slice(0, 30).forEach((rec) => {
-      const asset = state.assets.find((a) => a.id === rec.assetId);
+      const asset = assetById.get(rec.assetId);
       items.push({
         id: `custody-${rec.id}`,
         group: isRtl ? "العهد والتسليم" : "Custody & Handover",

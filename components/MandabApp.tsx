@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { AnimatePresence, motion } from "motion/react";
 import {
   Bell,
@@ -31,26 +32,46 @@ import { MandabProvider, SSR_SEED_ANCHOR_ISO, useMandab } from "./MandabContext"
 import { getRoleDefinition, ROLES } from "@/lib/rbac";
 import { NavSection, UserRole } from "@/lib/types";
 import { formatNumber, getDaysUntil, localize } from "@/lib/utils";
-import DashboardView from "./DashboardView";
-import AssetsView from "./AssetsView";
-import CustodyView from "./CustodyView";
-import InventoryView from "./InventoryView";
-import AuditView from "./AuditView";
-import AnnualAuditView from "./AnnualAuditView";
-import AdminView from "./AdminView";
-import EnterpriseView from "./EnterpriseView";
-import SettingsView from "./SettingsView";
-import ScannerModal from "./ScannerModal";
-import LabelPrintStudioModal from "./LabelPrintStudioModal";
-import AuthModal from "./AuthModal";
-import { CommandPalette } from "./ui/CommandPalette";
-import { ShortcutsModal } from "./ui/ShortcutsModal";
-import { RecordDetailDrawer } from "./ui/RecordDetailDrawer";
-import { AssetCrudPage } from "./pages/AssetCrudPage";
-import { AuditCrudPage } from "./pages/AuditCrudPage";
-import { CustodyCrudPage } from "./pages/CustodyCrudPage";
-import { SupplyCrudPage } from "./pages/SupplyCrudPage";
-import { EnterpriseCrudPage, EnterpriseCrudEntity } from "./pages/EnterpriseCrudPage";
+import type { EnterpriseCrudEntity } from "./pages/EnterpriseCrudPage";
+
+function PageChunkFallback() {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      aria-busy="true"
+      className="min-h-48 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6"
+    >
+      <div className="h-5 w-40 rounded bg-[var(--surface-muted)] animate-pulse" />
+      <div className="mt-5 h-3 w-full max-w-xl rounded bg-[var(--surface-muted)] animate-pulse" />
+      <div className="mt-3 h-3 w-4/5 max-w-lg rounded bg-[var(--surface-muted)] animate-pulse" />
+      <span className="sr-only">Loading workspace view</span>
+    </div>
+  );
+}
+
+const DashboardView = dynamic(() => import("./DashboardView"), { loading: PageChunkFallback });
+const AssetsView = dynamic(() => import("./AssetsView"), { loading: PageChunkFallback });
+const CustodyView = dynamic(() => import("./CustodyView"), { loading: PageChunkFallback });
+const InventoryView = dynamic(() => import("./InventoryView"), { loading: PageChunkFallback });
+const AuditView = dynamic(() => import("./AuditView"), { loading: PageChunkFallback });
+const AnnualAuditView = dynamic(() => import("./AnnualAuditView"), { loading: PageChunkFallback });
+const AdminView = dynamic(() => import("./AdminView"), { loading: PageChunkFallback });
+const EnterpriseView = dynamic(() => import("./EnterpriseView"), { loading: PageChunkFallback });
+const SettingsView = dynamic(() => import("./SettingsView"), { loading: PageChunkFallback });
+
+const ScannerModal = dynamic(() => import("./ScannerModal"));
+const LabelPrintStudioModal = dynamic(() => import("./LabelPrintStudioModal"));
+const AuthModal = dynamic(() => import("./AuthModal"));
+const CommandPalette = dynamic(() => import("./ui/CommandPalette").then((m) => m.CommandPalette));
+const ShortcutsModal = dynamic(() => import("./ui/ShortcutsModal").then((m) => m.ShortcutsModal));
+const RecordDetailDrawer = dynamic(() => import("./ui/RecordDetailDrawer").then((m) => m.RecordDetailDrawer));
+
+const AssetCrudPage = dynamic(() => import("./pages/AssetCrudPage").then((m) => m.AssetCrudPage), { loading: PageChunkFallback });
+const AuditCrudPage = dynamic(() => import("./pages/AuditCrudPage").then((m) => m.AuditCrudPage), { loading: PageChunkFallback });
+const CustodyCrudPage = dynamic(() => import("./pages/CustodyCrudPage").then((m) => m.CustodyCrudPage), { loading: PageChunkFallback });
+const SupplyCrudPage = dynamic(() => import("./pages/SupplyCrudPage").then((m) => m.SupplyCrudPage), { loading: PageChunkFallback });
+const EnterpriseCrudPage = dynamic(() => import("./pages/EnterpriseCrudPage").then((m) => m.EnterpriseCrudPage), { loading: PageChunkFallback });
 
 function WorkspaceShell() {
   const {
@@ -161,11 +182,14 @@ function WorkspaceShell() {
       onSelect: () => void;
     }[] = [];
 
+    const assetsById = new Map(state.assets.map((asset) => [asset.id, asset]));
+    const suppliesById = new Map(state.supplies.map((supply) => [supply.id, supply]));
+
     for (const lot of state.supplyLots) {
       if (lot.quantity <= 0) continue;
       const d = getDaysUntil(lot.expiryDate, dateRef);
       if (lot.quarantined || (d !== null && d <= 0)) {
-        const item = state.supplies.find((s) => s.id === lot.itemId);
+        const item = suppliesById.get(lot.itemId);
         items.push({
           id: `lot-${lot.id}`,
           severity: "critical",
@@ -191,7 +215,7 @@ function WorkspaceShell() {
 
     for (const ord of state.maintenanceOrders) {
       if (ord.status !== "overdue") continue;
-      const asset = state.assets.find((a) => a.id === ord.assetId);
+      const asset = assetsById.get(ord.assetId);
       items.push({
         id: `maint-${ord.id}`,
         severity: "critical",
@@ -208,7 +232,7 @@ function WorkspaceShell() {
 
     for (const rec of state.custodyRecords) {
       if (rec.status !== "overdue" && rec.status !== "pending_ack") continue;
-      const asset = state.assets.find((a) => a.id === rec.assetId);
+      const asset = assetsById.get(rec.assetId);
       items.push({
         id: `cust-${rec.id}`,
         severity: rec.status === "overdue" ? "critical" : "warning",
@@ -271,7 +295,7 @@ function WorkspaceShell() {
 
     for (const req of state.requisitions) {
       if (req.status !== "pending") continue;
-      const supply = state.supplies.find((s) => s.id === req.itemId);
+      const supply = suppliesById.get(req.itemId);
       items.push({
         id: `req-${req.id}`,
         severity: req.priority === "critical" ? "critical" : "warning",
@@ -288,7 +312,7 @@ function WorkspaceShell() {
 
     for (const po of state.purchaseOrders) {
       if (po.status !== "ordered" && po.status !== "draft") continue;
-      const supply = state.supplies.find((s) => s.id === po.itemId);
+      const supply = suppliesById.get(po.itemId);
       items.push({
         id: `po-${po.id}`,
         severity: "info",
@@ -606,9 +630,9 @@ function WorkspaceShell() {
   );
 
   return (
-    <div className="min-h-screen flex bg-[var(--background)] text-[var(--foreground)] transition-colors duration-150">
+    <div className="mandab-shell min-h-screen flex bg-[var(--background)] text-[var(--foreground)] transition-colors duration-150">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:block w-64 shrink-0 border-e border-[var(--border)] sticky top-0 h-screen no-print">
+      <aside className="mandab-sidebar hidden lg:block w-64 shrink-0 border-e border-[var(--border)] sticky top-0 h-screen no-print">
         {renderSidebarContent()}
       </aside>
 
@@ -639,7 +663,7 @@ function WorkspaceShell() {
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Bar — Desktop/Tablet Fluent 2 translucent Acrylic header (hidden on mobile-first < md) */}
-        <header className="hidden md:flex h-14 sm:h-15 bg-[var(--surface)]/92 backdrop-blur-md border-b border-[var(--border)] shadow-[var(--shadow-2)] px-3 sm:px-6 items-center justify-between gap-2 sticky top-0 z-30 no-print transition-colors">
+        <header className="mandab-topbar hidden md:flex h-14 sm:h-15 bg-[var(--surface)]/92 backdrop-blur-md border-b border-[var(--border)] shadow-[var(--shadow-2)] px-3 sm:px-6 items-center justify-between gap-2 sticky top-0 z-30 no-print transition-colors">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
@@ -835,7 +859,7 @@ function WorkspaceShell() {
         </header>
 
         {/* Active View or Full-Screen CRUD Page */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-24 md:pb-8 max-w-[1440px] w-full mx-auto">
+        <main className="mandab-content flex-1 p-4 sm:p-6 lg:p-8 pb-24 md:pb-8 max-w-[1440px] w-full mx-auto">
           <AnimatePresence mode="wait">
             <motion.div
               key={
@@ -959,7 +983,7 @@ function WorkspaceShell() {
       <ScannerModal />
       <LabelPrintStudioModal />
       <AuthModal />
-      <CommandPalette />
+      {commandPaletteOpen && <CommandPalette />}
       <ShortcutsModal />
       <RecordDetailDrawer />
 

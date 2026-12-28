@@ -374,3 +374,165 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+
+/* MANDAB Pro — enterprise UX refresh (preserves existing Fluent brand tokens) */
+.mandab-shell {
+  min-height: 100dvh;
+  background: var(--background);
+  isolation: isolate;
+}
+.mandab-sidebar {
+  background: var(--surface);
+  border-inline-end-color: var(--border);
+  box-shadow: 1px 0 0 color-mix(in srgb, var(--border) 55%, transparent);
+}
+.mandab-sidebar nav {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+.mandab-sidebar nav button {
+  min-height: 42px;
+  border-radius: 0.625rem;
+  letter-spacing: -0.01em;
+}
+.mandab-sidebar nav button[aria-current="page"],
+.mandab-sidebar nav button[aria-pressed="true"] {
+  background: var(--primary-soft);
+}
+.mandab-topbar {
+  min-height: 3.75rem;
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  border-bottom-color: var(--border);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.035);
+}
+.mandab-shell .fluent-card {
+  border-radius: 0.875rem;
+  border-color: color-mix(in srgb, var(--border) 88%, var(--foreground) 12%);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.035), 0 8px 24px rgba(15, 23, 42, 0.025);
+}
+.mandab-shell .fluent-card-interactive {
+  border-radius: 0.875rem;
+  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+}
+.mandab-shell .fluent-card-interactive:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.07);
+}
+.mandab-shell :where(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  min-height: 2.5rem;
+  border-radius: 0.625rem;
+  border-color: var(--border-strong);
+}
+.mandab-shell :where(input, select, textarea):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-color: var(--primary);
+}
+.mandab-shell :where(button, [role="button"]) {
+  -webkit-tap-highlight-color: transparent;
+}
+.mandab-shell :where(table) {
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.mandab-shell :where(thead th) {
+  color: var(--muted);
+  font-weight: 650;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+.mandab-shell :where(tbody tr) {
+  transition: background-color 120ms ease;
+}
+.mandab-shell :where(tbody tr:hover) {
+  background: color-mix(in srgb, var(--primary-soft) 42%, transparent);
+}
+.mandab-shell :where(code, kbd) {
+  font-variant-numeric: tabular-nums;
+}
+.dark .mandab-shell .fluent-card,
+.dark .mandab-shell .fluent-card-interactive {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18), 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+@media (max-width: 767px) {
+  .mandab-shell {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .mandab-shell .fluent-card {
+    border-radius: 0.75rem;
+  }
+  .mandab-topbar {
+    min-height: 3.5rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mandab-shell *,
+  .mandab-shell *::before,
+  .mandab-shell *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+
+/* Shared page grammar: consistent hierarchy across dashboard, registers and workflows */
+.mandab-content {
+  width: min(100%, 90rem);
+  min-width: 0;
+}
+.mandab-content h1 {
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.mandab-content h2,
+.mandab-content h3 {
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.mandab-content :where([class*="rounded-xl"][class*="border"], [class*="rounded-2xl"][class*="border"]) {
+  border-color: color-mix(in srgb, var(--border) 90%, var(--foreground) 10%);
+}
+.mandab-content :where(button:not([class*="rounded-full"])) {
+  transition-property: color, background-color, border-color, box-shadow, transform;
+  transition-duration: 140ms;
+  transition-timing-function: ease-out;
+}
+.mandab-content :where(button:active:not(:disabled)) {
+  transform: translateY(1px);
+}
+.mandab-content :where(button:disabled, input:disabled, select:disabled, textarea:disabled) {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+.mandab-content :where(label) {
+  color: var(--foreground);
+}
+.mandab-content :where(table) {
+  width: 100%;
+}
+.mandab-content :where(th, td) {
+  vertical-align: middle;
+}
+.mandab-content :where(tbody tr:last-child td) {
+  border-bottom: 0;
+}
+.mandab-content :where([role="dialog"], [role="alertdialog"]) {
+  max-width: min(calc(100vw - 1.5rem), 56rem);
+}
+@media (max-width: 639px) {
+  .mandab-content {
+    padding-inline: 0.875rem;
+  }
+  .mandab-content :where([class*="overflow-x-auto"] table) {
+    min-width: 40rem;
+  }
+  .mandab-content :where([class*="overflow-x-auto"]) {
+    overscroll-behavior-inline: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+}
