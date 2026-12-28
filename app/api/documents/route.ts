@@ -64,23 +64,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "Asset not found." }, { status: 404 });
     }
     const isDepartmentScopedRole = actor.role === "department_custodian" || actor.role === "biomedical_staff";
-    const persistedActor = actor.userId
-      ? db.prepare("SELECT department_id FROM users WHERE id = ?").get(actor.userId) as { department_id: string | null } | undefined
-      : undefined;
-    const actorDepartmentId = persistedActor?.department_id ?? null;
-    console.info("[documents:scope-regression]", JSON.stringify({
-      actorRole: actor.role,
-      actorDepartmentId: actor.departmentId,
-      persistedDepartmentId: actorDepartmentId,
-      assetDepartmentId: assetExists.department_id,
-      assetId,
-    }));
-    if (
-      isDepartmentScopedRole ||
-      actor.departmentId !== null ||
-      actorDepartmentId !== null
-    ) {
-      if (!actorDepartmentId || actorDepartmentId !== assetExists.department_id) {
+    if (isDepartmentScopedRole || actor.departmentId !== null) {
+      // Reuse the same canonical scope projection as /api/state so upload authorization
+      // cannot drift from the department visibility enforced elsewhere.
+      const scopedAssets = scopeStateForActor(readFullState(db), actor).assets;
+      if (!scopedAssets.some((asset) => asset.id === assetId)) {
         return NextResponse.json({ ok: false, error: "You can only upload documents for assets in your assigned department." }, { status: 403 });
       }
     }
