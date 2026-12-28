@@ -10,7 +10,8 @@
     "test:integrity": "node scripts/verify-integrity.mjs",
     "test:security": "node scripts/security-regression.mjs",
     "report:lot-reconciliation": "node scripts/report-lot-reconciliation.mjs",
-    "test:inventory-integrity": "node scripts/inventory-integrity-regression.mjs"
+    "test:inventory-integrity": "node scripts/inventory-integrity-regression.mjs",
+    "test:accounting-integrity": "node scripts/accounting-integrity-regression.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.511.0",
