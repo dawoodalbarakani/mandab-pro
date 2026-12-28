@@ -94,6 +94,11 @@ function assertPerm(role: UserRole, perm: Permission): void {
   }
 }
 
+function assertAccountingPeriodOpen(db: ReturnType<typeof getDb>, bookId: string, accountingDate: string): void {
+  const periodCode = accountingDate.slice(0, 7);
+  const control = db.prepare("SELECT status FROM accounting_period_controls WHERE book_id = ? AND period_code = ?").get(bookId, periodCode) as { status: string } | undefined;
+  if (control?.status === "closed") throw new ApiError(409, "Accounting period " + periodCode + " is closed for book " + bookId + "; posting is blocked.");
+}
 function assertActorDepartmentScope(
   actorUserId: string | null,
   role: UserRole,
