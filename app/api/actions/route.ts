@@ -4291,10 +4291,25 @@ export async function POST(req: NextRequest) {
           const reqRef = db.prepare("SELECT COUNT(*) as cnt FROM requisitions WHERE item_id = ?").get(id) as { cnt: number };
           const poRef = db.prepare("SELECT COUNT(*) as cnt FROM purchase_orders WHERE item_id = ?").get(id) as { cnt: number };
           const partRef = db.prepare("SELECT COUNT(*) as cnt FROM maintenance_parts WHERE item_id = ?").get(id) as { cnt: number };
-          if (movRef.cnt > 0 || reqRef.cnt > 0 || poRef.cnt > 0 || partRef.cnt > 0) {
+          const lotRef = db.prepare("SELECT COUNT(*) as cnt FROM supply_lots WHERE item_id = ?").get(id) as { cnt: number };
+          const stockRef = db.prepare("SELECT COUNT(*) as cnt FROM warehouse_stock WHERE item_id = ? AND quantity > 0").get(id) as { cnt: number };
+          const locationRef = db.prepare("SELECT COUNT(*) as cnt FROM location_supplies WHERE item_id = ? AND quantity > 0").get(id) as { cnt: number };
+          const auditRef = db.prepare(
+            "SELECT (SELECT COUNT(*) FROM audit_items WHERE UPPER(code) IN (UPPER(?), UPPER(?))) + (SELECT COUNT(*) FROM annual_count_entries WHERE UPPER(code) IN (UPPER(?), UPPER(?))) AS cnt"
+          ).get(id, existing.sku, id, existing.sku) as { cnt: number };
+          if (
+            movRef.cnt > 0 ||
+            reqRef.cnt > 0 ||
+            poRef.cnt > 0 ||
+            partRef.cnt > 0 ||
+            lotRef.cnt > 0 ||
+            stockRef.cnt > 0 ||
+            locationRef.cnt > 0 ||
+            auditRef.cnt > 0
+          ) {
             throw new ApiError(
               409,
-              "This supply item has linked stock movements, requisitions, purchase orders, or maintenance history and cannot be deleted."
+              "This supply item has linked movements, stock lots/balances, requisitions, purchase orders, location allocations, maintenance, or audit history and cannot be deleted."
             );
           }
           db.prepare("DELETE FROM supply_items WHERE id = ?").run(id);
