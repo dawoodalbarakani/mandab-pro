@@ -1,18 +1,26 @@
 import assert from "node:assert/strict";
 
 const BASE = process.env.MANDAB_BASE_URL || "http://127.0.0.1:3000";
+const SETUP_TOKEN = process.env.INITIAL_ADMIN_SETUP_TOKEN || "";
 
 async function request(path, options = {}) {
   const response = await fetch(`${BASE}${path}`, options);
   return { status: response.status, response };
 }
 
+function cookieFrom(response) {
+  const value = response.headers.get("set-cookie") || "";
+  const match = value.match(/(?:^|[,;\\s])mandab_session=([^;]+)/);
+  assert.ok(match?.[1], "Expected the server to issue a mandab_session cookie");
+  return `mandab_session=${match[1]}`;
+}
+
 async function main() {
-  // Run the server with ALLOW_DEMO_MODE=false. No request below carries a session token.
+  // Production mode: anonymous callers must not receive the database state.
   const state = await request("/api/state");
   assert.equal(state.status, 401, "Anonymous callers must not read the full application state");
 
-  const setup = await request("/api/auth/setup", {
+  const setupWithoutToken = await request("/api/auth/setup", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -22,7 +30,11 @@ async function main() {
       displayNameAr: "اختبار",
     }),
   });
-  assert.equal(setup.status, 503, "Production bootstrap must remain disabled without a setup token");
+  assert.equal(
+    setupWithoutToken.status,
+    SETUP_TOKEN ? 403 : 503,
+    "Production bootstrap must reject missing setup credentials"
+  );
 
   const throttleUsername = "rate-limit-regression-user";
   for (let attempt = 0; attempt < 8; attempt += 1) {
@@ -75,6 +87,129 @@ async function main() {
     }),
   });
   assert.equal(spoofedAdmin.status, 401, "A body-supplied system_admin role must not authenticate a caller");
+
+  // The CI environment supplies a disposable bootstrap token to exercise real session and scope checks.
+  if (SETUP_TOKEN) {
+    const setup = await request("/api/auth/setup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        username: "ci-regression-admin",
+        password: "A-Strong-Test-Password-123!",
+        displayNameEn: "CI Admin",
+        displayNameAr: "مدير الاختبار",
+        setupToken: SETUP_TOKEN,
+      }),
+    });
+    assert.equal(setup.status, 200, "A valid setup token should initialize the first administrator");
+    const adminCookie = cookieFrom(setup.response);
+    const setupPayload = await setup.response.json();
+    assert.equal(setupPayload.token, undefined, "Session token must not be exposed in the setup JSON response");
+    assert.match(setup.response.headers.get("set-cookie") || "", /httponly/i);
+    assert.match(setup.response.headers.get("set-cookie") || "", /samesite=strict/i);
+
+    const initialState = setupPayload.state;
+    assert.ok(initialState?.departments?.length >= 2, "Scope regression test requires at least two seeded departments");
+    assert.ok(initialState?.assets?.length > 0, "Scope regression test requires seeded assets");
+    const ownDepartmentId = initialState.departments[0].id;
+    const otherDepartment = initialState.departments.find((department) => department.id !== ownDepartmentId);
+    const ownAsset = initialState.assets.find((asset) => asset.departmentId === ownDepartmentId);
+    const otherAsset = initialState.assets.find((asset) => asset.departmentId === otherDepartment.id);
+    assert.ok(ownAsset, "Expected at least one asset in the selected department");
+    assert.ok(otherAsset, "Expected at least one asset outside the selected department");
+
+    const createScopedUser = await request("/api/auth/users", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: adminCookie,
+      },
+      body: JSON.stringify({
+        username: "ci-biomedical-scope",
+        password: "A-Strong-User-Password-123!",
+        displayNameEn: "Scope Test",
+        displayNameAr: "اختبار النطاق",
+        role: "biomedical_staff",
+        departmentId: ownDepartmentId,
+      }),
+    });
+    assert.equal(createScopedUser.status, 200, "Administrator should create a department-scoped biomedical user");
+
+    const scopedLogin = await request("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        username: "ci-biomedical-scope",
+        password: "A-Strong-User-Password-123!",
+      }),
+    });
+    assert.equal(scopedLogin.status, 200, "Department-scoped user should be able to sign in");
+    const scopedCookie = cookieFrom(scopedLogin.response);
+    const loginPayload = await scopedLogin.response.json();
+    assert.equal(loginPayload.token, undefined, "Session token must not be exposed in the login JSON response");
+
+    const scopedStateResponse = await request("/api/state", { headers: { Cookie: scopedCookie } });
+    assert.equal(scopedStateResponse.status, 200, "Authenticated department user should read their scoped state");
+    const scopedStatePayload = await scopedStateResponse.response.json();
+    const scopedState = scopedStatePayload.state;
+    assert.ok(scopedState.assets.every((asset) => asset.departmentId === ownDepartmentId), "State must not include assets from other departments");
+    assert.ok(scopedState.departments.every((department) => department.id === ownDepartmentId), "State must expose only the user's department");
+    assert.ok(scopedState.users.every((user) => user.id === loginPayload.user.id), "State must not disclose other user accounts");
+    assert.equal(scopedState.chartOfAccounts.length, 0, "Department users must not receive accounting chart data");
+    assert.equal(scopedState.auditLogs.length, 0, "Department users must not receive global audit logs");
+
+    const crossDepartmentAssetUpdate = await request("/api/actions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: scopedCookie },
+      body: JSON.stringify({
+        role: "system_admin",
+        action: "asset.update",
+        payload: { id: otherAsset.id, patch: {} },
+      }),
+    });
+    assert.equal(crossDepartmentAssetUpdate.status, 403, "A spoofed system_admin body must not permit cross-department asset updates");
+
+    const crossDepartmentRequisition = await request("/api/actions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: scopedCookie },
+      body: JSON.stringify({
+        role: "system_admin",
+        action: "requisition.create",
+        payload: { departmentId: otherDepartment.id },
+      }),
+    });
+    assert.equal(crossDepartmentRequisition.status, 403, "Department users must not create requisitions for another department");
+
+    const ownUpload = new FormData();
+    ownUpload.append("assetId", ownAsset.id);
+    ownUpload.append("file", new Blob(["this is not a PDF"], { type: "application/pdf" }), "fake.pdf");
+    const spoofedPdf = await request("/api/documents", {
+      method: "POST",
+      headers: { Cookie: scopedCookie },
+      body: ownUpload,
+    });
+    assert.equal(spoofedPdf.status, 400, "PDF MIME spoofing must fail content signature validation");
+
+    const crossDepartmentUpload = new FormData();
+    crossDepartmentUpload.append("assetId", otherAsset.id);
+    crossDepartmentUpload.append("file", new Blob(["%PDF-1.7\\n"], { type: "application/pdf" }), "other.pdf");
+    const forbiddenUpload = await request("/api/documents", {
+      method: "POST",
+      headers: { Cookie: scopedCookie },
+      body: crossDepartmentUpload,
+    });
+    assert.equal(forbiddenUpload.status, 403, "Department users must not upload documents to other departments' assets");
+
+    const logout = await request("/api/auth/logout", {
+      method: "POST",
+      headers: { Cookie: scopedCookie },
+    });
+    assert.equal(logout.status, 200, "Logout should revoke the current session");
+    const afterLogout = await request("/api/state", { headers: { Cookie: scopedCookie } });
+    assert.equal(afterLogout.status, 401, "A revoked session must no longer access application state");
+
+    console.log("[PASS] HttpOnly sessions, department isolation, cross-department denial, and document signature checks");
+  }
 
   console.log("[PASS] Authentication, bootstrap, rate-limit, and anonymous API access guards");
 }
