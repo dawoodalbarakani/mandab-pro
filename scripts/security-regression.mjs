@@ -12,6 +12,34 @@ async function main() {
   const state = await request("/api/state");
   assert.equal(state.status, 401, "Anonymous callers must not read the full application state");
 
+  const setup = await request("/api/auth/setup", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      username: "bootstrap-regression",
+      password: "A-Strong-Test-Password-123!",
+      displayNameEn: "Regression",
+      displayNameAr: "اختبار",
+    }),
+  });
+  assert.equal(setup.status, 503, "Production bootstrap must remain disabled without a setup token");
+
+  const throttleUsername = "rate-limit-regression-user";
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const failedLogin = await request("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: throttleUsername, password: "Wrong-Password-123!" }),
+    });
+    assert.equal(failedLogin.status, 401, "Failed login attempts should be rejected before the threshold");
+  }
+  const throttledLogin = await request("/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username: throttleUsername, password: "Wrong-Password-123!" }),
+  });
+  assert.equal(throttledLogin.status, 429, "Repeated failed login attempts must be throttled");
+
   const document = await request("/api/documents/SECURITY-REGRESSION-NONEXISTENT");
   assert.equal(document.status, 401, "Anonymous callers must not probe or download documents");
 
@@ -48,7 +76,7 @@ async function main() {
   });
   assert.equal(spoofedAdmin.status, 401, "A body-supplied system_admin role must not authenticate a caller");
 
-  console.log("[PASS] Anonymous state, document, backup, user-management, and role-spoofing requests are rejected");
+  console.log("[PASS] Authentication, bootstrap, rate-limit, and anonymous API access guards");
 }
 
 main().catch((error) => {
