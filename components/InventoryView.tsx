@@ -152,6 +152,8 @@ export default function InventoryView() {
   const [toWh, setToWh] = useState(state.warehouses[1]?.id ?? state.warehouses[0]?.id ?? "");
   const [targetDept, setTargetDept] = useState(state.departments[0]?.id ?? "");
   const [moveLotId, setMoveLotId] = useState("");
+  const [moveBatchNumber, setMoveBatchNumber] = useState("");
+  const [moveExpiryDate, setMoveExpiryDate] = useState("");
   const [moveRef, setMoveRef] = useState("");
   const [moveNotes, setMoveNotes] = useState("");
   const [moveError, setMoveError] = useState<string | null>(null);
@@ -619,6 +621,8 @@ export default function InventoryView() {
     setMoveQty("10");
     setMoveDelta("5");
     setMoveLotId("");
+    setMoveBatchNumber("");
+    setMoveExpiryDate("");
     setMoveRef("");
     setMoveNotes("");
     setMoveError(null);
@@ -644,9 +648,11 @@ export default function InventoryView() {
           : undefined,
       departmentId: moveType === "issue" ? targetDept : undefined,
       lotId:
-        (moveType === "issue" || moveType === "transfer") && moveLotId
+        (moveType === "issue" || moveType === "transfer" || moveType === "return") && moveLotId
           ? moveLotId
           : undefined,
+      batchNumber: moveBatchNumber.trim() || undefined,
+      expiryDate: moveExpiryDate || undefined,
       reference: moveRef,
       notes: moveNotes.trim() || undefined,
     });
@@ -2523,6 +2529,67 @@ export default function InventoryView() {
                 </select>
               </div>
 
+              {(moveType === "receipt" ||
+                (moveType === "adjustment" && Number(moveDelta) > 0)) && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      {lang === "ar" ? "رقم التشغيلة" : "Batch Number"}
+                    </label>
+                    <input
+                      value={moveBatchNumber}
+                      onChange={(e) => setMoveBatchNumber(e.target.value)}
+                      placeholder="BATCH-2026-001"
+                      className="w-full px-3 py-2 font-mono border border-slate-300 rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      {lang === "ar" ? "تاريخ انتهاء الصلاحية" : "Expiry Date"}
+                    </label>
+                    <input
+                      type="date"
+                      value={moveExpiryDate}
+                      onChange={(e) => setMoveExpiryDate(e.target.value)}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {moveType === "return" && state.supplyLots.some((lot) => lot.itemId === moveItemId) && (
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    {lang === "ar" ? "التشغيلة الأصلية للإرجاع" : "Original Lot to Return"}
+                  </label>
+                  <select
+                    value={moveLotId}
+                    onChange={(e) => setMoveLotId(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono text-xs"
+                    required
+                  >
+                    <option value="">{lang === "ar" ? "اختر التشغيلة" : "Select original lot"}</option>
+                    {state.supplyLots
+                      .filter((lot) => lot.itemId === moveItemId && lot.warehouseId === toWh)
+                      .map((lot) => (
+                        <option key={lot.id} value={lot.id}>
+                          {lot.batchNumber} · {lot.expiryDate ?? "No EXP"} · {lot.quantity}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              )}
+
+              {moveType === "return" &&
+                state.supplyLots.some((lot) => lot.itemId === moveItemId) &&
+                !state.supplyLots.some((lot) => lot.itemId === moveItemId && lot.warehouseId === toWh) && (
+                  <p className="text-xs text-amber-700">
+                    {lang === "ar"
+                      ? "لا توجد تشغيلة لهذا الصنف في المستودع المحدد؛ اختر مستودع التشغيلة الأصلية."
+                      : "No lot for this item exists in the selected warehouse. Choose the original lot warehouse."}
+                  </p>
+                )}
+
               {(moveType === "issue" || moveType === "transfer") && (() => {
                 const candidateMoveLots = state.supplyLots
                   .filter((l) => l.itemId === moveItemId && l.warehouseId === fromWh && l.quantity > 0)
@@ -2612,7 +2679,10 @@ export default function InventoryView() {
                   </label>
                   <select
                     value={toWh}
-                    onChange={(e) => setToWh(e.target.value)}
+                    onChange={(e) => {
+                      setToWh(e.target.value);
+                      if (moveType === "return") setMoveLotId("");
+                    }}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
                   >
                     {state.warehouses.map((w) => (
