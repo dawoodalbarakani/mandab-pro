@@ -4473,16 +4473,44 @@ export async function POST(req: NextRequest) {
         const fromCurrency = (optStr(payload, "fromCurrency", 10) || String(existing.from_currency)).toUpperCase();
         const toCurrency = (optStr(payload, "toCurrency", 10) || String(existing.to_currency)).toUpperCase();
         const rate = payload.rate !== undefined ? reqNum(payload, "rate") : Number(existing.rate);
-        if (rate <= 0) throw new ApiError(400, "Exchange rate must be positive.");
+        if (fromCurrency === toCurrency) {
+          throw new ApiError(400, "Source and target currencies must be different.");
+        }
+        if (!Number.isFinite(rate) || rate <= 0 || rate > 1000000000000) {
+          throw new ApiError(400, "Exchange rate must be a positive finite value within the supported limit.");
+        }
+        const fromExists = db.prepare(
+          "SELECT code FROM currencies WHERE code = ? AND active = 1"
+        ).get(fromCurrency);
+        const toExists = db.prepare(
+          "SELECT code FROM currencies WHERE code = ? AND active = 1"
+        ).get(toCurrency);
+        if (!fromExists || !toExists) {
+          throw new ApiError(400, "Both currencies must exist and be active before updating an exchange rate.");
+        }
         const source = optStr(payload, "source", 140) || String(existing.source);
-        const rateDate = optStr(payload, "rateDate", 32) || String(existing.rate_date);
+        const rateDate = optStr(payload, "rateDate", 10) || String(existing.rate_date);
+        const parsedRateDate = new Date(rateDate);
+        if (
+          !/^\d{4}-\d{2}-\d{2}$/.test(rateDate) ||
+          Number.isNaN(parsedRateDate.getTime()) ||
+          parsedRateDate.toISOString().slice(0, 10) !== rateDate
+        ) {
+          throw new ApiError(400, "Exchange rate date must be a valid YYYY-MM-DD date.");
+        }
         const rawStatus = optStr(payload, "approvalStatus", 20);
-        const approvalStatus =
-          rawStatus === "pending" || rawStatus === "rejected" || rawStatus === "approved"
-            ? rawStatus
-            : String(existing.approval_status);
+        if (rawStatus && !["pending", "rejected", "approved"].includes(rawStatus)) {
+          throw new ApiError(400, "Invalid exchange-rate approval status.");
+        }
+        const approvalStatus = rawStatus || String(existing.approval_status);
 
         runTransaction(db, () => {
+          const duplicate = db.prepare(
+            "SELECT id FROM exchange_rates WHERE from_currency = ? AND to_currency = ? AND rate_date = ? AND id <> ?"
+          ).get(fromCurrency, toCurrency, rateDate, id);
+          if (duplicate) {
+            throw new ApiError(409, "Another exchange rate already exists for this currency pair and date.");
+          }
           db.prepare(`
             UPDATE exchange_rates
             SET from_currency = ?, to_currency = ?, rate = ?, rate_date = ?, source = ?, approval_status = ?
