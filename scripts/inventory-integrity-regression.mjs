@@ -186,11 +186,11 @@ async function main() {
   const duplicateBatchReceipt = await action(cookie, "lot.add", {
     itemId,
     warehouseId: destinationWarehouse,
-    batchNumber: "CI-ADJUSTMENT-BATCH",
+    batchNumber: "ci-adjustment-batch",
     expiryDate: futureExpiry,
     quantity: 1,
   });
-  assert.equal(duplicateBatchReceipt.status, 200, "Receiving an existing batch should increment its existing lot row");
+  assert.equal(duplicateBatchReceipt.status, 200, "Case-insensitive receipt of an existing batch should increment its existing lot row");
 
   const expiredLot = await action(cookie, "lot.add", {
     itemId,
