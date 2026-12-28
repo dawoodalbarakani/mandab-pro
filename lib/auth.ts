@@ -91,6 +91,11 @@ export function isDemoModeEnabled(): boolean {
   return process.env.NODE_ENV === "development" && process.env.ALLOW_DEMO_MODE === "true";
 }
 
+function isLoopbackRequest(req: NextRequest): boolean {
+  const hostname = req.nextUrl.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";
+}
+
 export interface ResolvedActor {
   authenticated: boolean;
   userId: string | null;
@@ -117,7 +122,7 @@ export function resolveRequestActor(
     };
   }
 
-  if (!isDemoModeEnabled()) return null;
+  if (!isDemoModeEnabled() || !isLoopbackRequest(req)) return null;
 
   const roleStr = typeof fallbackDemoRole === "string" ? fallbackDemoRole : "";
   if (!VALID_ROLES.has(roleStr)) return null;
