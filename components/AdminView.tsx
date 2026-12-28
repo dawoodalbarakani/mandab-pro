@@ -1715,8 +1715,8 @@ export default function AdminView() {
                 setUError(lang === "ar" ? "اسم المستخدم 3 أحرف على الأقل." : "Username must be at least 3 characters.");
                 return;
               }
-              if (uPassword.length <= 3) {
-                setUError(lang === "ar" ? "كلمة المرور يجب أن تكون أطول من 3 أحرف." : "Password must be longer than 3 characters.");
+              if (uPassword.length < 12) {
+                setUError(lang === "ar" ? "كلمة المرور يجب أن تكون 12 حرفاً على الأقل." : "Password must be at least 12 characters.");
                 return;
               }
               const res = await createUserAccount({
