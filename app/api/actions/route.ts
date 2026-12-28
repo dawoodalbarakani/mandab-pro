@@ -4989,6 +4989,7 @@ export async function POST(req: NextRequest) {
           const revId = generateId("JE");
           const revNum = `REV-${String(orig.entry_number)}`.slice(0, 50);
           const now = new Date().toISOString();
+          assertAccountingPeriodOpen(db, String(orig.book_id), now.slice(0, 10));
 
           db.prepare("UPDATE journal_entries SET status = 'reversed' WHERE id = ?").run(id);
           db.prepare(`
