@@ -12,6 +12,9 @@ export async function POST(req: NextRequest) {
     const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
     const password = typeof body.password === "string" ? body.password : "";
     const setupToken = typeof body.setupToken === "string" ? body.setupToken : "";
+    if (setupToken.length > 256) {
+      return NextResponse.json({ ok: false, error: "Invalid setup token." }, { status: 400 });
+    }
     const expectedSetupToken = process.env.INITIAL_ADMIN_SETUP_TOKEN;
     if (process.env.NODE_ENV === "production" && !expectedSetupToken) {
       return NextResponse.json(
@@ -39,7 +42,7 @@ export async function POST(req: NextRequest) {
         ? body.displayNameAr.trim().slice(0, 100)
         : displayNameEn;
 
-    if (username.length < 3 || !/^[a-z0-9._-]+$/.test(username)) {
+    if (username.length < 3 || username.length > 128 || !/^[a-z0-9._-]+$/.test(username)) {
       return NextResponse.json(
         { ok: false, error: "Username must be at least 3 characters (letters, numbers, ., _, -)." },
         { status: 400 }
