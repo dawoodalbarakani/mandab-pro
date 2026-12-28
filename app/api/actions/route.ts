@@ -544,6 +544,7 @@ export async function POST(req: NextRequest) {
           | { status: string }
           | undefined;
         if (!existing) throw new ApiError(404, "Asset not found.");
+        if (existing.status === "retired") throw new ApiError(409, "Retired assets cannot be reactivated or deactivated; use a controlled disposal/reversal workflow.");
         const nextStatus = existing.status === "deactivated" ? "active" : "deactivated";
         runTransaction(db, () => {
           db.prepare("UPDATE assets SET status = ? WHERE id = ?").run(nextStatus, id);
