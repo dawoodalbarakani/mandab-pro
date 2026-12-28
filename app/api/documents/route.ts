@@ -63,8 +63,9 @@ export async function POST(req: NextRequest) {
     if (!assetExists) {
       return NextResponse.json({ ok: false, error: "Asset not found." }, { status: 404 });
     }
+    const isDepartmentScopedRole = actor.role === "department_custodian" || actor.role === "biomedical_staff";
     if (
-      (actor.role === "department_custodian" || actor.role === "biomedical_staff") &&
+      (isDepartmentScopedRole || actor.departmentId !== null) &&
       actor.departmentId !== assetExists.department_id
     ) {
       return NextResponse.json({ ok: false, error: "You can only upload documents for assets in your assigned department." }, { status: 403 });
