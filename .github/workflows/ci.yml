@@ -81,6 +81,6 @@ jobs:
           MANDAB_BASE_URL: http://127.0.0.1:3000
 
       - name: Inventory lot reconciliation report
-        run: npm run report:lot-reconciliation
+        run: npm run report:lot-reconciliation -- --strict
         env:
           SQLITE_DB_PATH: ./data/mandab-ci.sqlite
