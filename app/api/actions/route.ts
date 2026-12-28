@@ -578,10 +578,13 @@ export async function POST(req: NextRequest) {
         }
 
         runTransaction(db, () => {
-          const asset = db.prepare("SELECT id, department_id FROM assets WHERE id = ?").get(assetId) as
-            | { id: string; department_id: string }
+          const asset = db.prepare("SELECT id, department_id, status FROM assets WHERE id = ?").get(assetId) as
+            | { id: string; department_id: string; status: string }
             | undefined;
           if (!asset) throw new ApiError(404, "Asset not found.");
+          if (asset.status !== "active") throw new ApiError(409, "Only active assets can be assigned into custody.");
+          const openCustody = db.prepare("SELECT id FROM custody_records WHERE asset_id = ? AND status IN ('pending_ack', 'acknowledged', 'overdue') LIMIT 1").get(assetId);
+          if (openCustody) throw new ApiError(409, "This asset already has an open custody assignment; close it before reassignment.");
 
           let nameEn = "";
           let nameAr = "";
