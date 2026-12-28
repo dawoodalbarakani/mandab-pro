@@ -87,7 +87,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "Setup failed." }, { status: 500 });
     }
     const { token, ...user } = result;
-    return NextResponse.json({ ok: true, token, user, state: readFullState(db) });
+    const response = NextResponse.json({ ok: true, token, user, state: readFullState(db) });
+    response.cookies.set("mandab_session", token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      path: "/",
+      maxAge: 7 * 24 * 60 * 60,
+    });
+    return response;
   } catch (err) {
     if (err instanceof Error && err.message === "ALREADY_INITIALIZED") {
       return NextResponse.json(
