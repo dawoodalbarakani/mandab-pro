@@ -4102,7 +4102,6 @@ export async function POST(req: NextRequest) {
         ).get(bookId) as { id: string; functional_currency: string; active: number } | undefined;
         if (!book) throw new ApiError(404, "Accounting book not found.");
         if (book.active !== 1) throw new ApiError(409, "The selected accounting book is inactive.");
-        assertAccountingPeriodOpen(db, bookId, accountingDate);
         const functionalCurrency = db.prepare(
           "SELECT code, active, minor_unit FROM currencies WHERE code = ?"
         ).get(book.functional_currency) as { code: string; active: number; minor_unit: number } | undefined;
@@ -4225,6 +4224,9 @@ export async function POST(req: NextRequest) {
         }
 
         runTransaction(db, () => {
+          // Serialize the period-open check with journal insertion so a concurrent
+          // period close cannot slip between validation and posting.
+          assertAccountingPeriodOpen(db, bookId, accountingDate);
           const duplicate = db.prepare(
             "SELECT 1 FROM journal_entries WHERE entry_number = ?"
           ).get(entryNumber);
