@@ -3819,16 +3819,33 @@ export async function POST(req: NextRequest) {
         ).get(bookId) as { id: string; functional_currency: string; active: number } | undefined;
         if (!book) throw new ApiError(404, "Accounting book not found.");
         if (book.active !== 1) throw new ApiError(409, "The selected accounting book is inactive.");
+        const functionalCurrency = db.prepare(
+          "SELECT code, active, minor_unit FROM currencies WHERE code = ?"
+        ).get(book.functional_currency) as { code: string; active: number; minor_unit: number } | undefined;
+        if (!functionalCurrency || functionalCurrency.active !== 1) {
+          throw new ApiError(409, "The accounting book's functional currency is missing or inactive.");
+        }
+        const roundMoney = (value: number, minorUnit: number) => {
+          const scale = 10 ** Math.max(0, Math.min(4, Number(minorUnit)));
+          return Math.round((value + Number.EPSILON) * scale) / scale;
+        };
 
         const validatedLines = rawLines.map((line, index) => {
           const accountId = reqStr(line, "accountId", 80);
+          const currencyCode = optStr(line, "currencyCode", 10) || book.functional_currency;
+          const currency = db.prepare(
+            "SELECT code, active, minor_unit FROM currencies WHERE code = ?"
+          ).get(currencyCode) as { code: string; active: number; minor_unit: number } | undefined;
+          if (!currency || currency.active !== 1) {
+            throw new ApiError(400, `Journal line ${index + 1}: currency ${currencyCode} is missing or inactive.`);
+          }
           const debitRaw = reqNum(line, "debit");
           const creditRaw = reqNum(line, "credit");
           if (debitRaw < 0 || creditRaw < 0) {
             throw new ApiError(400, `Journal line ${index + 1}: debit and credit cannot be negative.`);
           }
-          const debit = Math.round(debitRaw * 100) / 100;
-          const credit = Math.round(creditRaw * 100) / 100;
+          const debit = roundMoney(debitRaw, currency.minor_unit);
+          const credit = roundMoney(creditRaw, currency.minor_unit);
           if ((debit > 0 && credit > 0) || (debit === 0 && credit === 0)) {
             throw new ApiError(400, `Journal line ${index + 1}: enter either a debit or a credit, not both or neither.`);
           }
@@ -3844,14 +3861,6 @@ export async function POST(req: NextRequest) {
           ).get(accountId) as { id: string; is_active: number } | undefined;
           if (!account) throw new ApiError(400, `Journal line ${index + 1}: account ${accountId} does not exist.`);
           if (account.is_active !== 1) throw new ApiError(409, `Journal line ${index + 1}: account ${accountId} is inactive.`);
-
-          const currencyCode = optStr(line, "currencyCode", 10) || book.functional_currency;
-          const currency = db.prepare(
-            "SELECT code, active FROM currencies WHERE code = ?"
-          ).get(currencyCode) as { code: string; active: number } | undefined;
-          if (!currency || currency.active !== 1) {
-            throw new ApiError(400, `Journal line ${index + 1}: currency ${currencyCode} is missing or inactive.`);
-          }
 
           const amount = debit > 0 ? debit : credit;
           let exchangeRate = 1;
@@ -3875,7 +3884,7 @@ export async function POST(req: NextRequest) {
               exchangeRate = 1 / Number(inverseRate.rate);
             }
           }
-          const functionalAmount = Math.round(amount * exchangeRate * 100) / 100;
+          const functionalAmount = roundMoney(amount * exchangeRate, functionalCurrency.minor_unit);
           if (!Number.isFinite(functionalAmount) || functionalAmount <= 0) {
             throw new ApiError(400, `Journal line ${index + 1}: calculated functional amount is invalid.`);
           }
@@ -3896,12 +3905,14 @@ export async function POST(req: NextRequest) {
           return { accountId, debit, credit, currencyCode, functionalAmount, branchId, assetId };
         });
 
-        const sumDebit = Math.round(
-          validatedLines.reduce((sum, line) => sum + (line.debit > 0 ? line.functionalAmount : 0), 0) * 100
-        ) / 100;
-        const sumCredit = Math.round(
-          validatedLines.reduce((sum, line) => sum + (line.credit > 0 ? line.functionalAmount : 0), 0) * 100
-        ) / 100;
+        const sumDebit = roundMoney(
+          validatedLines.reduce((sum, line) => sum + (line.debit > 0 ? line.functionalAmount : 0), 0),
+          functionalCurrency.minor_unit
+        );
+        const sumCredit = roundMoney(
+          validatedLines.reduce((sum, line) => sum + (line.credit > 0 ? line.functionalAmount : 0), 0),
+          functionalCurrency.minor_unit
+        );
         if (sumDebit <= 0 || sumCredit <= 0 || Math.abs(sumDebit - sumCredit) > 0.01) {
           throw new ApiError(
             400,
