@@ -180,6 +180,36 @@ async function main() {
     });
     assert.equal(crossDepartmentRequisition.status, 403, "Department users must not create requisitions for another department");
 
+    const crossDepartmentScan = await request("/api/actions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: scopedCookie },
+      body: JSON.stringify({
+        action: "asset.scan_ping",
+        payload: { assetId: otherAsset.id },
+      }),
+    });
+    assert.equal(crossDepartmentScan.status, 403, "Department users must not update scan metadata for another department's assets");
+
+    const crossDepartmentIssue = await request("/api/actions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: scopedCookie },
+      body: JSON.stringify({
+        action: "asset.report_issue",
+        payload: { assetId: otherAsset.id, titleEn: "Scope regression", titleAr: "اختبار النطاق" },
+      }),
+    });
+    assert.equal(crossDepartmentIssue.status, 403, "Department users must not report issues against another department's assets");
+
+    const forbiddenTransfer = await request("/api/actions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: scopedCookie },
+      body: JSON.stringify({
+        action: "inventory.move",
+        payload: { type: "transfer" },
+      }),
+    });
+    assert.equal(forbiddenTransfer.status, 403, "Biomedical staff must not transfer or receive warehouse stock");
+
     const ownUpload = new FormData();
     ownUpload.append("assetId", ownAsset.id);
     ownUpload.append("file", new Blob(["this is not a PDF"], { type: "application/pdf" }), "fake.pdf");
