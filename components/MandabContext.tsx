@@ -210,6 +210,7 @@ interface MandabContextValue {
     password: string;
     displayNameEn: string;
     displayNameAr: string;
+    setupToken: string;
   }) => Promise<ActionResult>;
   logout: () => Promise<void>;
   createUserAccount: (input: {
