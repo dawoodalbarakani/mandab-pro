@@ -3795,6 +3795,37 @@ export async function POST(req: NextRequest) {
         break;
       }
 
+      case "enterprise.period_close": {
+        if (role !== "system_admin") throw new ApiError(403, "Only a system administrator can close accounting periods.");
+        const bookId = reqStr(payload, "bookId", 50);
+        const periodCode = reqStr(payload, "periodCode", 7);
+        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(periodCode)) throw new ApiError(400, "Accounting period must use YYYY-MM format.");
+        runTransaction(db, () => {
+          const book = db.prepare("SELECT id FROM accounting_books WHERE id = ? AND active = 1").get(bookId);
+          if (!book) throw new ApiError(404, "Active accounting book not found.");
+          const existing = db.prepare("SELECT status FROM accounting_period_controls WHERE book_id = ? AND period_code = ?").get(bookId, periodCode) as { status: string } | undefined;
+          if (existing?.status === "closed") throw new ApiError(409, "Accounting period is already closed.");
+          const now = new Date().toISOString();
+          db.prepare("INSERT INTO accounting_period_controls (id, book_id, period_code, status, closed_at, closed_by) VALUES (?, ?, ?, 'closed', ?, ?) ON CONFLICT(book_id, period_code) DO UPDATE SET status = 'closed', closed_at = excluded.closed_at, closed_by = excluded.closed_by, reopened_at = NULL, reopened_by = NULL").run(generateId("APC"), bookId, periodCode, now, actor.en);
+          insertAuditLog(db, role, "enterprise.period_close", "enterprise", bookId + ":" + periodCode, "Closed accounting period " + periodCode + " for book " + bookId + ".", "إقفال الفترة المحاسبية " + periodCode + " للدفتر " + bookId + ".", actor);
+        });
+        break;
+      }
+
+      case "enterprise.period_reopen": {
+        if (role !== "system_admin") throw new ApiError(403, "Only a system administrator can reopen accounting periods.");
+        const bookId = reqStr(payload, "bookId", 50);
+        const periodCode = reqStr(payload, "periodCode", 7);
+        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(periodCode)) throw new ApiError(400, "Accounting period must use YYYY-MM format.");
+        runTransaction(db, () => {
+          const control = db.prepare("SELECT status FROM accounting_period_controls WHERE book_id = ? AND period_code = ?").get(bookId, periodCode) as { status: string } | undefined;
+          if (!control || control.status !== "closed") throw new ApiError(409, "Accounting period is not closed.");
+          const now = new Date().toISOString();
+          db.prepare("UPDATE accounting_period_controls SET status = 'open', reopened_at = ?, reopened_by = ? WHERE book_id = ? AND period_code = ? AND status = 'closed'").run(now, actor.en, bookId, periodCode);
+          insertAuditLog(db, role, "enterprise.period_reopen", "enterprise", bookId + ":" + periodCode, "Reopened accounting period " + periodCode + " for book " + bookId + ".", "إعادة فتح الفترة المحاسبية " + periodCode + " للدفتر " + bookId + ".", actor);
+        });
+        break;
+      }
       case "enterprise.depreciation_run": {
         assertPerm(role, "enterprise:manage");
         const bookId = reqStr(payload, "bookId", 50);
@@ -3816,6 +3847,7 @@ export async function POST(req: NextRequest) {
           ).get(bookId) as { id: string; functional_currency: string; active: number } | undefined;
           if (!book) throw new ApiError(404, "Accounting book not found.");
           if (book.active !== 1) throw new ApiError(409, "The selected accounting book is inactive.");
+          assertAccountingPeriodOpen(db, bookId, periodEnd.toISOString().slice(0, 10));
 
           const currency = db.prepare(
             "SELECT code, active, minor_unit FROM currencies WHERE code = ?"
@@ -4065,6 +4097,7 @@ export async function POST(req: NextRequest) {
         ).get(bookId) as { id: string; functional_currency: string; active: number } | undefined;
         if (!book) throw new ApiError(404, "Accounting book not found.");
         if (book.active !== 1) throw new ApiError(409, "The selected accounting book is inactive.");
+        assertAccountingPeriodOpen(db, bookId, accountingDate);
         const functionalCurrency = db.prepare(
           "SELECT code, active, minor_unit FROM currencies WHERE code = ?"
         ).get(book.functional_currency) as { code: string; active: number; minor_unit: number } | undefined;
