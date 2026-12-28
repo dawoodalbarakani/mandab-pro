@@ -844,6 +844,25 @@ export async function POST(req: NextRequest) {
               initialQty,
               new Date().toISOString()
             );
+            const openingMovementId = generateId("MOV");
+            const openingTimestamp = new Date().toISOString();
+            db.prepare(`
+              INSERT INTO stock_movements (
+                id, item_id, type, quantity, delta, from_warehouse_id, to_warehouse_id,
+                department_id, reference, performed_by_en, performed_by_ar, performed_role, timestamp, notes
+              ) VALUES (?, ?, 'receipt', ?, NULL, NULL, ?, NULL, ?, ?, ?, ?, ?, ?)
+            `).run(
+              openingMovementId,
+              sku,
+              initialQty,
+              initialWarehouseId,
+              `OPENING-BALANCE-${sku}`,
+              actor.en,
+              actor.ar,
+              role,
+              openingTimestamp,
+              "Initial stock balance"
+            );
           }
           insertAuditLog(
             db,
