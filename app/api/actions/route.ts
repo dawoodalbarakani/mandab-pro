@@ -2721,6 +2721,26 @@ export async function POST(req: NextRequest) {
             ON CONFLICT(item_id, warehouse_id) DO UPDATE SET quantity = excluded.quantity
           `).run(itemId, warehouseId, (cur?.quantity ?? 0) + quantity);
 
+          const movementId = generateId("MOV");
+          const movementTime = new Date().toISOString();
+          db.prepare(`
+            INSERT INTO stock_movements (
+              id, item_id, type, quantity, delta, from_warehouse_id, to_warehouse_id,
+              department_id, reference, performed_by_en, performed_by_ar, performed_role, timestamp, notes
+            ) VALUES (?, ?, 'receipt', ?, NULL, NULL, ?, NULL, ?, ?, ?, ?, ?, ?)
+          `).run(
+            movementId,
+            itemId,
+            quantity,
+            warehouseId,
+            `LOT-RECEIPT-${batchNumber}`,
+            actor.en,
+            actor.ar,
+            role,
+            movementTime,
+            `Lot receipt ${batchNumber}`
+          );
+
           insertAuditLog(
             db,
             role,
