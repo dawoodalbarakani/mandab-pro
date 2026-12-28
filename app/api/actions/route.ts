@@ -3804,6 +3804,7 @@ export async function POST(req: NextRequest) {
         const bookId = reqStr(payload, "bookId", 50);
         const periodCode = reqStr(payload, "periodCode", 7);
         if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(periodCode)) throw new ApiError(400, "Accounting period must use YYYY-MM format.");
+        if (periodCode > new Date().toISOString().slice(0, 7)) throw new ApiError(400, "Future accounting periods cannot be closed.");
         runTransaction(db, () => {
           const book = db.prepare("SELECT id FROM accounting_books WHERE id = ? AND active = 1").get(bookId);
           if (!book) throw new ApiError(404, "Active accounting book not found.");
