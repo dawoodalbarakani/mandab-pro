@@ -204,6 +204,7 @@ export default function AssetsView() {
     updateAsset,
     bulkImportAssets,
     uploadAssetDocument,
+    downloadAssetDocument,
     deleteAssetDocument,
     createMaintenanceOrder,
     updateMaintenanceStatus,
@@ -2047,13 +2048,14 @@ export default function AssetsView() {
                           </p>
                         </div>
                         <div className="flex items-center gap-1 shrink-0">
-                          <a
-                            href={`/api/documents/${encodeURIComponent(doc.id)}`}
+                          <button
+                            type="button"
+                            onClick={() => downloadAssetDocument(doc.id)}
                             className="p-1.5 rounded text-slate-600 hover:text-teal-800 hover:bg-teal-50"
                             title={lang === "ar" ? "تنزيل" : "Download"}
                           >
                             <Download className="w-3.5 h-3.5" />
-                          </a>
+                          </button>
                           {can("asset:edit") && (
                             <button
                               type="button"
