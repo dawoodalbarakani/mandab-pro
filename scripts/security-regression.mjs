@@ -294,11 +294,11 @@ async function main() {
     assert.equal(duplicateCustody.status, 409, "An asset cannot receive a second open custody assignment");
 
     const inactiveAssetId = custodyCandidates[1].id;
-    const deactivateForCustody = await custodyAction("asset.deactivate", { id: inactiveAssetId });
+    const deactivateForCustody = await custodyAction("asset.toggleDeactivate", { id: inactiveAssetId });
     assert.equal(deactivateForCustody.status, 200, "CI should be able to deactivate a test asset");
     const inactiveCustody = await custodyAction("custody.assign", custodyPayload(inactiveAssetId));
     assert.equal(inactiveCustody.status, 409, "Inactive assets must not be assigned into custody");
-    const reactivateAfterCustody = await custodyAction("asset.deactivate", { id: inactiveAssetId });
+    const reactivateAfterCustody = await custodyAction("asset.toggleDeactivate", { id: inactiveAssetId });
     assert.equal(reactivateAfterCustody.status, 200, "CI should restore the test asset after the inactive-custody assertion");
     const forbiddenPeriodClose = await request("/api/actions", {
       method: "POST",
