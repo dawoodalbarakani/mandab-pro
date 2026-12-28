@@ -41,7 +41,7 @@ jobs:
         env:
           NODE_ENV: production
           ALLOW_DEMO_MODE: "false"
-          SQLITE_DB_PATH: /tmp/mandab-ci.sqlite
+          SQLITE_DB_PATH: ./data/mandab-ci.sqlite
           NEXT_TELEMETRY_DISABLED: "1"
 
       - name: Start production server
@@ -58,7 +58,7 @@ jobs:
         env:
           NODE_ENV: production
           ALLOW_DEMO_MODE: "false"
-          SQLITE_DB_PATH: /tmp/mandab-ci.sqlite
+          SQLITE_DB_PATH: ./data/mandab-ci.sqlite
           INITIAL_ADMIN_SETUP_TOKEN: "ci-only-initial-setup-token-2026"
 
       - name: Security regression tests
