@@ -805,7 +805,25 @@ export async function POST(req: NextRequest) {
         const batchNumber = optStr(payload, "batchNumber", 80) || "BT-NEW";
         const expiryDate = optStr(payload, "expiryDate", 32) || null;
         const initialWarehouseId = reqStr(payload, "initialWarehouseId", 80);
-        const initialQty = Math.max(0, Math.floor(reqNum(payload, "initialQty")));
+        const initialQty = Math.floor(reqNum(payload, "initialQty"));
+        if (!Number.isSafeInteger(initialQty) || initialQty < 0 || initialQty > 500000) {
+          throw new ApiError(400, "Initial stock must be between 0 and 500,000 units.");
+        }
+        if (initialQty > 0 && !db.prepare("SELECT 1 FROM warehouses WHERE id = ?").get(initialWarehouseId)) {
+          throw new ApiError(404, "Initial warehouse not found.");
+        }
+        if (initialQty > 0 && expiryDate) {
+          const parsedExpiry = new Date(expiryDate);
+          const today = new Date().toISOString().slice(0, 10);
+          if (
+            !/^\\d{4}-\\d{2}-\\d{2}$/.test(expiryDate) ||
+            Number.isNaN(parsedExpiry.getTime()) ||
+            parsedExpiry.toISOString().slice(0, 10) !== expiryDate ||
+            expiryDate <= today
+          ) {
+            throw new ApiError(400, "Initial lot expiry must be a valid future YYYY-MM-DD date.");
+          }
+        }
 
         runTransaction(db, () => {
           const exists = db.prepare("SELECT 1 FROM supply_items WHERE id = ? OR sku = ?").get(sku, sku);
