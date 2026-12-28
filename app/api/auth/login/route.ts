@@ -54,9 +54,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (username.length < 3 || password.length <= 3) {
+    if (username.length < 3 || username.length > 128 || password.length <= 3 || password.length > 256) {
       return NextResponse.json(
-        { ok: false, error: "Enter a valid username (3+ chars) and password (>3 chars)." },
+        { ok: false, error: "Enter a valid username (3–128 chars) and password (4–256 chars)." },
         { status: 400 }
       );
     }
