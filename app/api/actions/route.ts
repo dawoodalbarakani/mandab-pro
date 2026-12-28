@@ -811,6 +811,9 @@ export async function POST(req: NextRequest) {
         const type = reqStr(payload, "type", 32) as StockMovementType;
         if (!VALID_MOVE_TYPES.has(type)) throw new ApiError(400, "Invalid movement type.");
         assertPerm(role, type === "adjustment" ? "inventory:adjust" : "inventory:move");
+        if (role === "biomedical_staff" && type !== "issue") {
+          throw new ApiError(403, "Biomedical staff may issue parts to their assigned department but cannot receive, transfer, or adjust warehouse stock.");
+        }
 
         const itemId = reqStr(payload, "itemId", 80);
         const quantity = Math.max(0, Math.floor(Number(payload.quantity ?? 0)));
@@ -4421,10 +4424,17 @@ export async function POST(req: NextRequest) {
         const locAr = optStr(payload, "locationAr", 160) || locEn;
         const now = new Date().toISOString();
         runTransaction(db, () => {
-          const existing = db.prepare("SELECT id, name_en, name_ar FROM assets WHERE id = ?").get(assetId) as
-            | { id: string; name_en: string; name_ar: string }
+          const existing = db.prepare("SELECT id, name_en, name_ar, department_id FROM assets WHERE id = ?").get(assetId) as
+            | { id: string; name_en: string; name_ar: string; department_id: string }
             | undefined;
           if (!existing) return;
+          assertActorDepartmentScope(
+            actorUserId,
+            role,
+            actorDepartmentId,
+            existing.department_id,
+            "You can only scan assets in your assigned department."
+          );
           db.prepare(`
             UPDATE assets
             SET last_seen_at = ?,
@@ -4447,6 +4457,13 @@ export async function POST(req: NextRequest) {
             | Record<string, unknown>
             | undefined;
           if (!existing) throw new ApiError(404, "Target asset not found.");
+          assertActorDepartmentScope(
+            actorUserId,
+            role,
+            actorDepartmentId,
+            String(existing.department_id),
+            "You can only relink QR tags for assets in your assigned department."
+          );
           if (assetId === newTag) return;
           const conflict = db.prepare("SELECT id FROM assets WHERE id = ?").get(newTag);
           if (conflict) {
@@ -4492,6 +4509,13 @@ export async function POST(req: NextRequest) {
         const deptId = reqStr(payload, "departmentId", 80);
         const dept = db.prepare("SELECT * FROM departments WHERE id = ?").get(deptId) as Record<string, unknown> | undefined;
         if (!dept) throw new ApiError(400, "Selected department does not exist.");
+        assertActorDepartmentScope(
+          actorUserId,
+          role,
+          actorDepartmentId,
+          deptId,
+          "You can only onboard assets into your assigned department."
+        );
 
         const room = optStr(payload, "room", 80) || "Floor Area";
         const serialNumber = optStr(payload, "serialNumber", 100) || `SN-${scannedTag}`;
@@ -4558,6 +4582,13 @@ export async function POST(req: NextRequest) {
         runTransaction(db, () => {
           const asset = db.prepare("SELECT * FROM assets WHERE id = ?").get(assetId) as Record<string, unknown> | undefined;
           if (!asset) throw new ApiError(404, "Asset not found.");
+          assertActorDepartmentScope(
+            actorUserId,
+            role,
+            actorDepartmentId,
+            String(asset.department_id),
+            "You can only report issues for assets in your assigned department."
+          );
 
           db.prepare(`
             INSERT INTO maintenance_orders (
