@@ -4194,17 +4194,29 @@ export async function POST(req: NextRequest) {
         assertPerm(role, "asset:deactivate");
         const id = reqStr(payload, "id", 80);
         runTransaction(db, () => {
-          const existing = db.prepare("SELECT id, name_en, name_ar FROM assets WHERE id = ?").get(id) as
-            | { id: string; name_en: string; name_ar: string }
+          const existing = db.prepare("SELECT id, name_en, name_ar, serial_number FROM assets WHERE id = ?").get(id) as
+            | { id: string; name_en: string; name_ar: string; serial_number: string }
             | undefined;
           if (!existing) throw new ApiError(404, "Asset not found.");
           const custodyRef = db.prepare("SELECT COUNT(*) as cnt FROM custody_records WHERE asset_id = ?").get(id) as { cnt: number };
           const depRef = db.prepare("SELECT COUNT(*) as cnt FROM depreciation_run_lines WHERE asset_id = ?").get(id) as { cnt: number };
           const jeRef = db.prepare("SELECT COUNT(*) as cnt FROM journal_lines WHERE asset_id = ?").get(id) as { cnt: number };
-          if (custodyRef.cnt > 0 || depRef.cnt > 0 || jeRef.cnt > 0) {
+          const documentRef = db.prepare("SELECT COUNT(*) as cnt FROM asset_documents WHERE asset_id = ?").get(id) as { cnt: number };
+          const maintenanceRef = db.prepare("SELECT COUNT(*) as cnt FROM maintenance_orders WHERE asset_id = ?").get(id) as { cnt: number };
+          const auditRef = db.prepare(
+            "SELECT (SELECT COUNT(*) FROM audit_items WHERE UPPER(code) IN (UPPER(?), UPPER(?))) + (SELECT COUNT(*) FROM annual_count_entries WHERE UPPER(code) IN (UPPER(?), UPPER(?))) AS cnt"
+          ).get(id, existing.serial_number, id, existing.serial_number) as { cnt: number };
+          if (
+            custodyRef.cnt > 0 ||
+            depRef.cnt > 0 ||
+            jeRef.cnt > 0 ||
+            documentRef.cnt > 0 ||
+            maintenanceRef.cnt > 0 ||
+            auditRef.cnt > 0
+          ) {
             throw new ApiError(
               409,
-              "This asset has linked custody, depreciation, or GL history and cannot be deleted. Deactivate it instead."
+              "This asset has linked custody, depreciation, GL, document, maintenance, or audit history and cannot be deleted. Deactivate it instead."
             );
           }
           db.prepare("DELETE FROM asset_book_settings WHERE asset_id = ?").run(id);
