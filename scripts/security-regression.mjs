@@ -36,6 +36,17 @@ async function main() {
     "Production bootstrap must reject missing setup credentials"
   );
 
+  const oversizedSetupToken = await request("/api/auth/setup", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      username: "oversized-setup-token",
+      password: "A-Strong-Test-Password-123!",
+      setupToken: "x".repeat(257),
+    }),
+  });
+  assert.equal(oversizedSetupToken.status, 400, "Oversized bootstrap tokens must be rejected");
+
   const oversizedPassword = await request("/api/auth/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
