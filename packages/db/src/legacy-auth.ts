@@ -18,6 +18,10 @@ export function createLegacyAuthRepository(db: any, schema: any) {
       createdAt: string;
       auditId: string;
     }) {
+      // better-sqlite3 and node-postgres expose different transaction client types.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      // better-sqlite3 and node-postgres expose different transaction client types.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       return db.transaction(async (tx: any) => {
         const [count] = await tx.select({ value: sql<number>`count(*)` }).from(schema.legacyUsers);
         if (Number(count?.value ?? 0) > 0) throw new Error('ALREADY_INITIALIZED');
