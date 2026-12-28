@@ -86,8 +86,8 @@ export async function POST(req: NextRequest) {
     if (!result) {
       return NextResponse.json({ ok: false, error: "Setup failed." }, { status: 500 });
     }
-    const { token, ...user } = result;
-    const response = NextResponse.json({ ok: true, token, user, state: readFullState(db) });
+    const { token: _sessionToken, ...user } = result;
+    const response = NextResponse.json({ ok: true, user, state: readFullState(db) });
     response.cookies.set("mandab_session", token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
