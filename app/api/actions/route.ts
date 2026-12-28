@@ -3905,6 +3905,21 @@ export async function POST(req: NextRequest) {
             if (closing < residual - 1 / scale || nextAccumulated > basis - residual + 1 / scale) {
               throw new ApiError(409, `Depreciation would exceed the depreciable amount for asset ${s.asset_id}.`);
             }
+            const accountMapping = s.category === "medical"
+              ? { expenseAccountId: "acc-6500", accumulatedAccountId: "acc-1590" }
+              : s.category === "it_equipment"
+                ? { expenseAccountId: "acc-6510", accumulatedAccountId: "acc-1591" }
+                : null;
+            if (!accountMapping) {
+              throw new ApiError(409, `No depreciation expense/accumulated account mapping is configured for asset category ${s.category} (asset ${s.asset_id}).`);
+            }
+            const mappingKey = `${accountMapping.expenseAccountId}:${accountMapping.accumulatedAccountId}`;
+            const mapped = depreciationByAccount.get(mappingKey);
+            depreciationByAccount.set(mappingKey, {
+              ...accountMapping,
+              amount: roundMoney((mapped?.amount ?? 0) + depAmount),
+            });
+
             totalDep = roundMoney(totalDep + depAmount);
             assetCount += 1;
             insLine.run(generateId("DRL"), runId, s.asset_id, opening, depAmount, nextAccumulated, closing, method);
@@ -3915,19 +3930,19 @@ export async function POST(req: NextRequest) {
             throw new ApiError(400, "No eligible depreciation amount exists for the selected period.");
           }
 
-          const expenseAccountId = "acc-6500";
-          const accumulatedAccountId = "acc-1590";
-          const expenseAccount = db.prepare(
-            "SELECT id, type, is_active FROM chart_of_accounts WHERE id = ?"
-          ).get(expenseAccountId) as { id: string; type: string; is_active: number } | undefined;
-          const accumulatedAccount = db.prepare(
-            "SELECT id, type, is_active FROM chart_of_accounts WHERE id = ?"
-          ).get(accumulatedAccountId) as { id: string; type: string; is_active: number } | undefined;
-          if (!expenseAccount || expenseAccount.type !== "expense" || expenseAccount.is_active !== 1) {
-            throw new ApiError(409, "The configured depreciation expense account is missing, inactive, or not an expense account.");
-          }
-          if (!accumulatedAccount || accumulatedAccount.type !== "asset" || accumulatedAccount.is_active !== 1) {
-            throw new ApiError(409, "The configured accumulated depreciation account is missing, inactive, or not an asset account.");
+          for (const mapping of depreciationByAccount.values()) {
+            const expenseAccount = db.prepare(
+              "SELECT id, type, is_active FROM chart_of_accounts WHERE id = ?"
+            ).get(mapping.expenseAccountId) as { id: string; type: string; is_active: number } | undefined;
+            const accumulatedAccount = db.prepare(
+              "SELECT id, type, is_active FROM chart_of_accounts WHERE id = ?"
+            ).get(mapping.accumulatedAccountId) as { id: string; type: string; is_active: number } | undefined;
+            if (!expenseAccount || expenseAccount.type !== "expense" || expenseAccount.is_active !== 1) {
+              throw new ApiError(409, `Configured depreciation expense account ${mapping.expenseAccountId} is missing, inactive, or not an expense account.`);
+            }
+            if (!accumulatedAccount || accumulatedAccount.type !== "asset" || accumulatedAccount.is_active !== 1) {
+              throw new ApiError(409, `Configured accumulated depreciation account ${mapping.accumulatedAccountId} is missing, inactive, or not an asset account.`);
+            }
           }
 
           const entryNum = `JE-${bookId.toUpperCase()}-DEP-${periodCode.replace("-", "")}`;
@@ -3948,8 +3963,16 @@ export async function POST(req: NextRequest) {
             INSERT INTO journal_lines (id, entry_id, account_id, debit, credit, currency_code, functional_amount, branch_id)
             VALUES (?, ?, ?, ?, ?, ?, ?, NULL)
           `);
-          insertJournalLine.run(generateId("JEL"), jeId, expenseAccountId, totalDep, 0, book.functional_currency, totalDep);
-          insertJournalLine.run(generateId("JEL"), jeId, accumulatedAccountId, 0, totalDep, book.functional_currency, totalDep);
+          for (const mapping of depreciationByAccount.values()) {
+            insertJournalLine.run(
+              generateId("JEL"), jeId, mapping.expenseAccountId, mapping.amount, 0,
+              book.functional_currency, mapping.amount
+            );
+            insertJournalLine.run(
+              generateId("JEL"), jeId, mapping.accumulatedAccountId, 0, mapping.amount,
+              book.functional_currency, mapping.amount
+            );
+          }
 
           insertAuditLog(
             db,
