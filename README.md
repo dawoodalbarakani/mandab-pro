@@ -1,35 +1,64 @@
 # MANDAB Pro
 
-Bilingual hospital asset, custody, and inventory management platform for large general hospitals.
+Bilingual enterprise asset, custody, inventory, and accounting operations platform for large organizations, with an initial hospital-oriented product scope.
 
 **Languages:** Arabic (RTL) and English (LTR)  
-**Clients:** Responsive web application and companion iOS/Android app  
-**Identifiers:** QR Code and barcode labels with camera-based lookup
+**Clients:** Current responsive web application; target web and companion iOS/Android clients  
+**Identifiers:** QR codes and barcodes for asset and inventory lookup
 
-## Scope
+## Current implementation
 
-- Medical and non-medical asset register
-- Custody assignment, handover, and return
-- Consumables and supplies inventory
-- Warehouses, departments, rooms, and locations
-- Stock receipts, issues, transfers, and adjustments
-- Physical inventory and asset audits
-- Search, dashboards, role-based access, and audit history
+The production application currently runs as a single Next.js 15.5 application using React 19 and TypeScript. The existing application includes asset management, custody, inventory, audits, administration, authentication/RBAC, and accounting-related controls.
 
-## Project status
+The current application runtime uses SQLite through Node's built-in node:sqlite API. The PostgreSQL Docker Compose service and db/schema.sql are development assets and are not yet the authoritative application persistence layer. PostgreSQL/Prisma adoption is planned as a separately tested migration; do not assume that setting DATABASE_URL switches the current application to PostgreSQL.
 
-This repository is initialized with the product brief and requirements. Application implementation, database migrations, automated tests, and deployment configuration have not yet been added.
+## Current quality gates
 
-## Requirements
+The GitHub Actions workflow currently runs:
 
-See [docs/requirements.md](docs/requirements.md) for the initial product requirements and delivery phases.
+- Dependency security audit
+- ESLint
+- TypeScript type checking
+- Production build and server startup smoke check
+- Security regression tests
+- Inventory integrity regression tests
+- Accounting integrity regression tests
+- Accounting-period schema regression tests
+- Strict inventory lot reconciliation report
+
+Run the existing checks locally with the scripts in package.json. The repository currently uses npm and package-lock.json.
+
+## Product scope
+
+- Asset register, acquisition data, lifecycle, and supporting documents
+- Custody assignment, handover, acknowledgement, and return
+- Supplies catalogue, warehouses, stock movements, lots, and expiry tracking
+- Physical inventory and asset audits with reconciliation
+- Maintenance, requisitions, purchase orders, and administration
+- Accounting books, depreciation configuration/runs, journal entries, and period controls
+- Role-based access, audit history, bilingual UI, dashboards, and exports
+
+## Target architecture
+
+The approved migration direction is an incremental pnpm-workspace/Turborepo monorepo:
+
+- apps/web: React + Vite, TanStack Router, TanStack Query
+- apps/api: Hono + TypeScript, Zod, OpenAPI
+- packages/domain: framework-independent business rules
+- packages/contracts: shared validation and API contracts
+- packages/sdk: typed TypeScript API client for web and Expo
+- packages/db: Prisma + PostgreSQL schema, migrations, and repositories
+
+The current Next.js application remains the production fallback during migration. PostgreSQL will not become authoritative until schema parity, data migration rehearsals, financial and inventory reconciliation, backup/restore, and rollback have all been proven.
+
+See ADR-001: Incremental Monorepo and Runtime Migration in docs/architecture/ADR-001-monorepo-migration.md for decisions, safeguards, and phase gates.
 
 ## Security baseline
 
-- Keep the repository private while implementation is in progress.
-- Never commit credentials, patient data, staff personal data, or real hospital inventory exports.
-- Use environment variables for secrets and provide sanitized example configuration only.
-- Enforce role-based access and record important changes in an immutable audit trail before production use.
+- Never commit credentials, patient data, staff personal data, or real inventory exports.
+- Keep secrets in environment variables and commit sanitized examples only.
+- Enforce server-side authorization and record sensitive changes in an audit trail.
+- Preserve transaction boundaries and database-level integrity constraints for inventory and accounting.
 
 ## License
 
