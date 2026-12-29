@@ -53,6 +53,19 @@ The existing Next.js application remains the legacy production client/API until 
 - Move CI to pnpm only after the lockfile and all existing checks are reproducible.
 - Add the smallest shared package boundary only when it can be consumed and tested by the existing app.
 
+### Phase 1 implementation status
+
+The initial workspace bootstrap is implemented on a feature branch and is awaiting CI/review/deployment gates:
+
+- Pin pnpm 10.34.10 and add a frozen `pnpm-lock.yaml` generated from the existing npm dependency graph.
+- Add Turborepo 2.11.18 root-task orchestration without moving the current Next.js app.
+- Keep the existing root application scripts and regression commands intact.
+- Convert CI installation, audit, lint, type-check, build, server smoke, and integrity checks to pnpm.
+- Declare the ESLint compatibility package directly because the flat config imports it, and enforce the existing PostCSS security override through `pnpm.overrides`.
+- No Vite, Hono, Prisma, PostgreSQL runtime, or placeholder workspace packages are introduced in this foundation increment.
+
+The workspace globs reserve `apps/*` and `packages/*` for later real packages. The root Next.js app remains the only workspace package until an extracted application/package has a real consumer and runnable checks.
+
 ### Phase 2 — Domain and API boundary
 
 - Extract framework-independent domain contracts and business rules behind tests.

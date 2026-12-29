@@ -12,7 +12,8 @@
     "report:lot-reconciliation": "node scripts/report-lot-reconciliation.mjs",
     "test:inventory-integrity": "node scripts/inventory-integrity-regression.mjs",
     "test:accounting-integrity": "node scripts/accounting-integrity-regression.mjs",
-    "test:accounting-period-schema": "node scripts/accounting-period-schema-regression.mjs"
+    "test:accounting-period-schema": "node scripts/accounting-period-schema-regression.mjs",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "lucide-react": "^0.511.0",
@@ -23,6 +24,7 @@
     "react-dom": "19.0.0"
   },
   "devDependencies": {
+    "@eslint/eslintrc": "3.3.7",
     "@tailwindcss/postcss": "^4.1.7",
     "@types/node": "^22.15.0",
     "@types/qrcode": "^1.5.5",
@@ -31,9 +33,13 @@
     "eslint": "^9.27.0",
     "eslint-config-next": "15.5.31",
     "tailwindcss": "^4.1.7",
+    "turbo": "2.11.18",
     "typescript": "^5.8.3"
   },
-  "overrides": {
-    "postcss": "8.5.35"
+  "packageManager": "pnpm@10.34.10",
+  "pnpm": {
+    "overrides": {
+      "postcss": "8.5.35"
+    }
   }
 }

@@ -1,6 +1,7 @@
 # Dependencies
 node_modules/
 .pnpm-store/
+.turbo/
 
 # Build outputs
 dist/
@@ -8,6 +9,8 @@ build/
 .next/
 .expo/
 coverage/
+*.tsbuildinfo
+next-env.d.ts
 
 # Environment and secrets
 .env

@@ -21,26 +21,31 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.10
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
+          cache: pnpm
 
       - name: Install dependencies
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       - name: Dependency security audit
-        run: npm audit --audit-level=high
+        run: pnpm audit --audit-level high
 
       - name: Lint
-        run: npm run lint
+        run: pnpm exec turbo run //#lint
 
       - name: Type check
-        run: npx tsc --noEmit
+        run: pnpm exec turbo run //#typecheck
 
       - name: Production build
-        run: npm run build
+        run: pnpm exec turbo run //#build
         env:
           NODE_ENV: production
           ALLOW_DEMO_MODE: "false"
@@ -49,7 +54,7 @@ jobs:
 
       - name: Start production server
         run: |
-          npm run start > /tmp/mandab-next.log 2>&1 &
+          pnpm run start > /tmp/mandab-next.log 2>&1 &
           for attempt in $(seq 1 60); do
             if curl --max-time 5 --fail --silent http://127.0.0.1:3000/api/auth/me > /dev/null; then
               exit 0
@@ -65,26 +70,26 @@ jobs:
           INITIAL_ADMIN_SETUP_TOKEN: "ci-only-initial-setup-token-2026"
 
       - name: Security regression tests
-        run: npm run test:security
+        run: pnpm run test:security
         env:
           MANDAB_BASE_URL: http://127.0.0.1:3000
           INITIAL_ADMIN_SETUP_TOKEN: "ci-only-initial-setup-token-2026"
 
       - name: Inventory integrity regression tests
-        run: npm run test:inventory-integrity
+        run: pnpm run test:inventory-integrity
         env:
           MANDAB_BASE_URL: http://127.0.0.1:3000
 
       - name: Accounting integrity regression tests
-        run: npm run test:accounting-integrity
+        run: pnpm run test:accounting-integrity
         env:
           MANDAB_BASE_URL: http://127.0.0.1:3000
 
       - name: Accounting period schema regression tests
-        run: npm run test:accounting-period-schema
+        run: pnpm run test:accounting-period-schema
 
       - name: Inventory lot reconciliation report
-        run: npm run report:lot-reconciliation -- --strict
+        run: pnpm run report:lot-reconciliation -- --strict
         env:
           SQLITE_DB_PATH: ./data/mandab-ci.sqlite
 
