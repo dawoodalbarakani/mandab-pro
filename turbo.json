@@ -33,6 +33,17 @@
     },
     "//#report:lot-reconciliation": {
       "cache": false
+    },
+    "//#test:domain": {
+      "cache": false
+    },
+    "build": {
+      "outputs": [
+        "dist/**"
+      ]
+    },
+    "typecheck": {
+      "outputs": []
     }
   }
 }

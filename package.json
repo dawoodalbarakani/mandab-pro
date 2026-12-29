@@ -13,7 +13,8 @@
     "test:inventory-integrity": "node scripts/inventory-integrity-regression.mjs",
     "test:accounting-integrity": "node scripts/accounting-integrity-regression.mjs",
     "test:accounting-period-schema": "node scripts/accounting-period-schema-regression.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:domain": "pnpm --filter @mandab/domain test"
   },
   "dependencies": {
     "lucide-react": "^0.511.0",
@@ -21,7 +22,8 @@
     "next": "15.5.31",
     "qrcode": "^1.5.4",
     "react": "19.0.0",
-    "react-dom": "19.0.0"
+    "react-dom": "19.0.0",
+    "@mandab/domain": "workspace:*"
   },
   "devDependencies": {
     "@eslint/eslintrc": "3.3.7",
