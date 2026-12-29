@@ -26,7 +26,7 @@ The GitHub Actions workflow currently runs:
 - Accounting-period schema regression tests
 - Strict inventory lot reconciliation report
 
-Run the existing checks locally with the scripts in package.json. The repository currently uses npm and package-lock.json.
+Run the existing checks locally with the scripts in package.json. The repository is now bootstrapped with pnpm workspaces and Turborepo. The existing Next.js application remains at the repository root; no application or domain packages have been moved yet. `pnpm-lock.yaml` is the authoritative lockfile, and CI uses `pnpm install --frozen-lockfile` plus Turbo root tasks (`pnpm exec turbo run //#lint`, `//#typecheck`, and `//#build`).
 
 ## Product scope
 
