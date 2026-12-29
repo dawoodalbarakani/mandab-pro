@@ -38,6 +38,9 @@ jobs:
       - name: Dependency security audit
         run: pnpm audit --audit-level high
 
+      - name: Domain unit tests
+        run: pnpm run test:domain
+
       - name: Lint
         run: pnpm exec turbo run //#lint
 

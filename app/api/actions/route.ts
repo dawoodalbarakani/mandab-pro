@@ -22,6 +22,7 @@ import {
   Warehouse,
 } from "@/lib/types";
 import { generateId } from "@/lib/utils";
+import { calculateMonthlyDepreciation } from "@mandab/domain";
 
 export const dynamic = "force-dynamic";
 
@@ -3974,21 +3975,24 @@ export async function POST(req: NextRequest) {
               throw new ApiError(409, `Invalid useful life for asset ${s.asset_id}.`);
             }
 
-            const monthlyRate = policy && Number(policy.rate_percent) > 0
-              ? Number(policy.rate_percent) / 100 / 12
-              : 1 / (usefulLife * 12);
-            const rawAmount = method === "declining_balance"
-              ? opening * monthlyRate
-              : (basis - residual) / (usefulLife * 12);
-            const cap = Math.min(opening - residual, Math.max(0, basis - residual - accumulated));
-            const depAmount = roundMoney(Math.min(rawAmount, cap));
+            const calculation = calculateMonthlyDepreciation({
+              depreciableBasis: basis,
+              residualValue: residual,
+              openingBookValue: opening,
+              accumulatedDepreciation: accumulated,
+              usefulLifeYears: usefulLife,
+              method,
+              ratePercent: policy ? Number(policy.rate_percent) : undefined,
+              scale,
+            });
+            const depAmount = calculation.depreciationAmount;
             if (!Number.isFinite(depAmount) || depAmount < 0) {
               throw new ApiError(409, `Calculated depreciation is invalid for asset ${s.asset_id}.`);
             }
             if (depAmount === 0) continue;
 
-            const closing = roundMoney(opening - depAmount);
-            const nextAccumulated = roundMoney(accumulated + depAmount);
+            const closing = calculation.closingBookValue;
+            const nextAccumulated = calculation.accumulatedDepreciation;
             if (closing < residual - 1 / scale || nextAccumulated > basis - residual + 1 / scale) {
               throw new ApiError(409, `Depreciation would exceed the depreciable amount for asset ${s.asset_id}.`);
             }

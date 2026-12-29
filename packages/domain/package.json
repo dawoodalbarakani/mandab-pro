@@ -1,0 +1,17 @@
+{
+  "name": "@mandab/domain",
+  "version": "0.1.0",
+  "private": true,
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc --target ES2022 --module ES2022 --moduleResolution bundler --strict --skipLibCheck --outDir dist src/index.ts src/depreciation.ts",
+    "test": "pnpm run build && node --test test/*.test.mjs",
+    "typecheck": "tsc --noEmit --target ES2022 --module ES2022 --moduleResolution bundler --strict --skipLibCheck src/index.ts src/depreciation.ts"
+  },
+  "type": "module"
+}
